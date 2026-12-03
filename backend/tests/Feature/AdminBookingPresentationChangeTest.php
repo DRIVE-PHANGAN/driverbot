@@ -111,11 +111,14 @@ class AdminBookingPresentationChangeTest extends TestCase
         $booking = Booking::factory()->create(['starts_on' => '2026-11-06', 'ends_on' => '2026-11-11', 'prepayment_amount' => 1500, 'deposit_amount' => 5000]);
         BookingPriceSnapshot::create(['booking_id' => $booking->id, 'version' => 1, 'total_days' => 5, 'tier_key' => '1d', 'calculated_total' => '1800.123456', 'rounded_total' => 1800, 'manual_total' => 1650, 'final_total' => 1650, 'currency' => 'THB', 'pricing_source' => 'manual_override', 'override_reason' => 'Synthetic negotiated total', 'breakdown' => [], 'calculated_at' => now()]);
         $presenter = app(AdminBookingPresenter::class);
-        foreach ([$this->presentation($booking), $presenter->reviewerDetail($booking->fresh())] as $data) {
-            $this->assertSame(5, $data['price']['total_days']);
-            $this->assertSame(1650, $data['price']['final_total']);
-            $this->assertEquals(330, $data['price']['final_total'] / $data['price']['total_days']);
-        }
+        $data = $this->presentation($booking);
+        $this->assertSame(5, $data['price']['total_days']);
+        $this->assertSame(1650, $data['price']['final_total']);
+        $this->assertEquals(330, $data['price']['final_total'] / $data['price']['total_days']);
+
+        $operator = $presenter->reviewerDetail($booking->fresh());
+        $this->assertArrayNotHasKey('price', $operator);
+        $this->assertArrayNotHasKey('payments', $operator);
     }
 
     public function test_restore_action_requires_latest_verified_admin_completion_and_current_manage_authority(): void
