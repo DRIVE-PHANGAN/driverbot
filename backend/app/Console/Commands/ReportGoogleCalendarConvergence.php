@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Domain\Integrations\GoogleCalendar\Services\GoogleCalendarIntegrationState;
+use App\Models\GoogleCalendarEvent;
 use App\Models\GoogleCalendarReconciliation;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
@@ -15,6 +17,11 @@ class ReportGoogleCalendarConvergence extends Command
 
     public function handle(): int
     {
+        $problems = app(GoogleCalendarIntegrationState::class)->problems();
+        if ($problems !== []) {
+            $this->warn('Google Calendar configuration health: '.implode(', ', $problems).'.');
+        }
+        $this->info('Unbound configuration intents: '.GoogleCalendarEvent::query()->whereNull('calendar_id')->count());
         $limit = min(1000, max(1, (int) $this->option('limit')));
         $rows = GoogleCalendarReconciliation::query()
             ->with('booking:id,public_id', 'booking.googleCalendarEvents')
@@ -39,20 +46,20 @@ class ReportGoogleCalendarConvergence extends Command
         if ($rows->isEmpty()) {
             $this->info('No unresolved uncertain Google Calendar mappings.');
 
-            return self::SUCCESS;
+            return $problems === [] ? self::SUCCESS : self::FAILURE;
         }
 
         $this->table(
             ['Booking', 'Event', 'State', 'Uncertain since', 'Uncertain age', 'Requested/Done', 'Next check', 'Last verified', 'Checks', 'Failures', 'Last error', 'Unexpected ID', 'Manual review', 'Warning'],
             $rows->map(fn (GoogleCalendarReconciliation $row): array => [
-                $row->booking->public_id ?? '(missing)',
+                ($row->booking === null ? null : $row->booking->public_id) ?? '(missing)',
                 $row->event_type,
                 $this->state($row),
                 $row->uncertain_since?->toDateTimeString() ?? '',
                 $row->uncertain_since?->diffForHumans(now(), CarbonInterface::DIFF_ABSOLUTE) ?? '',
                 $row->requested_generation.'/'.$row->completed_generation,
                 $row->available_at?->toDateTimeString() ?? '(unset)',
-                $row->booking->googleCalendarEvents->firstWhere('event_type', $row->event_type)?->last_remote_verified_at?->toDateTimeString() ?? 'never',
+                $row->booking?->googleCalendarEvents->firstWhere('event_type', $row->event_type)?->last_remote_verified_at?->toDateTimeString() ?? 'never',
                 $row->convergence_checks,
                 $row->convergence_failures,
                 $this->safeErrorSummary($row->last_error),
@@ -63,14 +70,14 @@ class ReportGoogleCalendarConvergence extends Command
         );
         $this->line('Rows shown: '.$rows->count().'; overdue: '.$rows->filter(fn ($row): bool => $this->state($row) === 'overdue')->count());
 
-        return self::SUCCESS;
+        return $problems === [] ? self::SUCCESS : self::FAILURE;
     }
 
     private function state(GoogleCalendarReconciliation $row): string
     {
-        $mapping = $row->booking->googleCalendarEvents->firstWhere('event_type', $row->event_type);
+        $mapping = $row->booking?->googleCalendarEvents->firstWhere('event_type', $row->event_type);
         if (($row->lease_token !== null && $row->locked_until?->isFuture())
-            || ($mapping?->sync_lease_token !== null && $mapping->sync_locked_until?->isFuture())) {
+            || ($mapping !== null && $mapping->sync_lease_token !== null && $mapping->sync_locked_until?->isFuture())) {
             return 'processing';
         }
         if ((int) $row->requested_generation <= (int) $row->completed_generation) {

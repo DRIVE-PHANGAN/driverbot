@@ -21,6 +21,7 @@ class BotApiAuthCustomerCatalogTest extends BotApiTestCase
         $this->withHeaders($this->apiHeaders())->getJson('/api/v1/bot/vehicles')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/bot/vehicles/'.$vehicle->id)->assertNotFound();
         $this->postJson('/api/v1/bot/quotes', [
+            'quote_mode' => 'provisional',
             'vehicle_id' => $vehicle->id, 'starts_on' => '2026-08-20', 'ends_on' => '2026-08-27',
         ])->assertNotFound();
     }
@@ -219,19 +220,20 @@ class BotApiAuthCustomerCatalogTest extends BotApiTestCase
             ->assertJsonPath('data.0.category.vehicles_count', 2);
 
         $this->withHeaders($this->apiHeaders())
-            ->getJson('/api/v1/bot/vehicles/available?start_date=2026-08-10&end_date=2026-08-16')
+            ->getJson('/api/v1/bot/vehicles/available?quote_mode=provisional&start_date=2026-08-10&end_date=2026-08-16')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $available->id);
 
         $this->withHeaders($this->apiHeaders())
-            ->getJson("/api/v1/bot/vehicles/{$busy->id}/availability?start_date=2026-08-01&end_date=2026-08-31")
+            ->getJson("/api/v1/bot/vehicles/{$busy->id}/availability?quote_mode=provisional&start_date=2026-08-01&end_date=2026-08-31")
             ->assertOk()
             ->assertJsonPath('data.available', false)
             ->assertJsonPath('data.unavailable_dates', ['2026-08-12', '2026-08-13']);
 
         $this->withHeaders($this->apiHeaders())
             ->postJson('/api/v1/bot/quotes', [
+                'quote_mode' => 'provisional',
                 'vehicle_id' => $busy->id,
                 'starts_on' => '2026-08-10',
                 'ends_on' => '2026-08-16',
@@ -247,12 +249,12 @@ class BotApiAuthCustomerCatalogTest extends BotApiTestCase
         $this->bookableVehicle();
 
         $this->withHeaders($this->apiHeaders())
-            ->getJson('/api/v1/bot/vehicles/available?start_date=2026-08-08&end_date=2026-08-08')
+            ->getJson('/api/v1/bot/vehicles/available?quote_mode=provisional&start_date=2026-08-08&end_date=2026-08-08')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['start_date'], 'error.fields');
 
         $this->withHeaders($this->apiHeaders())
-            ->getJson('/api/v1/bot/vehicles/available?start_date=2026-08-10&end_date=2027-08-12')
+            ->getJson('/api/v1/bot/vehicles/available?quote_mode=provisional&start_date=2026-08-10&end_date=2027-08-12')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['end_date'], 'error.fields');
     }

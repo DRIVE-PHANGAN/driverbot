@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Availability\Presenters\AdminTimelinePresenter;
 use App\Domain\Availability\Queries\AdminTimelineQuery;
+use App\Domain\Availability\Services\TimelineColors;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Vehicles\Enums\VehicleType;
 use App\Http\Requests\TimelineRequest;
@@ -18,6 +19,7 @@ class TimelineController extends Controller
         TimelineRequest $request,
         AdminTimelineQuery $query,
         AdminTimelinePresenter $presenter,
+        TimelineColors $colors,
     ): Response {
         $filters = $request->filters();
         $result = $query->get($filters);
@@ -27,17 +29,20 @@ class TimelineController extends Controller
             $result['blockingOccupancies'],
             (string) $filters['starts_on'],
             (string) $filters['ends_on'],
+            $result['completedBookings'],
         );
 
         return Inertia::render('timeline/Index', [
             'timeline' => $timeline,
             'filters' => $filters,
+            'status_colors' => (object) $colors->overrides(),
             'options' => [
                 'vehicle_types' => array_column(VehicleType::cases(), 'value'),
                 'statuses' => [
                     BookingStatus::Pending->value,
                     BookingStatus::Approved->value,
                     BookingStatus::Active->value,
+                    BookingStatus::Completed->value,
                     'maintenance',
                 ],
                 'categories' => Category::query()

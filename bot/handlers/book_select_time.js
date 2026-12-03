@@ -1,4 +1,5 @@
 const dayjs = require("dayjs");
+const {earliestPickupDate, earliestReturnDate, minimumRentalDays} = require("../utils/customerRentalPolicy");
 const {ensureBooking} = require("../services/bookingService");
 const {getTimeSlots, makeDateTime} = require("../utils/timeSlots");
 const {getTimeKeyboard} = require("../utils/timeKeyboard");
@@ -24,7 +25,7 @@ async function handleStartTime(ctx, booking, lang) {
     });
   }
 
-  const minStart = dayjs().add(1, "hour");
+  const minStart = makeDateTime(earliestPickupDate(), "00:00");
   if (startAt.isBefore(minStart)) {
     booking.startTime = null;
     return ctx.answerCallbackQuery({
@@ -46,7 +47,7 @@ async function handleStartTime(ctx, booking, lang) {
         booking.calendarYear,
         booking.calendarMonth
       )
-    );
+    , booking);
   }
 
   return botScreenRenderer.renderText(ctx, {
@@ -60,7 +61,8 @@ async function handleStartTime(ctx, booking, lang) {
         lang,
         labels: getCalendarLabels(lang),
         weekdays: getWeekdays(lang),
-        minDate: booking.startDate,
+        minDate: earliestReturnDate(booking.startDate, booking.minimumRentalDays),
+        dateRole: booking.step === "select_end_date" ? "end" : "start",
         backAction: getCalendarBackAction(booking),
       }
     ),
@@ -100,11 +102,11 @@ async function handleEndTime(ctx, booking, lang) {
     });
   }
 
-  const minDuration = startAt.add(1, "hour");
+  const minDuration = startAt.add(minimumRentalDays(booking.minimumRentalDays), "day");
   if (endAt.isBefore(minDuration)) {
     booking.endTime = null;
     return ctx.answerCallbackQuery({
-      text: t(lang, "booking_min_duration"),
+      text: t(lang, "booking_minimum_days_error", {days: minimumRentalDays(booking.minimumRentalDays)}),
       show_alert: true,
     });
   }
@@ -124,7 +126,7 @@ async function handleEndTime(ctx, booking, lang) {
     const blockedDays = await getBusyDatesForBike(booking.selectedBikeId, db, {
       startDate: startRange.startDate,
       endDate: endRange.endDate,
-    });
+    }, booking);
     const selectedDates = [];
     let current = dayjs(booking.startDate);
     const end = dayjs(booking.endDate);
@@ -151,7 +153,8 @@ async function handleEndTime(ctx, booking, lang) {
             labels: getCalendarLabels(lang),
             weekdays: getWeekdays(lang),
             disablePast: true,
-            backAction: getCalendarBackAction(booking),
+            dateRole: booking.step === "select_end_date" ? "end" : "start",
+        backAction: getCalendarBackAction(booking),
           }
         ),
         navigationMode: "replace",
@@ -178,7 +181,7 @@ async function handleStartTimeOptional(ctx, booking, lang) {
     });
   }
 
-  const minStart = dayjs().add(1, "hour");
+  const minStart = makeDateTime(earliestPickupDate(), "00:00");
   if (startAt.isBefore(minStart)) {
     booking.startTime = null;
     return ctx.answerCallbackQuery({
@@ -189,10 +192,10 @@ async function handleStartTimeOptional(ctx, booking, lang) {
 
   if (booking.endDate && booking.endTime) {
     const endAt = makeDateTime(booking.endDate, booking.endTime);
-    if (endAt && endAt.isValid() && endAt.isBefore(startAt.add(1, "hour"))) {
+    if (endAt && endAt.isValid() && endAt.isBefore(startAt.add(minimumRentalDays(booking.minimumRentalDays), "day"))) {
       booking.startTime = null;
       return ctx.answerCallbackQuery({
-        text: t(lang, "booking_min_duration"),
+        text: t(lang, "booking_minimum_days_error", {days: minimumRentalDays(booking.minimumRentalDays)}),
         show_alert: true,
       });
     }
@@ -218,10 +221,10 @@ async function handleEndTimeOptional(ctx, booking, lang) {
 
   if (booking.startDate && booking.startTime) {
     const startAt = makeDateTime(booking.startDate, booking.startTime);
-    if (startAt && startAt.isValid() && endAt.isBefore(startAt.add(1, "hour"))) {
+    if (startAt && startAt.isValid() && endAt.isBefore(startAt.add(minimumRentalDays(booking.minimumRentalDays), "day"))) {
       booking.endTime = null;
       return ctx.answerCallbackQuery({
-        text: t(lang, "booking_min_duration"),
+        text: t(lang, "booking_minimum_days_error", {days: minimumRentalDays(booking.minimumRentalDays)}),
         show_alert: true,
       });
     }

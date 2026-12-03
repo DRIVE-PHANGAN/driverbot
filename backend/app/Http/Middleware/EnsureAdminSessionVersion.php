@@ -12,6 +12,9 @@ class EnsureAdminSessionVersion
 {
     public function handle(Request $request, Closure $next): Response
     {
+        if (config('customer_auth.enabled') && $request->routeIs('website.*')) {
+            return $next($request);
+        }
         $user = $request->user();
         if (! $user instanceof User && $request->session()->has('login.id')) {
             $user = User::query()->find($request->session()->get('login.id'));

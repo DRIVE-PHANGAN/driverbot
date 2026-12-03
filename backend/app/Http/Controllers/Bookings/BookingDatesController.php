@@ -30,6 +30,8 @@ class BookingDatesController extends Controller
                     endsOn: (string) $data['ends_on'],
                     pickupTime: $this->nullable($data['pickup_time'] ?? null),
                     returnTime: $this->nullable($data['return_time'] ?? null),
+                    rentalPolicyOverride: (bool) ($data['rental_policy_override'] ?? false),
+                    rentalPolicyOverrideReason: $this->nullable($data['rental_policy_override_reason'] ?? null),
                 ),
                 BookingActor::admin($this->adminFrom($request)->id),
                 $this->requestId($request),

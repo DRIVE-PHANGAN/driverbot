@@ -27,6 +27,7 @@ use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class AdminBookingManagementTest extends TestCase
@@ -47,6 +48,7 @@ class AdminBookingManagementTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-08-01 10:00:00', 'Asia/Bangkok'));
 
         $this->seed();
+        PricingCalendarSetup::activate();
         $this->bookings = app(BookingService::class);
         $this->admin = User::factory()->create();
         $this->customer = Customer::factory()->create(['name' => 'Alex Rider']);
@@ -187,7 +189,7 @@ class AdminBookingManagementTest extends TestCase
         $this->assertSame(800, $booking->priceSnapshots()->firstOrFail()->final_total);
         $this->assertDatabaseHas('audit_logs', [
             'subject_id' => $booking->public_id,
-            'action' => 'booking.price_overridden',
+            'action' => 'booking.initial_price_agreed',
             'actor_admin_id' => $this->admin->id,
         ]);
     }
@@ -231,6 +233,8 @@ class AdminBookingManagementTest extends TestCase
                 'ends_on' => '2026-08-25',
                 'pickup_time' => '09:30',
                 'return_time' => '17:00',
+                'rental_policy_override' => true,
+                'rental_policy_override_reason' => 'Synthetic short-date-change lifecycle',
             ])
             ->assertRedirect(route('bookings.show', $booking));
         $this->assertDatabaseHas('bookings', [
@@ -404,6 +408,8 @@ class AdminBookingManagementTest extends TestCase
                 source: BookingSource::AdminManual,
                 initialStatus: $status,
                 pickupTime: $pickupTime,
+                rentalPolicyOverride: true,
+                rentalPolicyOverrideReason: 'Synthetic operational fixture with legacy short dates',
             ),
             BookingActor::admin($this->admin->id),
         );
@@ -428,6 +434,8 @@ class AdminBookingManagementTest extends TestCase
             'client_comment' => 'Needs two helmets',
             'admin_note' => 'Confirmed by phone',
             'deposit_note' => '',
+            'rental_policy_override' => true,
+            'rental_policy_override_reason' => 'Synthetic manual short-period scenario',
         ];
     }
 

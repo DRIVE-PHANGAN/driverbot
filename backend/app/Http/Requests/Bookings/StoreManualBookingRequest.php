@@ -34,12 +34,17 @@ class StoreManualBookingRequest extends FormRequest
                 BookingSource::AdminManual->value,
                 BookingSource::Telegram->value,
             ])],
-            'initial_status' => ['required', Rule::in([BookingStatus::Pending->value, BookingStatus::Approved->value])],
+            'initial_status' => ['required', Rule::in([BookingStatus::Pending->value, BookingStatus::Approved->value, BookingStatus::Active->value, BookingStatus::Completed->value])],
+            'entry_mode' => ['sometimes', Rule::in(['standard', 'historical'])],
+            'historical_reason' => ['nullable', 'required_if:entry_mode,historical', 'string', 'max:1000'],
+            'historical_confirmed' => ['required_if:entry_mode,historical', 'boolean', 'accepted_if:entry_mode,historical'],
             'client_comment' => ['nullable', 'string', 'max:2000'],
             'admin_note' => ['nullable', 'string', 'max:5000'],
             'deposit_note' => ['nullable', 'string', 'max:2000'],
             'manual_total' => ['nullable', 'integer', 'min:0', 'max:99999999'],
             'override_reason' => ['nullable', 'required_with:manual_total', 'string', 'max:1000'],
+            'rental_policy_override' => ['sometimes', 'boolean'],
+            'rental_policy_override_reason' => ['nullable', 'required_if:rental_policy_override,true', 'string', 'max:1000'],
         ];
     }
 

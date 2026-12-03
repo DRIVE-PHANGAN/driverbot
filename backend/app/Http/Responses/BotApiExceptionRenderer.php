@@ -59,7 +59,7 @@ class BotApiExceptionRenderer
                 $request,
                 $exception->errorCode,
                 $exception->getMessage(),
-                422,
+                $exception->httpStatus,
                 details: $exception->context,
             );
         }

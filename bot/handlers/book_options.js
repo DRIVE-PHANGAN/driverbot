@@ -17,17 +17,16 @@ function getOptionsKeyboard(lang) {
         {text: t(lang, "booking_options_helmets_dec"), callback_data: "book:options:helmets:-"},
         {text: t(lang, "booking_options_helmets_inc"), callback_data: "book:options:helmets:+"},
       ],
-      [{text: t(lang, "booking_options_toggle_delivery"), callback_data: "book:options:delivery"}],
-      [{text: t(lang, "booking_options_set_address"), callback_data: "book:options:address"}],
-      [{text: t(lang, "booking_options_set_notes"), callback_data: "book:options:notes"}],
+      [{text: t(lang, "booking_options_delivery_btn"), callback_data: "book:options:delivery"}],
       [{text: t(lang, "booking_options_time_start"), callback_data: "book:options:time_start"}],
       [{text: t(lang, "booking_options_time_end"), callback_data: "book:options:time_end"}],
+      [{text: t(lang, "booking_continue_btn"), callback_data: "book:options:continue"}],
       [{text: t(lang, "booking_options_back"), callback_data: "book:options:back"}],
     ],
   };
 }
 
-function formatOptionsText(booking, lang) {
+function formatOptionsText(booking, lang, options = {}) {
   const helmets = booking.helmets || 0;
   const delivery = booking.deliveryRequired
     ? t(lang, "booking_options_delivery_on")
@@ -40,8 +39,9 @@ function formatOptionsText(booking, lang) {
     booking.notes && booking.notes.trim()
       ? booking.notes
       : t(lang, "booking_options_no_notes");
-  const startTime = booking.startTime || t(lang, "booking_options_time_not_set");
-  const endTime = booking.endTime || t(lang, "booking_options_time_not_set");
+  const unsetTime = t(lang, options.defaultTimes ? "booking_options_default_time" : "booking_options_time_not_set");
+  const startTime = booking.startTime || unsetTime;
+  const endTime = booking.endTime || unsetTime;
 
   return t(lang, "booking_options_title", {
     helmets,
@@ -56,16 +56,40 @@ function formatOptionsText(booking, lang) {
 async function sendOptions(ctx, langOverride, options = {}) {
   const lang = langOverride || getCtxLang(ctx);
   const booking = ensureBooking(ctx);
+  const text = formatOptionsText(booking, lang, {
+    defaultTimes: isLaravelMode() && ctx.session.optionsScope !== "process",
+  });
   return (options.renderer || botScreenRenderer).renderText(ctx, {
     screen: "booking_options",
     text: options.notice
-      ? `${options.notice}\n\n${formatOptionsText(booking, lang)}`
-      : formatOptionsText(booking, lang),
+      ? `${options.notice}\n\n${text}`
+      : text,
     replyMarkup: getOptionsKeyboard(lang),
     returnContext: {
       optionsScope: ctx.session?.optionsScope || null,
       selectedBikeId: booking.selectedBikeId || null,
     },
+    navigationMode: options.navigationMode || "push",
+  });
+}
+
+async function sendDeliveryOptions(ctx, langOverride, options = {}) {
+  const lang = langOverride || getCtxLang(ctx);
+  const booking = ensureBooking(ctx);
+  const address = String(booking.deliveryAddress || "").trim();
+  return (options.renderer || botScreenRenderer).renderText(ctx, {
+    screen: "booking_options_delivery",
+    text: [options.notice, t(lang, "booking_options_delivery_title", {
+      delivery: t(lang, booking.deliveryRequired ? "booking_options_delivery_on" : "booking_options_delivery_off"),
+      address: address || t(lang, "booking_options_no_address"),
+    })].filter(Boolean).join("\n\n"),
+    replyMarkup: {inline_keyboard: [
+      [{text: `${booking.deliveryRequired ? "" : "✓ "}${t(lang, "booking_options_pickup")}`, callback_data: "book:options:delivery:pickup"}],
+      [{text: `${booking.deliveryRequired ? "✓ " : ""}${t(lang, "booking_options_delivery_required")}`, callback_data: "book:options:delivery:required"}],
+      ...(booking.deliveryRequired || address ? [[{text: t(lang, address ? "booking_options_edit_address" : "booking_options_set_address"), callback_data: "book:options:address"}]] : []),
+      [{text: t(lang, "btn_back"), callback_data: "book:options:delivery:back"}],
+    ]},
+    returnContext: {optionsScope: ctx.session.optionsScope || null},
     navigationMode: options.navigationMode || "push",
   });
 }
@@ -162,6 +186,22 @@ module.exports = async (ctx) => {
     return sendOptions(ctx, lang);
   }
 
+  if (action === "book:options:continue") {
+    booking.timeSource = null;
+    if (ctx.session.optionsScope === "process") {
+      return require("./book_draft").showBookingDraft(ctx, {
+        lang,
+        backAction: "menu:main",
+        navigationMode: "replace",
+      });
+    }
+    return require("./book_add_rental")(ctx);
+  }
+
+  if (action === "book:options:delivery:back") {
+    return sendOptions(ctx, lang, {navigationMode: "back"});
+  }
+
   if (action === "book:options:helmets:+") {
     booking.helmets = Math.min((booking.helmets || 0) + 1, 4);
     if (ctx.session.optionsScope === "process") {
@@ -179,29 +219,22 @@ module.exports = async (ctx) => {
   }
 
   if (action === "book:options:delivery") {
-    booking.deliveryRequired = !booking.deliveryRequired;
+    return sendDeliveryOptions(ctx, lang);
+  }
+
+  if (["book:options:delivery:pickup", "book:options:delivery:required"].includes(action)) {
+    booking.deliveryRequired = action.endsWith(":required");
     if (ctx.session.optionsScope === "process") {
       await persistProcessOptions(ctx, booking);
     }
-    return sendOptions(ctx, lang);
+    if (!booking.deliveryRequired || String(booking.deliveryAddress || "").trim()) {
+      return sendDeliveryOptions(ctx, lang, {navigationMode: "replace"});
+    }
+    return requestDeliveryAddress(ctx, lang);
   }
 
   if (action === "book:options:address") {
-    ctx.session.step = "waiting_for_delivery_address";
-    return botScreenRenderer.renderText(ctx, {
-      screen: "booking_options_address",
-      text: t(lang, "booking_options_address_prompt"),
-      replyMarkup: {
-        inline_keyboard: [[{
-          text: t(lang, "btn_back"),
-          callback_data:
-            ctx.session.optionsScope === "process"
-              ? "book:options:process"
-              : "book:options",
-        }]],
-      },
-      returnContext: {optionsScope: ctx.session.optionsScope || null},
-    });
+    return requestDeliveryAddress(ctx, lang);
   }
 
   if (action === "book:options:notes") {
@@ -317,7 +350,20 @@ module.exports = async (ctx) => {
   }
 };
 
+async function requestDeliveryAddress(ctx, lang) {
+  ctx.session.step = "waiting_for_delivery_address";
+  return botScreenRenderer.renderText(ctx, {
+    screen: "booking_options_address",
+    text: t(lang, "booking_options_address_prompt"),
+    replyMarkup: {inline_keyboard: [[{
+      text: t(lang, "btn_back"), callback_data: "book:options:delivery",
+    }]]},
+    returnContext: {optionsScope: ctx.session.optionsScope || null},
+  });
+}
+
 module.exports.getOptionsKeyboard = getOptionsKeyboard;
 module.exports.formatOptionsText = formatOptionsText;
 module.exports.persistProcessOptions = persistProcessOptions;
 module.exports.sendOptions = sendOptions;
+module.exports.sendDeliveryOptions = sendDeliveryOptions;

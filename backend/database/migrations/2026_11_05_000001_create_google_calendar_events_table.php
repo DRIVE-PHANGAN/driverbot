@@ -13,11 +13,13 @@ return new class extends Migration
             $table->id();
             $table->foreignId('booking_id')->constrained()->restrictOnDelete();
             $table->string('event_type', 16);
-            $table->string('calendar_id', 255);
+            // Null only for never-published configuration-blocked intent.
+            $table->string('calendar_id', 255)->nullable();
             $table->string('google_event_id', 255)->nullable();
             $table->string('sync_status', 24)->default('pending');
             $table->unsignedBigInteger('last_requested_revision')->default(0);
             $table->unsignedBigInteger('last_applied_revision')->default(0);
+            $table->string('last_desired_fingerprint', 64)->nullable();
             $table->uuid('sync_lease_token')->nullable();
             $table->timestampTz('sync_locked_until')->nullable();
             $table->text('last_error')->nullable();

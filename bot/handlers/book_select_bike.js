@@ -1,5 +1,6 @@
 const db = require("../connect");
 const dayjs = require("dayjs");
+const {earliestPickupDate} = require("../utils/customerRentalPolicy");
 const {
   generateCalendarKeyboard,
   getCalendarBackAction,
@@ -42,13 +43,17 @@ module.exports = async (ctx) => {
   const lang = getCtxLang(ctx);
 
   if (!booking.startDate || !booking.endDate) {
+    if (isLaravelMode()) {
+      const bike = await getVehicleById(db, bikeId);
+      booking.minimumRentalDays = bike?.minimum_rental_days || null;
+    }
     booking.step = "select_start_date";
-    booking.calendarMonth = dayjs().month() + 1;
-    booking.calendarYear = dayjs().year();
+    booking.calendarMonth = dayjs(earliestPickupDate()).month() + 1;
+    booking.calendarYear = dayjs(earliestPickupDate()).year();
 
     let blockedDays = [];
     if (booking.selectedBikeId) {
-      blockedDays = await getBusyDatesForBike(booking.selectedBikeId, db, calendarRange(booking));
+      blockedDays = await getBusyDatesForBike(booking.selectedBikeId, db, calendarRange(booking), booking);
     }
 
     const calendar = generateCalendarKeyboard(
@@ -60,6 +65,7 @@ module.exports = async (ctx) => {
         labels: getCalendarLabels(lang),
         weekdays: getWeekdays(lang),
         disablePast: true,
+        dateRole: booking.step === "select_end_date" ? "end" : "start",
         backAction: getCalendarBackAction(booking),
       }
     );
@@ -89,6 +95,7 @@ async function finalizeBikeSelection(
   const lang = langOverride || getCtxLang(ctx);
   const renderer = options.renderer || botScreenRenderer;
   const bike = await getVehicleById(db, bikeId);
+  booking.minimumRentalDays = bike?.minimum_rental_days || null;
   if (!bike || bike.is_active === false) {
     return renderer.renderText(ctx, {
       screen: "booking_bike_missing",
@@ -121,7 +128,7 @@ async function finalizeBikeSelection(
     booking.step = "select_start_date";
     let blockedDays = [];
     try {
-      blockedDays = await getBusyDatesForBike(booking.selectedBikeId, db, calendarRange(booking));
+      blockedDays = await getBusyDatesForBike(booking.selectedBikeId, db, calendarRange(booking), booking);
     } catch (e) {
       blockedDays = [];
     }
@@ -137,7 +144,8 @@ async function finalizeBikeSelection(
           labels: getCalendarLabels(lang),
           weekdays: getWeekdays(lang),
           disablePast: true,
-          backAction: getCalendarBackAction(booking),
+          dateRole: booking.step === "select_end_date" ? "end" : "start",
+        backAction: getCalendarBackAction(booking),
         }
       ),
       returnContext: {
@@ -174,8 +182,9 @@ async function finalizeBikeSelection(
   booking.pricePerDay = pricing.pricePerDay;
   booking.priceUnknown = pricing.priceUnknown;
   booking.totalDays = pricing.days;
+  booking.provisionalTimes = pricing.provisionalTimes === true;
 
-  if (pricing.available === false) {
+  if (pricing.available === false && !pricing.provisionalTimes) {
     booking.totalPrice = null;
     booking.pricePerDay = null;
     return renderer.renderText(ctx, {
@@ -212,7 +221,7 @@ async function showBikeSummary(ctx, bike, bookingOverride, options = {}) {
       ? booking.totalDays ?? Math.max(1, dayjs(booking.endDate).diff(dayjs(booking.startDate), "day"))
       : 0;
 
-  const text = tHtml(lang, "booking_bike_summary", {
+  let text = tHtml(lang, "booking_bike_summary", {
     emoji: vehicleEmoji(bike),
     name: preview(bike.name, 80),
     start: startLabel,
@@ -226,11 +235,13 @@ async function showBikeSummary(ctx, bike, bookingOverride, options = {}) {
     desc: "",
   });
 
+  if (isLaravelMode() && booking.provisionalTimes) text += "\n\n" + t(lang, "booking_provisional_times");
+  if (isLaravelMode() && (!booking.startTime || !booking.endTime)) text += "\n\n" + t(lang, "booking_default_times");
   const replyMarkup = {
     inline_keyboard: [
       [
         {
-          text: t(lang, "booking_add_to_rental_btn"),
+          text: t(lang, "booking_continue_btn"),
           callback_data: "book:add_rental",
         },
       ],

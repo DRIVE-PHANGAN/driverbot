@@ -8,11 +8,13 @@ use App\Domain\Pricing\Exceptions\PricingException;
 use App\Domain\Pricing\Services\PricingService;
 use App\Domain\Pricing\ValueObjects\RentalPeriod;
 use App\Models\PricingSeason;
+use App\Models\RentalPolicy;
 use App\Models\Vehicle;
 use App\Models\VehiclePriceTier;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class PricingServiceTest extends TestCase
@@ -26,6 +28,9 @@ class PricingServiceTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        // These low-level price/visibility fixtures explicitly permit a one-day quote.
+        RentalPolicy::query()->updateOrCreate(['id' => 1], ['minimum_days' => 1]);
+        PricingCalendarSetup::activate();
         $this->vehicle = Vehicle::factory()->create([
             'is_active' => true,
             'is_visible_for_booking' => true,
@@ -59,6 +64,16 @@ class PricingServiceTest extends TestCase
         $this->assertSame('1275.000000', $quote->calculatedTotal);
         $this->assertSame(1300, $quote->roundedTotal);
         $this->assertSame(1300, $quote->finalTotal);
+    }
+
+    public function test_diagnostic_cli_uses_the_configured_one_day_minimum_and_preserves_rounding(): void
+    {
+        $this->price(PricingSeasonKey::High, PricingTier::OneDay, 250);
+        $this->artisan('pricing:quote', [
+            'vehicle' => $this->vehicle->external_code,
+            'starts_on' => '2026-12-10',
+            'ends_on' => '2026-12-10',
+        ])->expectsOutputToContain('"rounded_total": 300')->assertSuccessful();
     }
 
     public function test_thirty_day_cross_season_quote_uses_month_rates_for_every_day(): void

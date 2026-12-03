@@ -6,7 +6,6 @@ use App\Domain\Bookings\Data\BookingActor;
 use App\Domain\Bookings\Data\CreateBookingData;
 use App\Domain\Bookings\Enums\BookingSource;
 use App\Domain\Bookings\Enums\BookingStatus;
-use App\Domain\Bookings\Exceptions\BookingException;
 use App\Domain\Bookings\Services\BookingService;
 use App\Domain\Customers\Services\CustomerTermsService;
 use App\Models\Booking;
@@ -30,14 +29,6 @@ class BotBookingService
         string $termsVersion,
         ?string $requestId = null,
     ): array {
-        $currentTerms = (string) config('business.terms_version');
-
-        if (! hash_equals($currentTerms, $termsVersion)) {
-            throw new BookingException('terms_version_outdated', 'The rental terms have changed and must be accepted again.', 409, [
-                'current_terms_version' => $currentTerms,
-            ]);
-        }
-
         $indexed = [];
 
         foreach ($items as $index => $item) {

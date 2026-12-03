@@ -36,6 +36,7 @@ import UserMenuContent from '@/components/UserMenuContent.vue';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { getInitials } from '@/composables/useInitials';
 import { useLocale } from '@/composables/useLocale';
+import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { toUrl } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import type { BreadcrumbItem, NavItem } from '@/types';
@@ -52,17 +53,25 @@ const page = usePage();
 const auth = computed(() => page.props.auth);
 const { isCurrentUrl, whenCurrentUrl } = useCurrentUrl();
 const { t } = useLocale();
+const { canManage, canReviewBookings } = useAdminCapabilities();
+const homeHref = computed(() => (canManage.value ? dashboard() : '/bookings'));
 
 const activeItemStyles =
     'text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-];
+const mainNavItems = computed<NavItem[]>(() =>
+    canManage.value
+        ? [
+              {
+                  title: 'Dashboard',
+                  href: dashboard(),
+                  icon: LayoutGrid,
+              },
+          ]
+        : canReviewBookings.value
+          ? [{ title: 'Bookings', href: '/bookings', icon: LayoutGrid }]
+          : [],
+);
 
 const rightNavItems: NavItem[] = [
     {
@@ -149,7 +158,7 @@ const rightNavItems: NavItem[] = [
                     </Sheet>
                 </div>
 
-                <Link :href="dashboard()" class="flex items-center gap-x-2">
+                <Link :href="homeHref" class="flex items-center gap-x-2">
                     <AppLogo />
                 </Link>
 

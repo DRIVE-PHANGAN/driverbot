@@ -41,6 +41,7 @@ class DashboardController extends Controller
                     ->whereDate('starts_on', $today)
                     ->count(),
                 'active' => Booking::query()->where('status', BookingStatus::Active->value)->count(),
+                'completed' => Booking::query()->where('status', BookingStatus::Completed->value)->count(),
                 'available_vehicles' => max(0, $activeVehicles - $occupiedToday),
                 'active_vehicles' => $activeVehicles,
             ],

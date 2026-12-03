@@ -127,7 +127,10 @@ class TelegramCustomerService
         $display = $type === ContactType::TelegramUsername ? '@'.ltrim($value, '@') : $value;
 
         if ($contact instanceof CustomerContact) {
-            $contact->forceFill(['value' => $display, 'normalized_value' => $normalized])->save();
+            $contact->forceFill([
+                'value' => $display, 'normalized_value' => $normalized,
+                'verified_at' => $contact->normalized_value === $normalized ? $contact->verified_at : null,
+            ])->save();
 
             return;
         }

@@ -26,7 +26,7 @@ class RentalPolicyController extends Controller
         ]);
 
         DB::transaction(function () use ($data, $request, $audit): void {
-            $policy = RentalPolicy::query()->firstOrCreate(['id' => 1], ['minimum_days' => 1]);
+            $policy = RentalPolicy::query()->firstOrCreate(['id' => 1], ['minimum_days' => 5]);
             $policy = RentalPolicy::query()->whereKey($policy->id)->lockForUpdate()->firstOrFail();
             $old = $policy->toArray();
             $overrides = [];

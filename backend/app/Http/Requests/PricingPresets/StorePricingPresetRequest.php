@@ -43,6 +43,7 @@ class StorePricingPresetRequest extends FormRequest
             'name' => (string) $this->validated('name'),
             'vehicle_type' => is_string($vehicleType) ? $vehicleType : null,
             'prices' => $this->validatedMatrix(),
+            'calendar_revision' => (string) $this->validated('calendar_revision'),
         ];
         if ($this->has('calculation_settings')) {
             $data['calculation_settings'] = $this->validatedCalculationSettings();

@@ -11,6 +11,9 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
             <exclude>tests/Feature/GoogleCalendarPostgresConcurrencyTest.php</exclude>
+            <!-- The process race suite requires its own restricted PostgreSQL
+                 database and runs explicitly in the CI native-auth step. -->
+            <exclude>tests/Feature/PostgresCustomerNativeAuthConcurrencyTest.php</exclude>
         </testsuite>
     </testsuites>
     <source>
@@ -20,6 +23,7 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="APP_URL" value="http://localhost"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

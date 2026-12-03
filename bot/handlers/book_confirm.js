@@ -2,6 +2,7 @@ const db = require("../connect");
 const dayjs = require("dayjs");
 const {t, getCtxLang} = require("../utils/i18n");
 const {tHtml} = require("../utils/html");
+const {rentalDailyAverageLine, rentalVehicleName} = require("../utils/rentalPresentation");
 const {
   confirmDraftRentals,
   getDraftRentalsForUser,
@@ -17,7 +18,7 @@ const {
   getActiveUiMessage,
 } = require("../utils/navigationState");
 
-async function sendConfirmationReceipt(ctx, lang) {
+async function sendConfirmationReceipt(ctx, lang, rentals = []) {
   try {
     await ctx.answerCallbackQuery();
   } catch (error) {
@@ -41,7 +42,11 @@ async function sendConfirmationReceipt(ctx, lang) {
     clearActiveUiMessage(ctx.session, active.messageId);
   }
 
-  return ctx.reply(t(lang, "booking_confirmed"), {
+  const summaries = rentals.map((rental) => {
+    const daily = rentalDailyAverageLine(rental, lang);
+    return daily ? `${rentalVehicleName(rental)}\n${daily}` : "";
+  }).filter(Boolean);
+  return ctx.reply([t(lang, "booking_confirmed"), ...summaries].join("\n\n"), {
     reply_markup: {
       inline_keyboard: [[
         {text: t(lang, "btn_main_menu"), callback_data: "menu:main"},
@@ -142,11 +147,13 @@ module.exports = async (ctx) => {
     if (isLaravelMode()) {
       const confirmationKey = sessionCart.confirmationKey(ctx);
 
+      if (rentals.some(rental => !rental.start_time || !rental.end_time)) return botScreenRenderer.renderText(ctx, {screen: "booking_times_required", text: t(lang, "booking_times_required"), replyMarkup: {inline_keyboard: [[{text: t(lang, "booking_choose_times_btn"), callback_data: "book:options:process"}]]}});
       if (!sessionCart.hasConfirmationAttempt(ctx, confirmationKey)) {
         const quotes = await Promise.all(rentals.map((rental) => gateway.quote(
           rental.bike_id,
           rental.start_date,
-          rental.end_date
+          rental.end_date,
+          {pickupTime: rental.start_time, returnTime: rental.end_time, mode: "final"}
         )));
         if (quotes.some((quote) => !quote.available)) {
           const error = new Error("overlap_conflict");
@@ -179,7 +186,7 @@ module.exports = async (ctx) => {
       return ctx.answerCallbackQuery(t(lang, "booking_no_bookings_to_confirm"));
     }
 
-    await sendConfirmationReceipt(ctx, lang);
+    await sendConfirmationReceipt(ctx, lang, confirmedRentals);
 
     if (isLaravelMode()) {
       sessionCart.clear(ctx);

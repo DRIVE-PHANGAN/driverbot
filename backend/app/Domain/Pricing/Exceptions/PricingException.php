@@ -11,6 +11,7 @@ class PricingException extends RuntimeException
         public readonly string $errorCode,
         string $message,
         public readonly array $context = [],
+        public readonly int $httpStatus = 422,
     ) {
         parent::__construct($message);
     }

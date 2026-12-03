@@ -37,7 +37,7 @@ class RentalPolicyTest extends TestCase
 
     public function test_pricing_rejects_a_short_period_before_calculating_in_every_channel(): void
     {
-        RentalPolicy::query()->create(['id' => 1, 'minimum_days' => 3]);
+        RentalPolicy::query()->updateOrCreate(['id' => 1], ['minimum_days' => 3]);
         $vehicle = Vehicle::factory()->create(['is_active' => true, 'is_visible_for_booking' => true]);
         foreach ([true, false] as $customerChannel) {
             try {
@@ -52,7 +52,8 @@ class RentalPolicyTest extends TestCase
 
     public function test_unauthenticated_user_cannot_change_policy(): void
     {
+        $before = RentalPolicy::query()->findOrFail(1)->getAttributes();
         $this->put('/categories/rental-policy', ['minimum_days' => 1, 'categories' => []])->assertRedirect('/login');
-        $this->assertDatabaseCount('rental_policies', 0);
+        $this->assertSame($before, RentalPolicy::query()->findOrFail(1)->getAttributes());
     }
 }

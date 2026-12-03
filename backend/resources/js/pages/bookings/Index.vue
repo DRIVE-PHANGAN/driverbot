@@ -16,6 +16,7 @@ import {
     XCircle,
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import BookingDailyAverage from '@/components/bookings/BookingDailyAverage.vue';
 import BookingPagination from '@/components/bookings/BookingPagination.vue';
 import BookingStatusBadge from '@/components/bookings/BookingStatusBadge.vue';
 import AdminDateInput from '@/components/AdminDateInput.vue';
@@ -33,6 +34,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useLocale } from '@/composables/useLocale';
+import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import {
     bookingSourceLabels,
     bookingStatusLabels,
@@ -70,6 +72,7 @@ const props = defineProps<{
         pending: number;
         approved: number;
         active: number;
+        completed?: number;
         pickups_today: number;
     };
     options: {
@@ -88,6 +91,8 @@ defineOptions({
 
 const filters = reactive<Filters>({ ...props.filters });
 const { t } = useLocale();
+const { canManage, canReviewBookings, canCreateBookings } =
+    useAdminCapabilities();
 const loading = ref(false);
 const quickActionId = ref<string | null>(null);
 const quickActionError = ref('');
@@ -241,10 +246,10 @@ function formError(errors: object, key: string): string | undefined {
                 <h1 class="text-2xl font-semibold">{{ t('Bookings') }}</h1>
             </div>
             <div class="flex flex-wrap gap-2">
-                <Button as-child variant="outline">
+                <Button v-if="canManage" as-child variant="outline">
                     <a :href="exportHref"><Download />{{ t('Export CSV') }}</a>
                 </Button>
-                <Button as-child>
+                <Button v-if="canCreateBookings" as-child>
                     <Link href="/bookings/create">
                         <Plus />
                         {{ t('New booking') }}
@@ -316,7 +321,8 @@ function formError(errors: object, key: string): string | undefined {
                         v-for="scope in ['active', 'all', 'archive']"
                         :key="scope"
                         type="button"
-                        class="h-8 rounded px-3 text-sm font-medium capitalize transition-colors"
+                        class="h-8 rounded px-3 text-sm font-medium capitalize transition-colors duration-350 motion-reduce:transition-none"
+                        :aria-pressed="filters.scope === scope"
                         :class="
                             filters.scope === scope
                                 ? 'bg-background shadow-xs'
@@ -330,6 +336,24 @@ function formError(errors: object, key: string): string | undefined {
                 <p class="text-sm text-muted-foreground">
                     {{ t('Results count', { count: bookings.total }) }}
                 </p>
+            </div>
+
+            <div
+                class="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm"
+            >
+                <p class="text-muted-foreground">
+                    {{ t('Completed rentals are saved in the archive.') }}
+                </p>
+                <Link
+                    href="/bookings?scope=archive&status=completed"
+                    data-completed-history-link
+                    class="rounded-sm font-medium underline underline-offset-4 transition-colors duration-350 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+                >
+                    {{ t('Completed rentals') }}
+                    <span v-if="summary.completed !== undefined">
+                        ({{ summary.completed }})
+                    </span>
+                </Link>
             </div>
 
             <form
@@ -381,6 +405,7 @@ function formError(errors: object, key: string): string | undefined {
                     ]"
                 />
                 <AdminSelect
+                    v-if="canManage"
                     v-model="filters.documents"
                     :aria-label="t('Documents')"
                     :options="[
@@ -464,9 +489,20 @@ function formError(errors: object, key: string): string | undefined {
                 <CalendarClock class="mb-3 size-8 text-muted-foreground" />
                 <h2 class="font-medium">{{ t('No bookings found') }}</h2>
                 <p class="mt-1 text-sm text-muted-foreground">
-                    {{ t('Change the filters or create a manual booking.') }}
+                    {{
+                        canManage
+                            ? t(
+                                  'Change the filters or create a manual booking.',
+                              )
+                            : t('Change the filters.')
+                    }}
                 </p>
-                <Button as-child variant="outline" class="mt-4">
+                <Button
+                    v-if="canCreateBookings"
+                    as-child
+                    variant="outline"
+                    class="mt-4"
+                >
                     <Link href="/bookings/create"
                         ><Plus />{{ t('New booking') }}</Link
                     >
@@ -516,7 +552,10 @@ function formError(errors: object, key: string): string | undefined {
                                 <th class="px-4 py-3 text-right font-medium">
                                     {{ t('Final price') }}
                                 </th>
-                                <th class="px-4 py-3 font-medium">
+                                <th
+                                    v-if="canManage"
+                                    class="px-4 py-3 font-medium"
+                                >
                                     {{ t('Notes') }}
                                 </th>
                                 <th class="px-4 py-3 font-medium">
@@ -615,6 +654,12 @@ function formError(errors: object, key: string): string | undefined {
                                                 booking.price.currency,
                                             )
                                         }}
+                                        <BookingDailyAverage
+                                            :total="booking.price.final_total"
+                                            :days="booking.total_days"
+                                            :currency="booking.price.currency"
+                                            class="mt-2 text-left font-normal"
+                                        />
                                         <span
                                             v-if="
                                                 booking.price.pricing_source ===
@@ -644,7 +689,10 @@ function formError(errors: object, key: string): string | undefined {
                                     </template>
                                     <span v-else>—</span>
                                 </td>
-                                <td class="max-w-56 px-4 py-3 text-xs">
+                                <td
+                                    v-if="canManage"
+                                    class="max-w-56 px-4 py-3 text-xs"
+                                >
                                     <p
                                         v-if="booking.client_comment"
                                         class="truncate"
@@ -697,7 +745,9 @@ function formError(errors: object, key: string): string | undefined {
                                             formatDateTime(booking.updated_at)
                                         }}</span
                                     >
-                                    <span class="mt-1 flex items-center gap-1"
+                                    <span
+                                        v-if="canManage"
+                                        class="mt-1 flex items-center gap-1"
                                         ><FileText class="size-3" />{{
                                             t('Documents')
                                         }}:
@@ -728,7 +778,10 @@ function formError(errors: object, key: string): string | undefined {
                                             </Link>
                                         </Button>
                                         <Button
-                                            v-if="booking.status === 'pending'"
+                                            v-if="
+                                                canReviewBookings &&
+                                                booking.status === 'pending'
+                                            "
                                             type="button"
                                             variant="ghost"
                                             size="icon-sm"
@@ -745,7 +798,9 @@ function formError(errors: object, key: string): string | undefined {
                                             }}</span>
                                         </Button>
                                         <Button
-                                            v-if="canCancel(booking)"
+                                            v-if="
+                                                canManage && canCancel(booking)
+                                            "
                                             type="button"
                                             variant="ghost"
                                             size="icon-sm"
@@ -807,16 +862,25 @@ function formError(errors: object, key: string): string | undefined {
                                         }}
                                     </p>
                                 </div>
-                                <p class="shrink-0 font-semibold tabular-nums">
-                                    {{
-                                        booking.price
-                                            ? formatMoney(
-                                                  booking.price.final_total,
-                                                  booking.price.currency,
-                                              )
-                                            : '—'
-                                    }}
-                                </p>
+                                <div class="shrink-0 text-right">
+                                    <p class="font-semibold tabular-nums">
+                                        {{
+                                            booking.price
+                                                ? formatMoney(
+                                                      booking.price.final_total,
+                                                      booking.price.currency,
+                                                  )
+                                                : '—'
+                                        }}
+                                    </p>
+                                    <BookingDailyAverage
+                                        v-if="booking.price"
+                                        :total="booking.price.final_total"
+                                        :days="booking.total_days"
+                                        :currency="booking.price.currency"
+                                        class="mt-2 text-left font-normal"
+                                    />
+                                </div>
                             </div>
                         </Link>
                         <div

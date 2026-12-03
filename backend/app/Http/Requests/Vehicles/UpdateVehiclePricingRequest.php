@@ -16,6 +16,7 @@ class UpdateVehiclePricingRequest extends FormRequest
     {
         $templates = config('pricing_templates.templates', []);
         $rules = [
+            'calendar_revision' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
             'prices' => ['required', 'array'],
             'enabled' => ['required', 'array'],
             'template' => ['nullable', 'string', Rule::in(is_array($templates) ? array_keys($templates) : [])],

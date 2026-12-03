@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1\Bot\Concerns;
 
+use App\Domain\Bookings\Services\CustomerRentalPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\Validator;
 use Throwable;
@@ -14,6 +15,7 @@ trait ValidatesBotRentalPeriod
         mixed $endsOn,
         string $startsOnField,
         string $endsOnField,
+        bool $admission = true,
     ): void {
         if (! is_string($startsOn) || ! is_string($endsOn)) {
             return;
@@ -27,8 +29,8 @@ trait ValidatesBotRentalPeriod
             return;
         }
 
-        if ($start->lt(CarbonImmutable::now($timezone)->startOfDay())) {
-            $validator->errors()->add($startsOnField, 'The rental start date cannot be in the past.');
+        if ($admission && $start->lt(CustomerRentalPolicy::earliest())) {
+            $validator->errors()->add($startsOnField, 'The rental start date must be tomorrow or later in Asia/Bangkok.');
         }
 
         $maxDays = max(1, (int) config('bot_api.max_rental_days', 366));

@@ -45,6 +45,24 @@ function rentalDays(rental) {
   return days > 0 ? days : null;
 }
 
+function rentalDailyAverage(rental) {
+  const total = rental?.price?.final_total ?? rental?.total_price;
+  const days = rentalDays(rental);
+  if (total === null || total === undefined || String(total).trim() === "" || !days) return null;
+  const amount = Number(total);
+  return Number.isFinite(amount) && amount >= 0 ? amount / days : null;
+}
+
+function rentalDailyAverageLine(rental, lang) {
+  const average = rentalDailyAverage(rental);
+  if (average === null) return "";
+  return t(lang, "rental_daily_average", {
+    days: rentalDays(rental),
+    average: new Intl.NumberFormat(lang === "ru" ? "ru-RU" : lang === "ua" ? "uk-UA" : "en-US", {maximumFractionDigits: 0}).format(average),
+    currency: rental?.price?.currency || rental?.currency || "THB",
+  });
+}
+
 function rentalVehicleName(rental) {
   return preview(rental?.bike_name || rental?.vehicle?.name || "—", 36) || "—";
 }
@@ -84,6 +102,8 @@ function cancellationReason(rental) {
 }
 
 module.exports = {
+  rentalDailyAverage,
+  rentalDailyAverageLine,
   cancellationReason,
   compactPeriod,
   createdLabel,

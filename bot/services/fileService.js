@@ -78,4 +78,4 @@ async function downloadTelegramFile(api, fileId, localFilename, {persist = true}
   };
 }
 
-module.exports = {downloadTelegramFile};
+module.exports = {downloadTelegramFile, readLimited};

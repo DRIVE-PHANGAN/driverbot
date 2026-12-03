@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Vehicles;
 
+use App\Domain\Pricing\Exceptions\PricingCalendarException;
 use App\Domain\Pricing\Exceptions\PricingException;
 use App\Domain\Pricing\Presenters\PricingPresetPresenter;
+use App\Domain\Pricing\Services\PricingCalendarAuthority;
 use App\Domain\Pricing\Services\PricingService;
 use App\Domain\Pricing\Services\PricingTemplateService;
 use App\Domain\Pricing\Services\VehiclePricingService;
@@ -28,7 +30,7 @@ class VehiclePricingController extends Controller
     {
         $vehicle->load('pricingPreset');
 
-        return response()->json(['data' => [
+        return response()->json(['calendar' => app(PricingCalendarAuthority::class)->publicState(app(PricingCalendarAuthority::class)->snapshot(false)), 'data' => [
             'vehicle_id' => (int) $vehicle->id,
             'revision' => (int) $vehicle->pricing_version,
             'matrix' => $pricing->matrix($vehicle),
@@ -47,32 +49,41 @@ class VehiclePricingController extends Controller
         $wasVisible = (bool) $vehicle->is_visible_for_booking;
         $data = $request->validated();
 
-        DB::transaction(function () use ($request, $vehicle, $pricing, $audit, $data, $oldMatrix, $oldTemplate, $wasVisible): void {
-            $updated = $pricing->replaceMatrix(
-                $vehicle,
-                $data['prices'],
-                $data['enabled'],
-                isset($data['expected_vehicle_pricing_revision'])
-                    ? (int) $data['expected_vehicle_pricing_revision']
-                    : null,
-            );
+        try {
+            DB::transaction(function () use ($request, $vehicle, $pricing, $audit, $data, $oldMatrix, $oldTemplate, $wasVisible): void {
+                $updated = $pricing->replaceMatrix(
+                    $vehicle,
+                    $data['prices'],
+                    $data['enabled'],
+                    isset($data['expected_vehicle_pricing_revision'])
+                        ? (int) $data['expected_vehicle_pricing_revision']
+                        : null,
+                    $data['calendar_revision'],
+                );
 
-            if (is_string($data['template'] ?? null)) {
-                $updated->forceFill(['pricing_profile' => $data['template']])->save();
-                $updated->refresh();
+                if (is_string($data['template'] ?? null)) {
+                    $updated->forceFill(['pricing_profile' => $data['template']])->save();
+                    $updated->refresh();
+                }
+
+                $audit->record(
+                    $this->admin($request),
+                    $updated,
+                    'vehicle.pricing_updated',
+                    ['matrix' => $oldMatrix, 'pricing_template' => $oldTemplate, 'is_visible_for_booking' => $wasVisible],
+                    ['matrix' => $pricing->matrix($updated), 'pricing_template' => $updated->getRawOriginal('pricing_profile'), 'is_visible_for_booking' => (bool) $updated->is_visible_for_booking],
+                    $this->requestId($request),
+                    $request->ip(),
+                    $this->userAgent($request),
+                );
+            });
+        } catch (PricingCalendarException $exception) {
+            if (! $request->expectsJson()) {
+                return back()->withErrors(['calendar_revision' => $exception->getMessage()])->withInput();
             }
 
-            $audit->record(
-                $this->admin($request),
-                $updated,
-                'vehicle.pricing_updated',
-                ['matrix' => $oldMatrix, 'pricing_template' => $oldTemplate, 'is_visible_for_booking' => $wasVisible],
-                ['matrix' => $pricing->matrix($updated), 'pricing_template' => $updated->getRawOriginal('pricing_profile'), 'is_visible_for_booking' => (bool) $updated->is_visible_for_booking],
-                $this->requestId($request),
-                $request->ip(),
-                $this->userAgent($request),
-            );
-        });
+            return response()->json(['message' => $exception->getMessage(), 'error' => ['code' => $exception->errorCode, 'message' => $exception->getMessage()], ...$exception->context], 409);
+        }
 
         $message = $wasVisible && ! $vehicle->refresh()->is_visible_for_booking
             ? 'Prices saved. Vehicle was hidden because the active matrix is incomplete.'
@@ -91,20 +102,20 @@ class VehiclePricingController extends Controller
         PricingService $pricing,
     ): JsonResponse {
         try {
-            $quote = $pricing->quote(
+            $quote = $pricing->quoteForPolicyOverride(
                 $vehicle,
                 RentalPeriod::fromStrings(
                     (string) $request->validated('starts_on'),
                     (string) $request->validated('ends_on'),
                 ),
-                false,
+                (int) $request->user()->id,
             );
         } catch (PricingException $exception) {
             return response()->json([
-                'error' => $exception->errorCode,
+                'error' => $exception instanceof PricingCalendarException ? ['code' => $exception->errorCode, 'message' => $exception->getMessage()] : $exception->errorCode,
                 'message' => $exception->getMessage(),
                 'context' => $exception->context,
-            ], 422);
+            ], $exception->httpStatus);
         }
 
         return response()->json(['data' => $quote->toArray()]);

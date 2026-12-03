@@ -1,0 +1,231 @@
+/* Original orange two-thumb control, backed only by the server's dated quote dataset. */
+body.source-page .catalog-search-panel .catalog-advanced-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 210px auto;
+    align-items: start;
+}
+body.source-page .catalog-search-panel .catalog-advanced-content > .button {
+    align-self: end;
+    margin-top: 0;
+}
+body.source-page .catalog-search-panel .price-filter {
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+body.source-page .catalog-search-panel .price-filter legend {
+    display: block;
+    float: none;
+    padding: 0;
+    margin-bottom: 2px;
+    font-family: Lexend, Roboto, sans-serif;
+    font-size: 11px;
+    line-height: 14px;
+    color: #b7b8bd;
+}
+.price-slider-track {
+    position: relative;
+    height: 24px;
+    touch-action: pan-y;
+}
+.price-slider-rail,
+.price-slider-fill {
+    position: absolute;
+    top: 10px;
+    height: 4px;
+    border-radius: 4px;
+    pointer-events: none;
+}
+.price-slider-rail {
+    inset-inline: 9px;
+    background: #45494d;
+}
+.price-slider-fill {
+    left: var(--price-low, 0%);
+    width: calc(var(--price-high, 100%) - var(--price-low, 0%));
+    background: #ff6a13;
+}
+.price-slider-track.is-empty .price-slider-fill {
+    display: none;
+}
+body.source-page .catalog-search-panel .price-filter input[type='range'] {
+    position: absolute;
+    inset: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    min-width: 0;
+    height: 24px;
+    min-height: 24px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    pointer-events: none;
+}
+.price-filter input[type='range']::-webkit-slider-runnable-track {
+    height: 4px;
+    background: transparent;
+    border: 0;
+}
+.price-filter input[type='range']::-moz-range-track {
+    height: 4px;
+    background: transparent;
+    border: 0;
+}
+.price-filter input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 50%;
+    background: #ff6a13;
+    margin-top: -8px;
+    cursor: ew-resize;
+    pointer-events: auto;
+    transition:
+        box-shadow 350ms var(--ease),
+        background-color 350ms var(--ease);
+}
+.price-filter input[type='range']::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border: 0;
+    border-radius: 50%;
+    background: #ff6a13;
+    cursor: ew-resize;
+    pointer-events: auto;
+    transition:
+        box-shadow 350ms var(--ease),
+        background-color 350ms var(--ease);
+}
+.price-filter input[type='range']:focus {
+    z-index: 3;
+}
+.price-filter input[type='range']:focus-visible {
+    outline: 0;
+}
+.price-filter input[type='range']:focus-visible::-webkit-slider-thumb {
+    box-shadow:
+        0 0 0 3px #111,
+        0 0 0 5px #fff;
+}
+.price-filter input[type='range']:focus-visible::-moz-range-thumb {
+    box-shadow:
+        0 0 0 3px #111,
+        0 0 0 5px #fff;
+}
+.price-filter input[type='range']:disabled::-webkit-slider-thumb {
+    background: #64686e;
+    cursor: not-allowed;
+}
+.price-filter input[type='range']:disabled::-moz-range-thumb {
+    background: #64686e;
+    cursor: not-allowed;
+}
+.price-filter-amounts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 8px minmax(0, 1fr);
+    align-items: center;
+    gap: 3px;
+}
+body.source-page .catalog-search-panel .price-filter input[type='number'] {
+    width: 100%;
+    min-width: 0;
+    min-height: 24px;
+    height: 24px;
+    padding: 1px 3px;
+    text-align: center;
+    font-family: Lexend, Roboto, sans-serif;
+    font-size: 11px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+.price-filter input[type='number']::-webkit-inner-spin-button,
+.price-filter input[type='number']::-webkit-outer-spin-button {
+    appearance: none;
+    -webkit-appearance: none;
+    margin: 0;
+}
+body.source-page
+    .catalog-search-panel
+    .price-filter
+    input[type='number']:focus-visible {
+    border-color: #ff6a13;
+    outline: 1px solid #ff6a13;
+    outline-offset: 1px;
+}
+.price-filter-amounts > span {
+    color: #b7b8bd;
+    font-size: 11px;
+    text-align: center;
+}
+.price-filter-message {
+    margin: 2px 0 0;
+    color: #b7b8bd;
+    font-size: 11px;
+    line-height: 14px;
+}
+.price-filter-message:empty {
+    display: none;
+}
+html:not(.website-enhanced) .price-slider-track {
+    display: none;
+}
+@media (max-width: 1100px) {
+    body.source-page .catalog-search-panel .catalog-advanced-content {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+    }
+    body.source-page
+        .catalog-search-panel
+        .catalog-advanced-content
+        > .filter-fields {
+        grid-column: 1/-1;
+    }
+    body.source-page .catalog-search-panel .price-filter {
+        max-width: 260px;
+    }
+}
+@media (max-width: 720px) {
+    body.source-page .catalog-search-panel .catalog-advanced-content {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    body.source-page .catalog-search-panel .price-filter {
+        max-width: none;
+    }
+    body.source-page .catalog-search-panel .catalog-advanced-content > .button {
+        width: 100%;
+        min-height: 44px;
+    }
+    body.source-page .catalog-search-panel .price-filter input[type='range'] {
+        height: 44px;
+        min-height: 44px;
+    }
+    .price-slider-track {
+        height: 44px;
+    }
+    .price-slider-rail,
+    .price-slider-fill {
+        top: 20px;
+    }
+    body.source-page .catalog-search-panel .price-filter input[type='number'] {
+        height: 44px;
+        min-height: 44px;
+        font-size: 14px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .price-filter input[type='range']::-webkit-slider-thumb {
+        transition: none;
+    }
+    .price-filter input[type='range']::-moz-range-thumb {
+        transition: none;
+    }
+}

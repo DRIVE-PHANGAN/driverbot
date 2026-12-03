@@ -20,6 +20,7 @@ use App\Models\GoogleCalendarEvent;
 use App\Models\GoogleCalendarOutbox;
 use App\Models\GoogleCalendarReconciliation;
 use App\Models\PricingSeason;
+use App\Models\RentalPolicy;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehiclePriceTier;
@@ -30,6 +31,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 use Tests\Support\GoogleCalendarPostgresTestGuard;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 /** Real process-level claim/trigger schedules for the release PostgreSQL engine. */
@@ -58,10 +60,14 @@ class GoogleCalendarPostgresConcurrencyTest extends TestCase
         GoogleCalendarPostgresTestGuard::assertProcessIsSafe(dirname(__DIR__, 2));
         parent::setUp();
 
+        config()->set('google_calendar.enabled', true);
+        config()->set('google_calendar.driver', 'local');
         config()->set('google_calendar.calendars.pickup', 'synthetic-pickup-calendar');
         config()->set('google_calendar.calendars.return', 'synthetic-return-calendar');
         $this->seed();
+        RentalPolicy::query()->updateOrCreate(['id' => 1], ['minimum_days' => 2]);
         $this->admin = User::factory()->create();
+        PricingCalendarSetup::activate($this->admin);
         $this->adminIds[] = (int) $this->admin->id;
         $this->bookingService = app(BookingService::class);
     }
@@ -363,6 +369,7 @@ class GoogleCalendarPostgresConcurrencyTest extends TestCase
             'SESSION_DRIVER' => 'array', 'GOOGLE_CALENDAR_PG_RACE_TESTING' => $verifiedEnvironment['GOOGLE_CALENDAR_PG_RACE_TESTING'],
             'GOOGLE_CALENDAR_PG_RACE_DATABASE' => $verifiedEnvironment['GOOGLE_CALENDAR_PG_RACE_DATABASE'],
             'GOOGLE_CALENDAR_DRIVER' => 'local',
+            'GOOGLE_CALENDAR_ENABLED' => 'true',
             'GOOGLE_CALENDAR_PICKUP_ID' => 'synthetic-pickup-calendar',
             'GOOGLE_CALENDAR_RETURN_ID' => 'synthetic-return-calendar',
         ];

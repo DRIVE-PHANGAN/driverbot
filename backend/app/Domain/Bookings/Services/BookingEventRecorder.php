@@ -26,7 +26,8 @@ class BookingEventRecorder
         array $context = [],
         ?string $requestId = null,
     ): void {
-        $this->recordStatus($booking, null, $booking->bookingStatus(), $actor, null, $context, $requestId);
+        $this->recordStatus($booking, null, $booking->bookingStatus(), $actor,
+            $booking->historical_entry ? ($context['reason'] ?? null) : null, $context, $requestId);
     }
 
     /** @param array<string, mixed> $context */
@@ -63,7 +64,9 @@ class BookingEventRecorder
             'request_id' => $requestId,
         ]);
 
-        $this->enqueueStatusNotifications($booking, $history, $to, $actor, $reason);
+        if (! ($from === null && $booking->historical_entry)) {
+            $this->enqueueStatusNotifications($booking, $history, $to, $actor, $reason);
+        }
         $this->calendarSync->recordStatusChange($booking, $from, $to, $requestId);
     }
 
@@ -95,7 +98,6 @@ class BookingEventRecorder
             'final_total' => $snapshot instanceof BookingPriceSnapshot ? (int) $snapshot->final_total : null,
             'currency' => $snapshot instanceof BookingPriceSnapshot ? (string) $snapshot->currency : null,
         ]);
-        $this->calendarSync->recordDateChanges($booking, $oldValues, $newValues, $requestId);
 
         if ($booking->bookingStatus() === BookingStatus::Approved) {
             $this->outbox->schedulePickupReminders($booking);
@@ -103,6 +105,7 @@ class BookingEventRecorder
             $this->outbox->discardPickupReminders($booking, 'Booking dates changed outside the approved status.');
         }
         $this->outbox->schedulePendingReminders($booking);
+        $this->calendarSync->recordDateChanges($booking, $oldValues, $newValues, $requestId);
     }
 
     public function recordPriceChanged(Booking $booking, BookingPriceSnapshot $snapshot): void

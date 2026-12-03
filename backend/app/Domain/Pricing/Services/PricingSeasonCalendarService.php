@@ -2,98 +2,172 @@
 
 namespace App\Domain\Pricing\Services;
 
-use App\Domain\Pricing\Enums\PricingSeasonKey;
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
+use App\Domain\Pricing\Exceptions\PricingPresetConflictException;
 use App\Models\PricingPreset;
 use App\Models\PricingSeason;
 use App\Models\PricingSeasonMonth;
 use App\Models\Vehicle;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
+use Illuminate\Validation\ValidationException;
 
-/**
- * Global month → season mapping.
- *
- * The mapping lives in two places: the pricing_season_months table (legacy
- * vehicle quotes) and prefs.seasonCalendar inside every calculator settings
- * blob (presets and the vehicles materialized from them). Applying a new
- * calendar rewrites all of them in one transaction so every price agrees.
- */
+/** Explicit activation and mutation of the sole future-pricing month authority. */
 class PricingSeasonCalendarService
 {
-    /** @return list<string> twelve season keys, January first */
+    /** @return array<int, string> */
     public function current(): array
     {
-        $months = PricingSeasonMonth::query()->with('season')->get();
-        $calendar = PricingCalculator::defaults()['prefs']['seasonCalendar'];
-
-        foreach ($months as $month) {
-            $index = (int) $month->month - 1;
-            if ($index >= 0 && $index < 12 && $month->season instanceof PricingSeason) {
-                $calendar[$index] = $month->season->seasonKey()->value;
-            }
-        }
-
-        return array_values($calendar);
+        return app(PricingCalendarAuthority::class)->snapshot(false)['months'];
     }
 
     /**
-     * @param  list<string>  $calendar
-     * @return array{previous: list<string>, calendar: list<string>, presets: list<PricingPreset>, vehicles: int}
+     * @param  array<int, string>  $calendar
+     * @return array<string, mixed>
      */
-    public function apply(array $calendar, int $adminId): array
+    public function preview(array $calendar, bool $includeIndividual = true): array
     {
+        $this->validateCalendar($calendar);
 
-        return DB::transaction(function () use ($calendar, $adminId): array {
-            // Same lock order as preset writers: presets first, then vehicles.
-            $presets = PricingPreset::query()->orderBy('id')->lockForUpdate()->get();
-            $vehicles = Vehicle::query()->whereNotNull('calculation_settings')->orderBy('id')->lockForUpdate()->get();
-            $previous = $this->current();
+        return DB::transaction(function () use ($calendar, $includeIndividual): array {
+            [$presets, $vehicles] = $this->lockedObjects();
 
-            $seasons = PricingSeason::query()
-                ->whereIn('key', array_column(PricingSeasonKey::cases(), 'value'))
-                ->get()
-                ->keyBy(fn (PricingSeason $season): string => $season->seasonKey()->value);
-
-            if ($seasons->count() !== count(PricingSeasonKey::cases())) {
-                throw new RuntimeException('Pricing seasons are not configured.');
-            }
-
-            $rows = [];
-            foreach ($calendar as $index => $seasonKey) {
-                $rows[] = ['month' => $index + 1, 'pricing_season_id' => $seasons[$seasonKey]->id];
-            }
-            PricingSeasonMonth::query()->upsert($rows, ['month'], ['pricing_season_id']);
-
-            $changedPresets = [];
-            foreach ($presets as $preset) {
-                $settings = $preset->calculation_settings;
-                if (! is_array($settings) || ($settings['prefs']['seasonCalendar'] ?? null) === $calendar) {
-                    continue;
-                }
-                $settings['prefs']['seasonCalendar'] = $calendar;
-                $preset->forceFill([
-                    'calculation_settings' => $settings,
-                    'version' => (int) $preset->version + 1,
-                    'updated_by_admin_id' => $adminId,
-                ])->save();
-                $changedPresets[] = $preset;
-            }
-
-            $changedVehicles = 0;
-            foreach ($vehicles as $vehicle) {
-                $settings = $vehicle->calculation_settings;
-                if (! is_array($settings) || ($settings['prefs']['seasonCalendar'] ?? null) === $calendar) {
-                    continue;
-                }
-                $settings['prefs']['seasonCalendar'] = $calendar;
-                $vehicle->forceFill([
-                    'calculation_settings' => $settings,
-                    'pricing_version' => (int) $vehicle->pricing_version + 1,
-                ])->save();
-                $changedVehicles++;
-            }
-
-            return ['previous' => $previous, 'calendar' => $calendar, 'presets' => $changedPresets, 'vehicles' => $changedVehicles];
+            return $this->plan($calendar, $includeIndividual, $presets, $vehicles);
         });
+    }
+
+    /**
+     * Caller audit runs in the same transaction. Historical bookings are never loaded.
+     *
+     * @param  array<int, string>  $calendar
+     * @return array<string, mixed>
+     */
+    public function apply(array $calendar, bool $includeIndividual, string $expectedState, int $adminId): array
+    {
+        $this->validateCalendar($calendar);
+
+        return DB::transaction(function () use ($calendar, $includeIndividual, $expectedState, $adminId): array {
+            app(AdminCapabilityAuthorizer::class)->assert($adminId);
+            [$presets, $vehicles] = $this->lockedObjects();
+            $plan = $this->plan($calendar, $includeIndividual, $presets, $vehicles);
+            if (! hash_equals($plan['expected_state'], $expectedState)) {
+                throw new PricingPresetConflictException('season_calendar_stale', 'Pricing changed. Review the season calendar again before applying.');
+            }
+            $seasons = PricingSeason::query()->get()->keyBy(fn ($season) => $season->seasonKey()->value);
+            foreach ($calendar as $key) {
+                if (! isset($seasons[$key])) {
+                    throw ValidationException::withMessages(['calendar' => 'Pricing seasons are not configured.']);
+                }
+            }
+            if ($plan['global_changed']) {
+                PricingSeasonMonth::query()->upsert(array_map(fn ($key, $index) => [
+                    'month' => $index + 1, 'pricing_season_id' => $seasons[$key]->id,
+                ], $calendar, array_keys($calendar)), ['month'], ['pricing_season_id']);
+            }
+            $archive = ['presets' => $presets->map(fn ($preset) => ['id' => (int) $preset->id, 'version' => (int) $preset->version, 'calendar' => $preset->calculation_settings['prefs']['seasonCalendar'] ?? null])->all(),
+                'vehicles' => $vehicles->map(fn ($vehicle) => ['id' => (int) $vehicle->id, 'version' => (int) $vehicle->pricing_version, 'calendar' => $vehicle->calculation_settings['prefs']['seasonCalendar'] ?? null])->all()];
+            foreach ($presets as $preset) {
+                if (! in_array($preset->id, $plan['preset_ids'], true)) {
+                    continue;
+                }
+                $preset->forceFill(['version' => (int) $preset->version + 1, 'updated_by_admin_id' => $adminId])->save();
+            }
+            foreach ($vehicles as $vehicle) {
+                if (! in_array($vehicle->id, $plan['vehicle_ids'], true)) {
+                    continue;
+                }
+                $attributes = ['pricing_version' => (int) $vehicle->pricing_version + 1];
+                $vehicle->forceFill($attributes)->save();
+            }
+            $authority = app(PricingCalendarAuthority::class);
+            $state = $authority->snapshot(false, true);
+            $authority->activate($state, $adminId, $archive);
+            $plan['calendar_state'] = $authority->publicState($authority->snapshot());
+
+            return $plan;
+        });
+    }
+
+    /** @return array{Collection<int, PricingPreset>, Collection<int, Vehicle>} */
+    private function lockedObjects(): array
+    {
+        // Match preset writers: presets before vehicles; global month rows last.
+        $presets = PricingPreset::query()->orderBy('id')->lockForUpdate()->get();
+        $vehicles = Vehicle::query()->orderBy('id')->lockForUpdate()->get();
+        PricingSeasonMonth::query()->orderBy('month')->lockForUpdate()->get();
+
+        return [$presets, $vehicles];
+    }
+
+    /**
+     * @param  array<int, string>  $calendar
+     * @param  Collection<int, PricingPreset>  $presets
+     * @param  Collection<int, Vehicle>  $vehicles
+     * @return array<string, mixed>
+     */
+    private function plan(array $calendar, bool $includeIndividual, Collection $presets, Collection $vehicles): array
+    {
+        $authority = app(PricingCalendarAuthority::class);
+        $canonical = $authority->snapshot(false, true);
+        $activeKeys = array_column(array_filter($canonical['seasons'], fn ($row) => $row['active']), 'key');
+        if (array_diff($calendar, $activeKeys) !== []) {
+            throw ValidationException::withMessages(['calendar' => 'Choose only active configured seasons.']);
+        }
+        $previous = $canonical['months'];
+        $globalChanged = $previous !== array_values($calendar);
+        $presetIds = [];
+        $vehicleIds = [];
+        $skippedPresets = 0;
+        $skippedVehicles = 0;
+        $legacyVehicles = 0;
+        foreach ($presets as $preset) {
+            $own = $preset->calculation_settings['prefs']['seasonCalendar'] ?? null;
+            if ($globalChanged || (! $canonical['active'] && is_array($preset->calculation_settings) && $own !== $calendar)) {
+                $presetIds[] = $preset->id;
+            }
+            if (is_array($preset->calculation_settings) && $own !== $previous) {
+                $skippedPresets++;
+            }
+        }
+        foreach ($vehicles as $vehicle) {
+            $own = $vehicle->calculation_settings['prefs']['seasonCalendar'] ?? null;
+            if ($globalChanged || (! $canonical['active'] && is_array($vehicle->calculation_settings) && $own !== $calendar)) {
+                $vehicleIds[] = $vehicle->id;
+            }
+            if (! is_array($vehicle->calculation_settings) && $globalChanged) {
+                $legacyVehicles++;
+            }
+            if (is_array($vehicle->calculation_settings) && $own !== $previous) {
+                $skippedVehicles++;
+            }
+        }
+        $state = [
+            'global' => $previous,
+            'target' => array_values($calendar), 'authority_revision' => $canonical['revision'],
+            'presets' => $presets->map(fn ($preset) => [$preset->id, $preset->version, $preset->calculation_settings])->all(),
+            'vehicles' => $vehicles->map(fn ($vehicle) => [$vehicle->id, $vehicle->pricing_version, $vehicle->calculation_settings])->all(),
+        ];
+
+        return [
+            'previous' => $previous, 'calendar' => array_values($calendar), 'include_individual' => true,
+            'activation_required' => ! $canonical['active'], 'calendar_state' => $authority->publicState($canonical),
+            'expected_state' => hash('sha256', json_encode($state, JSON_THROW_ON_ERROR)), 'global_changed' => $globalChanged,
+            'updated_presets' => count($presetIds), 'updated_vehicles' => count($vehicleIds),
+            'skipped_presets' => 0, 'skipped_vehicles' => 0, 'legacy_vehicles' => $legacyVehicles,
+            'divergent_presets' => $skippedPresets, 'divergent_vehicles' => $skippedVehicles,
+            'divergent_calendars' => [
+                'presets' => $presets->filter(fn ($preset) => is_array($preset->calculation_settings) && ($preset->calculation_settings['prefs']['seasonCalendar'] ?? null) !== $previous)->map(fn ($preset) => ['id' => (int) $preset->id, 'name' => $preset->name, 'stored_calendar' => $preset->calculation_settings['prefs']['seasonCalendar'] ?? null])->values()->all(),
+                'vehicles' => $vehicles->filter(fn ($vehicle) => is_array($vehicle->calculation_settings) && ($vehicle->calculation_settings['prefs']['seasonCalendar'] ?? null) !== $previous)->map(fn ($vehicle) => ['id' => (int) $vehicle->id, 'name' => $vehicle->name, 'stored_calendar' => $vehicle->calculation_settings['prefs']['seasonCalendar'] ?? null])->values()->all(),
+            ],
+            'preset_ids' => $presetIds, 'vehicle_ids' => $vehicleIds,
+        ];
+    }
+
+    /** @param array<int, string> $calendar */
+    private function validateCalendar(array $calendar): void
+    {
+        if (! array_is_list($calendar) || count($calendar) !== 12 || array_diff($calendar, PricingCalculator::SEASONS) !== []) {
+            throw ValidationException::withMessages(['calendar' => 'Choose a season for all twelve months.']);
+        }
     }
 }

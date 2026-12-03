@@ -29,6 +29,12 @@
             html.dark {
                 background-color: oklch(0.145 0 0);
             }
+
+            /* Date buttons remain interactive; their add markers are decorative. */
+            .timeline-day > [data-partial-day-select],
+            .timeline-day > .timeline-cell-add {
+                display: none;
+            }
         </style>
 
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">

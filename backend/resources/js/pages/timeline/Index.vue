@@ -10,6 +10,7 @@ import {
     FilterX,
     Minus,
     Minimize,
+    Palette,
     Plus,
     X,
 } from '@lucide/vue';
@@ -26,6 +27,7 @@ import {
 import AdminDateInput from '@/components/AdminDateInput.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import TimelineBookingSheet from '@/components/timeline/TimelineBookingSheet.vue';
+import TimelineMaintenanceDialog from '@/components/timeline/TimelineMaintenanceDialog.vue';
 import TimelineVehicleName from '@/components/timeline/TimelineVehicleName.vue';
 import TimelineVehicleInfo from '@/components/timeline/TimelineVehicleInfo.vue';
 import { Button } from '@/components/ui/button';
@@ -37,6 +39,7 @@ import {
 } from '@/components/ui/tooltip';
 import { getActiveLocale, useLocale } from '@/composables/useLocale';
 import { lockBodyScroll } from '@/lib/bodyScrollLock';
+import { formatDateTime } from '@/lib/bookings';
 import { timelineEscapeAction } from '@/lib/timelineInteraction';
 import {
     timelineTouchPair,
@@ -56,7 +59,14 @@ import {
     timelineScaledVehicleWidth,
     timelineVisibleDay,
 } from '@/lib/timelineGeometry';
-import { timelineStatusClasses, timelineStatusLabels } from '@/lib/timeline';
+import {
+    timelineColorStyle,
+    timelineEntryLabel,
+    timelineEntryTitle,
+    timelineHasHistoryAt,
+    timelineStatusClasses,
+    timelineStatusLabels,
+} from '@/lib/timeline';
 import {
     filterTimelineRows,
     timelineVehicleModels,
@@ -80,6 +90,7 @@ import type {
     TimelineFilters,
     TimelineOccupancy,
     TimelineOptions,
+    TimelineStatusColors,
     TimelineVehicle,
 } from '@/types';
 
@@ -87,6 +98,7 @@ const props = defineProps<{
     timeline: TimelineData;
     filters: TimelineFilters;
     options: TimelineOptions;
+    status_colors?: TimelineStatusColors;
 }>();
 
 defineOptions({
@@ -200,6 +212,9 @@ const timelineContainer = ref<HTMLElement | null>(null);
 const rangeError = ref('');
 const selectionError = ref('');
 const bookingSheetOpen = ref(false);
+const maintenanceMode = ref(false);
+const maintenanceSheetOpen = ref(false);
+const selectedMaintenance = ref<TimelineOccupancy | null>(null);
 const bookingSelection = ref<TimelineBookingSelection | null>(null);
 const rangeSelection = ref<{
     vehicleId: number;
@@ -687,7 +702,10 @@ const selectionPreview = computed(() => {
         startIndex: selection.startIndex,
         endIndex,
         hasEndCandidate: hovered !== null,
-        valid: row ? isRangeFree(row, selection.startIndex, endIndex) : false,
+        valid: row
+            ? maintenanceMode.value ||
+              isRangeFree(row, selection.startIndex, endIndex)
+            : false,
     };
 });
 
@@ -918,7 +936,7 @@ function selectTimelineDate(
     date: string,
     index: number,
 ): void {
-    if (!row.is_active || !isCellFree(row, index)) {
+    if (!maintenanceMode.value && (!row.is_active || !isCellFree(row, index))) {
         return;
     }
 
@@ -942,7 +960,10 @@ function selectTimelineDate(
         return;
     }
 
-    if (!isRangeFree(row, current.startIndex, index)) {
+    if (
+        !maintenanceMode.value &&
+        !isRangeFree(row, current.startIndex, index)
+    ) {
         selectionError.value = t('The selected range includes occupied dates.');
 
         return;
@@ -956,7 +977,13 @@ function selectTimelineDate(
     };
     selectionError.value = '';
     hoveredCell.value = null;
-    bookingSheetOpen.value = true;
+
+    if (maintenanceMode.value) {
+        selectedMaintenance.value = null;
+        maintenanceSheetOpen.value = true;
+    } else {
+        bookingSheetOpen.value = true;
+    }
 }
 
 function previewTimelineDate(row: TimelineVehicle, index: number): void {
@@ -981,6 +1008,8 @@ function clearTimelineSelection(): void {
     hoveredCell.value = null;
     bookingSelection.value = null;
     bookingSheetOpen.value = false;
+    maintenanceSheetOpen.value = false;
+    selectedMaintenance.value = null;
     selectionError.value = '';
 }
 
@@ -992,8 +1021,31 @@ function handleBookingSheetOpen(open: boolean): void {
     }
 }
 
+function toggleMaintenanceMode(): void {
+    clearTimelineSelection();
+    maintenanceMode.value = !maintenanceMode.value;
+}
+
+function openMaintenance(
+    row: TimelineVehicle,
+    occupancy: TimelineOccupancy,
+): void {
+    bookingSelection.value = {
+        vehicleId: row.id,
+        vehicleName: row.name,
+        startsOn: occupancy.starts_on,
+        endsOn: occupancy.ends_on,
+    };
+    selectedMaintenance.value = occupancy;
+    maintenanceSheetOpen.value = true;
+}
+
 function onTimelineKeydown(event: KeyboardEvent): void {
-    if (vehicleInfoOpen.value || event.defaultPrevented) {
+    if (
+        vehicleInfoOpen.value ||
+        maintenanceSheetOpen.value ||
+        event.defaultPrevented
+    ) {
         return;
     }
 
@@ -1069,17 +1121,29 @@ function cellSelectionLabel(
     date: string,
     index: number,
 ): string {
+    if (maintenanceMode.value) {
+        return t('Select :date for maintenance on :vehicle', {
+            date,
+            vehicle: row.name,
+        });
+    }
+
     const selection = rangeSelection.value;
 
-    return selection?.vehicleId === row.id && index >= selection.startIndex
-        ? t('Select :date as rental end for :vehicle', {
-              date,
-              vehicle: row.name,
-          })
-        : t('Select :date as rental start for :vehicle', {
-              date,
-              vehicle: row.name,
-          });
+    const label =
+        selection?.vehicleId === row.id && index >= selection.startIndex
+            ? t('Select :date as rental end for :vehicle', {
+                  date,
+                  vehicle: row.name,
+              })
+            : t('Select :date as rental start for :vehicle', {
+                  date,
+                  vehicle: row.name,
+              });
+
+    return row.partial_day_indices?.includes(index)
+        ? `${label}. ${t('Partly occupied. Select actual times to check availability.')}`
+        : label;
 }
 
 function bookingHref(publicId: string): string {
@@ -1107,6 +1171,7 @@ function occupancyStyle(
     );
 
     return {
+        ...timelineColorStyle(props.status_colors?.[occupancy.status]),
         top: `${layout.top}px`,
         height: `${layout.height}px`,
         left: `${geometry.left}px`,
@@ -1123,7 +1188,7 @@ function occupancyClass(occupancy: TimelineOccupancy): string[] {
 }
 
 function occupancyTitle(occupancy: TimelineOccupancy): string {
-    return `${occupancy.label} - ${timelineStatusLabels[occupancy.status]} - ${formatRange(occupancy.starts_on, occupancy.ends_on)}`;
+    return timelineEntryTitle(occupancy, t, formatRange, formatDateTime);
 }
 
 function vehicleDetails(row: TimelineVehicle): string {
@@ -1149,7 +1214,15 @@ function rowStyle(row: TimelineVehicle): Record<string, string> {
                     item.lane,
                 );
 
-                return lane.top + lane.height + 4;
+                return (
+                    lane.top +
+                    lane.height +
+                    (row.occupancies.some(
+                        (entry) => entry.status === 'completed',
+                    )
+                        ? 28
+                        : 4)
+                );
             }),
         )}px`,
         width: `${gridWidth.value}px`,
@@ -1287,6 +1360,14 @@ function formatRange(startsOn: string, endsOn: string): string {
                 </div>
             </div>
             <div class="flex items-center gap-2 self-end sm:self-auto">
+                <Button variant="outline" as-child>
+                    <Link
+                        href="/settings/timeline-colors"
+                        data-timeline-colors-link
+                    >
+                        <Palette />{{ t('Timeline colors') }}
+                    </Link>
+                </Button>
                 <Button as-child>
                     <Link :href="newBookingHref"
                         ><Plus />{{ t('New booking') }}</Link
@@ -1544,7 +1625,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                         </div>
                         <div>
                             <Label for="timeline_status">{{
-                                t('Occupancy')
+                                t('Bookings and availability')
                             }}</Label>
                             <AdminSelect
                                 id="timeline_status"
@@ -1553,7 +1634,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                                 :options="[
                                     {
                                         value: '',
-                                        label: t('All requests and blocks'),
+                                        label: t('All bookings and blocks'),
                                     },
                                     ...options.statuses.map((status) => ({
                                         value: status,
@@ -1635,7 +1716,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                     t('Blocks count', { count: visibleStats.occupancies })
                 }}</span>
             </div>
-            <div class="hidden min-w-0 items-center gap-2 lg:flex lg:flex-1">
+            <div class="hidden items-center gap-2 lg:flex lg:flex-[1_1_24rem]">
                 <label class="sr-only" for="timeline_vehicle_search">{{
                     t('Search by name')
                 }}</label>
@@ -1643,7 +1724,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                     id="timeline_vehicle_search"
                     v-model="vehicleNameSearch"
                     type="search"
-                    class="h-9 w-full min-w-0 rounded-md border bg-background px-3 text-sm sm:max-w-60 sm:flex-1"
+                    class="h-9 max-w-60 min-w-44 flex-1 rounded-md border bg-background px-3 text-sm"
                     :placeholder="t('Search by name or model')"
                 />
                 <label class="sr-only" for="timeline_model_filter">{{
@@ -1652,7 +1733,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                 <AdminSelect
                     id="timeline_model_filter"
                     v-model="vehicleModelFilter"
-                    class="w-full sm:w-44 sm:flex-none"
+                    class="w-44 flex-none"
                     :options="vehicleModelOptions"
                 />
             </div>
@@ -1667,10 +1748,22 @@ function formatRange(startsOn: string, endsOn: string): string {
                     <span
                         class="size-2.5 rounded-full border"
                         :class="timelineStatusClasses[status]"
+                        :style="timelineColorStyle(status_colors?.[status])"
+                        :data-timeline-legend-status="status"
                     />
                     {{ t(timelineStatusLabels[status]) }}
                 </span>
             </div>
+            <p
+                class="w-full text-xs text-muted-foreground"
+                data-timeline-history-note
+            >
+                {{
+                    t(
+                        'To book dates under a completed rental, select the free cells below its bar.',
+                    )
+                }}
+            </p>
         </section>
         <section
             v-if="!isFullscreen && rangeSelection"
@@ -1693,7 +1786,11 @@ function formatRange(startsOn: string, endsOn: string): string {
                             class="mt-0.5 text-xs text-amber-800 dark:text-amber-200"
                         >
                             {{
-                                t('Choose the rental end date in the same row.')
+                                t(
+                                    maintenanceMode
+                                        ? 'Choose the maintenance end date in the same row.'
+                                        : 'Choose the rental end date in the same row.',
+                                )
                             }}
                         </p>
                         <p
@@ -1727,6 +1824,27 @@ function formatRange(startsOn: string, endsOn: string): string {
             :class="isFullscreen ? 'h-dvh' : ''"
             :aria-label="t('Vehicle availability')"
         >
+            <div class="flex flex-wrap items-center gap-3 border-b px-4 py-3">
+                <Button
+                    type="button"
+                    :variant="maintenanceMode ? 'default' : 'outline'"
+                    :aria-pressed="maintenanceMode"
+                    data-maintenance-mode
+                    @click="toggleMaintenanceMode"
+                    >{{ t('Mark maintenance or breakdown') }}</Button
+                >
+                <p
+                    v-if="maintenanceMode"
+                    role="status"
+                    class="text-sm text-muted-foreground"
+                >
+                    {{
+                        t(
+                            'Select the first and last day in the vehicle row, including occupied days. For one day, select it twice.',
+                        )
+                    }}
+                </p>
+            </div>
             <Button
                 v-if="isFullscreen && timeline.rows.length === 0"
                 type="button"
@@ -2250,9 +2368,12 @@ function formatRange(startsOn: string, endsOn: string): string {
                             :key="date.date"
                         >
                             <button
-                                v-if="row.is_active && isCellFree(row, index)"
+                                v-if="
+                                    maintenanceMode ||
+                                    (row.is_active && isCellFree(row, index))
+                                "
                                 type="button"
-                                class="timeline-day group/cell relative shrink-0 self-stretch border-r p-0 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600"
+                                class="timeline-day relative shrink-0 self-stretch border-r p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600"
                                 :class="[
                                     date.is_weekend
                                         ? 'timeline-weekend-cell'
@@ -2282,8 +2403,26 @@ function formatRange(startsOn: string, endsOn: string): string {
                                     )
                                 "
                             >
+                                <span
+                                    v-if="
+                                        row.partial_day_indices?.includes(index)
+                                    "
+                                    data-partial-day-select
+                                    class="absolute right-0 bottom-0 z-20 flex size-6 items-center justify-center rounded-sm border border-emerald-600 bg-background text-emerald-700 transition-colors duration-[350ms] hover:bg-accent motion-reduce:transition-none"
+                                    aria-hidden="true"
+                                    >+</span
+                                >
                                 <Plus
-                                    class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover/cell:opacity-50"
+                                    class="timeline-cell-add pointer-events-none absolute left-1/2 -translate-x-1/2 opacity-0 transition-opacity duration-[350ms] motion-reduce:transition-none"
+                                    :class="
+                                        timelineHasHistoryAt(
+                                            row.occupancies,
+                                            index,
+                                        )
+                                            ? 'bottom-1.5'
+                                            : 'top-1/2 -translate-y-1/2'
+                                    "
+                                    aria-hidden="true"
                                     :style="{
                                         width: `${14 * zoom}px`,
                                         height: `${14 * zoom}px`,
@@ -2320,27 +2459,41 @@ function formatRange(startsOn: string, endsOn: string): string {
                             <Link
                                 v-if="occupancy.booking_public_id"
                                 :href="bookingHref(occupancy.booking_public_id)"
-                                class="timeline-occupancy absolute z-10 flex items-center overflow-hidden rounded-sm border px-2 text-xs font-semibold shadow-xs focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-                                :class="occupancyClass(occupancy)"
+                                class="timeline-occupancy absolute z-10 flex items-center overflow-hidden rounded-sm border px-2 text-xs font-semibold shadow-xs transition-colors duration-[350ms] hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+                                :class="[
+                                    occupancyClass(occupancy),
+                                    { 'pointer-events-none': maintenanceMode },
+                                ]"
                                 :style="occupancyStyle(occupancy)"
                                 :title="occupancyTitle(occupancy)"
                                 :aria-label="occupancyTitle(occupancy)"
+                                :data-timeline-status="occupancy.status"
+                                :data-booking-id="occupancy.booking_public_id"
+                                :tabindex="maintenanceMode ? -1 : undefined"
                             >
                                 <span class="truncate">{{
-                                    occupancy.label
+                                    timelineEntryLabel(occupancy, t)
                                 }}</span>
                             </Link>
-                            <div
+                            <button
                                 v-else
-                                class="timeline-occupancy absolute z-10 flex items-center overflow-hidden rounded-sm border px-2 text-xs font-semibold shadow-xs"
-                                :class="occupancyClass(occupancy)"
+                                type="button"
+                                class="timeline-occupancy absolute z-10 flex items-center overflow-hidden rounded-sm border px-2 text-xs font-semibold shadow-xs transition-colors duration-[350ms] hover:underline focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+                                :class="[
+                                    occupancyClass(occupancy),
+                                    { 'pointer-events-none': maintenanceMode },
+                                ]"
                                 :style="occupancyStyle(occupancy)"
                                 :title="occupancyTitle(occupancy)"
+                                :data-timeline-status="occupancy.status"
+                                :aria-label="`${occupancyTitle(occupancy)}. ${t('Remove maintenance block')}`"
+                                :tabindex="maintenanceMode ? -1 : undefined"
+                                @click="openMaintenance(row, occupancy)"
                             >
                                 <span class="truncate">{{
                                     occupancy.label
                                 }}</span>
-                            </div>
+                            </button>
                         </template>
                     </div>
                 </div>
@@ -2352,7 +2505,18 @@ function formatRange(startsOn: string, endsOn: string): string {
         :open="bookingSheetOpen"
         :selection="bookingSelection"
         :return-to="appliedTimelineHref"
+        :status-colors="status_colors"
         @update:open="handleBookingSheetOpen"
+    />
+    <TimelineMaintenanceDialog
+        :open="maintenanceSheetOpen"
+        :selection="bookingSelection"
+        :occupancy="selectedMaintenance"
+        @update:open="
+            (open) => {
+                if (!open) clearTimelineSelection();
+            }
+        "
     />
 </template>
 
@@ -2496,6 +2660,14 @@ main:has(> .timeline-page) {
         inset 0 0 0 1px color-mix(in srgb, var(--bike-color) 45%, white),
         0 0 10px #3988ff88;
 }
+.timeline-day:focus-visible .timeline-cell-add {
+    opacity: 0.8;
+}
+@media (hover: hover) and (pointer: fine) {
+    .timeline-day:hover .timeline-cell-add {
+        opacity: 0.65;
+    }
+}
 /* Выходные тоже подсвечиваются, когда курсор на строке байка */
 .timeline-vehicle-row:hover .timeline-day.timeline-weekend-cell,
 .timeline-vehicle-row:focus-within .timeline-day.timeline-weekend-cell {
@@ -2631,6 +2803,10 @@ main:has(> .timeline-page) {
 }
 .timeline-occupancy {
     padding-inline: calc(8px * var(--timeline-zoom, 1));
+    transition:
+        background-color 350ms ease,
+        border-color 350ms ease,
+        color 350ms ease;
 }
 .timeline-vehicle-info[data-state='open'] {
     animation: timeline-info-in 350ms ease;

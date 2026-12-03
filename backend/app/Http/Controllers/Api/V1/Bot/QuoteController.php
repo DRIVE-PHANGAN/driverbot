@@ -31,16 +31,17 @@ class QuoteController extends Controller
         if (! $vehicle instanceof Vehicle) {
             throw new BotApiException('vehicle_not_found', 'Vehicle was not found.', 404);
         }
-
-        $quote = $pricing->quote(
+        $provisional = ($data['quote_mode'] ?? 'final') === 'provisional';
+        $pickup = $provisional ? '12:00' : $data['pickup_time'];
+        $return = $provisional ? '12:00' : $data['return_time'];
+        $quote = $pricing->quoteCustomer(
             $vehicle,
-            RentalPeriod::fromStrings($data['starts_on'], $data['ends_on']),
-            true,
+            RentalPeriod::fromStrings($data['starts_on'], $data['ends_on']), $pickup, $return,
         );
 
-        return BotApiResponse::success($request, $presenter->quote(
+        return BotApiResponse::success($request, [...$presenter->quote(
             $quote,
-            $availability->isAvailable($vehicle, $data['starts_on'], $data['ends_on']),
-        ));
+            $availability->isAvailable($vehicle, $data['starts_on'], $data['ends_on'], pickupTime: $pickup, returnTime: $return),
+        ), 'provisional_times' => $provisional, 'pickup_time' => $pickup, 'return_time' => $return, 'interval_semantics' => 'half_open']);
     }
 }

@@ -149,8 +149,34 @@ async function handleContentTab(event: KeyboardEvent): Promise<void> {
     focusTabTargetIfSafe(destination, closingPopup);
 }
 
+function handleTriggerTab(event: KeyboardEvent): void {
+    if (!open.value) {
+        return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    void handleContentTab(event);
+}
+
 function handleCloseAutoFocus(event: Event): void {
     if (pendingTabDirection === null) {
+        // The closing animation can outlive the user's next interaction.
+        const activeElement = document.activeElement;
+        const closingPopup = event.target;
+
+        if (
+            activeElement &&
+            activeElement !== document.body &&
+            activeElement !== getTriggerElement() &&
+            !(
+                closingPopup instanceof Element &&
+                closingPopup.contains(activeElement)
+            )
+        ) {
+            event.preventDefault();
+        }
+
         return;
     }
 
@@ -195,6 +221,7 @@ function updateValue(encoded: unknown): void {
     >
         <SelectTrigger
             ref="trigger"
+            @keydown.tab.capture="handleTriggerTab"
             v-bind="$attrs"
             :class="
                 cn(

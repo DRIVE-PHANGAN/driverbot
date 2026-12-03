@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Bookings;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
+use App\Domain\Availability\Services\TimelineColors;
 use App\Domain\Bookings\Data\BookingActor;
 use App\Domain\Bookings\Data\CreateBookingData;
 use App\Domain\Bookings\Enums\BookingSource;
@@ -12,7 +14,6 @@ use App\Domain\Bookings\Queries\AdminBookingQuery;
 use App\Domain\Bookings\Services\BookingService;
 use App\Domain\Customers\Services\ManualCustomerService;
 use App\Domain\Pricing\Exceptions\PricingException;
-use App\Domain\Pricing\Services\BookingPriceSnapshotService;
 use App\Domain\Vehicles\Enums\VehicleType;
 use App\Http\Controllers\Bookings\Concerns\HandlesBookingFailures;
 use App\Http\Controllers\Controller;
@@ -37,8 +38,9 @@ class BookingController extends Controller
         AdminBookingPresenter $presenter,
     ): Response {
         $filters = $request->filters();
+        $reviewer = ! app(AdminCapabilityAuthorizer::class)->allows($request->user()?->id, 'manage');
         $bookings = $query->paginate($filters)->through(
-            fn (Booking $booking): array => $presenter->listItem($booking),
+            fn (Booking $booking): array => $reviewer ? $presenter->reviewerListItem($booking) : $presenter->listItem($booking),
         );
         $today = now((string) config('business.timezone'))->toDateString();
 
@@ -49,6 +51,7 @@ class BookingController extends Controller
                 'pending' => Booking::query()->where('status', BookingStatus::Pending->value)->count(),
                 'approved' => Booking::query()->where('status', BookingStatus::Approved->value)->count(),
                 'active' => Booking::query()->where('status', BookingStatus::Active->value)->count(),
+                'completed' => Booking::query()->where('status', BookingStatus::Completed->value)->count(),
                 'pickups_today' => Booking::query()
                     ->whereIn('status', [BookingStatus::Approved->value, BookingStatus::Active->value])
                     ->whereDate('starts_on', $today)
@@ -110,13 +113,12 @@ class BookingController extends Controller
         StoreManualBookingRequest $request,
         ManualCustomerService $customers,
         BookingService $bookings,
-        BookingPriceSnapshotService $snapshots,
     ): RedirectResponse {
         $data = $request->validated();
         $admin = $this->adminFrom($request);
 
         try {
-            $booking = DB::transaction(function () use ($data, $admin, $customers, $bookings, $snapshots, $request): Booking {
+            $booking = DB::transaction(function () use ($data, $admin, $customers, $bookings, $request): Booking {
                 $customer = $customers->resolve(
                     $data['customer_mode'] === 'existing' ? (int) $data['customer_id'] : null,
                     $this->nullable($data['customer_name'] ?? null),
@@ -136,20 +138,17 @@ class BookingController extends Controller
                         clientComment: $this->nullable($data['client_comment'] ?? null),
                         adminNote: $this->nullable($data['admin_note'] ?? null),
                         depositNote: $this->nullable($data['deposit_note'] ?? null),
+                        rentalPolicyOverride: (bool) ($data['rental_policy_override'] ?? false),
+                        rentalPolicyOverrideReason: $this->nullable($data['rental_policy_override_reason'] ?? null),
+                        entryMode: $data['entry_mode'] ?? 'standard',
+                        historicalReason: $this->nullable($data['historical_reason'] ?? null),
+                        historicalConfirmed: (bool) ($data['historical_confirmed'] ?? false),
+                        manualTotal: isset($data['manual_total']) ? (int) $data['manual_total'] : null,
+                        manualPriceReason: $this->nullable($data['override_reason'] ?? null),
                     ),
                     BookingActor::admin($admin->id),
                     $this->requestId($request),
                 );
-
-                if (isset($data['manual_total'])) {
-                    $snapshots->override(
-                        $booking,
-                        (int) $data['manual_total'],
-                        (string) $data['override_reason'],
-                        $admin,
-                        $this->requestId($request),
-                    );
-                }
 
                 return $booking;
             });
@@ -181,10 +180,15 @@ class BookingController extends Controller
             'documents',
             'createdByAdmin',
         ])->loadCount('documents');
+        $canManage = app(AdminCapabilityAuthorizer::class)->allows($request->user()?->id, 'manage');
+        $returnTo = $this->timelineReturnTo($request);
 
         return Inertia::render('bookings/Show', [
-            'booking' => $presenter->detail($booking),
-            'return_to' => $this->timelineReturnTo($request),
+            'booking' => $canManage
+                ? $presenter->detail($booking) : $presenter->reviewerDetail($booking),
+            'return_to' => $returnTo,
+            'status_colors' => fn () => (object) ($canManage && $returnTo !== null
+                ? app(TimelineColors::class)->overrides() : []),
         ]);
     }
 

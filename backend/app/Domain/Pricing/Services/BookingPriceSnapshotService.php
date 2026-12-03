@@ -2,6 +2,8 @@
 
 namespace App\Domain\Pricing\Services;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
+use App\Domain\Bookings\Data\BookingActor;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Services\BookingEventRecorder;
 use App\Domain\Pricing\Data\PriceQuote;
@@ -24,6 +26,59 @@ class BookingPriceSnapshotService
         private readonly PricingService $pricing,
     ) {}
 
+    /** Initial agreement only; does not grant access to generic existing-price edits. */
+    public function createInitial(Booking $booking, PriceQuote $quote, BookingActor $actor, ?int $manualTotal = null, ?string $reason = null, ?string $requestId = null): BookingPriceSnapshot
+    {
+        if (! $booking->wasRecentlyCreated || $booking->statusHistory()->exists() || $booking->priceSnapshots()->exists()) {
+            throw new PricingException('initial_price_already_recorded', 'Initial pricing is only available inside new booking creation.');
+        }
+        if ($manualTotal !== null) {
+            app(AdminCapabilityAuthorizer::class)->assert($actor->adminId, 'manual_price_on_create');
+            if ($actor->type !== ActorType::Admin || $manualTotal < 0 || $manualTotal > 99999999 || trim((string) $reason) === '' || mb_strlen((string) $reason) > 1000) {
+                throw new PricingException('invalid_initial_manual_price', 'A valid initial total and reason are required.');
+            }
+        }
+        $automatic = $this->createAutomatic($booking, $quote, $requestId);
+        if ($manualTotal === null) {
+            return $automatic;
+        }
+        $admin = User::query()->findOrFail($actor->adminId);
+        $manual = $booking->priceSnapshots()->create([
+            'version' => $this->nextVersion($booking), 'total_days' => $automatic->total_days,
+            'tier_key' => $automatic->getRawOriginal('tier_key'), 'calculated_total' => $automatic->calculated_total,
+            'rounded_total' => $automatic->rounded_total, 'manual_total' => $manualTotal,
+            'final_total' => $manualTotal, 'currency' => $automatic->currency, 'breakdown' => $automatic->breakdown,
+            'pricing_source' => PricingSource::ManualOverride, 'overridden_by_admin_id' => $admin->id,
+            'override_reason' => trim((string) $reason), 'calculated_at' => now(),
+        ]);
+        $this->writeAudit($booking, 'booking.initial_price_agreed', $manual, ActorType::Admin, $requestId, $automatic, $admin);
+
+        return $manual;
+    }
+
+    /** Called by the locked extension operation after its positive end advance. */
+    public function appendExtension(Booking $booking, BookingPriceSnapshot $base, int $surcharge, int $totalDays, string $reason, User $admin, ?string $requestId = null): BookingPriceSnapshot
+    {
+        app(AdminCapabilityAuthorizer::class)->assert($admin->id, 'extend_bookings');
+        if (! $booking->wasChanged(['ends_on', 'return_time']) || $base->booking_id !== $booking->id
+            || ! in_array($booking->bookingStatus(), [BookingStatus::Approved, BookingStatus::Active], true)
+            || $surcharge < 0 || $surcharge > 99999999 || $totalDays < 1 || trim($reason) === '' || mb_strlen($reason) > 1000
+            || (int) $base->final_total + $surcharge > 99999999) {
+            throw new PricingException('invalid_extension_price', 'Extension pricing requires a positive end advance, valid surcharge and reason.');
+        }
+        $snapshot = $booking->priceSnapshots()->create([
+            'version' => $this->nextVersion($booking), 'total_days' => $totalDays,
+            'tier_key' => $base->getRawOriginal('tier_key'), 'calculated_total' => $base->calculated_total,
+            'rounded_total' => $base->rounded_total, 'manual_total' => null,
+            'final_total' => (int) $base->final_total + $surcharge, 'currency' => $base->currency,
+            'breakdown' => $base->breakdown, 'pricing_source' => PricingSource::Extension,
+            'overridden_by_admin_id' => $admin->id, 'override_reason' => trim($reason), 'calculated_at' => now(),
+        ]);
+        $this->writeAudit($booking, 'booking.extension_price_agreed', $snapshot, ActorType::Admin, $requestId, $base, $admin);
+
+        return $snapshot;
+    }
+
     public function createAutomatic(Booking $booking, PriceQuote $quote, ?string $requestId = null): BookingPriceSnapshot
     {
         if ($booking->vehicle_id !== $quote->vehicleId) {
@@ -31,7 +86,7 @@ class BookingPriceSnapshotService
         }
 
         return DB::transaction(function () use ($booking, $quote, $requestId): BookingPriceSnapshot {
-            $lockedBooking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+            [$lockedBooking] = $this->lockBooking($booking);
             $previous = $lockedBooking->priceSnapshots()->first();
             $snapshot = $this->storeAutomaticSnapshot($lockedBooking, $quote);
 
@@ -54,9 +109,9 @@ class BookingPriceSnapshotService
         ?string $requestId = null,
     ): BookingPriceSnapshot {
         return DB::transaction(function () use ($booking, $admin, $requestId): BookingPriceSnapshot {
-            $lockedBooking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+            app(AdminCapabilityAuthorizer::class)->assert($admin->id);
+            [$lockedBooking, $vehicle] = $this->lockBooking($booking);
             $this->assertPriceCanChange($lockedBooking);
-            $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($lockedBooking->vehicle_id);
             $startsOn = substr((string) $lockedBooking->getRawOriginal('starts_on'), 0, 10);
             $endsOn = substr((string) $lockedBooking->getRawOriginal('ends_on'), 0, 10);
             $period = RentalPeriod::fromStrings(
@@ -64,7 +119,7 @@ class BookingPriceSnapshotService
                 $endsOn,
                 (string) config('business.timezone', 'Asia/Bangkok'),
             );
-            $quote = $this->pricing->quote($vehicle, $period, false);
+            $quote = $this->pricing->quoteForPolicyOverride($vehicle, $period, (int) $admin->id);
             $previous = $lockedBooking->priceSnapshots()->first();
             $snapshot = $this->storeAutomaticSnapshot($lockedBooking, $quote);
 
@@ -101,7 +156,8 @@ class BookingPriceSnapshotService
         }
 
         return DB::transaction(function () use ($booking, $manualTotal, $reason, $admin, $requestId): BookingPriceSnapshot {
-            $lockedBooking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+            app(AdminCapabilityAuthorizer::class)->assert($admin->id);
+            [$lockedBooking] = $this->lockBooking($booking);
             $previous = $lockedBooking->priceSnapshots()->first();
             $this->assertPriceCanChange($lockedBooking);
 
@@ -149,6 +205,22 @@ class BookingPriceSnapshotService
                 'status' => $booking->bookingStatus()->value,
             ]);
         }
+    }
+
+    /**
+     * Booking writes consistently serialize by vehicle, then booking.
+     *
+     * @return array{Booking, Vehicle}
+     */
+    private function lockBooking(Booking $booking): array
+    {
+        $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($booking->vehicle_id);
+        $locked = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+        if ($locked->vehicle_id !== $vehicle->id) {
+            throw new PricingException('booking_changed', 'The booking vehicle changed. Refresh before retrying.', httpStatus: 409);
+        }
+
+        return [$locked, $vehicle];
     }
 
     private function storeAutomaticSnapshot(Booking $booking, PriceQuote $quote): BookingPriceSnapshot

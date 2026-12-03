@@ -13,6 +13,7 @@ use App\Models\Vehicle;
 use App\Models\VehiclePriceTier;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class PostgresPricingToolsConcurrencyTest extends TestCase
@@ -34,6 +35,7 @@ class PostgresPricingToolsConcurrencyTest extends TestCase
             $this->markTestSkipped('PostgreSQL pricing tools races require the pgsql driver.');
         }
         $this->seed();
+        PricingCalendarSetup::activate();
         $this->admin = User::factory()->create();
         $this->category = Category::factory()->create();
     }

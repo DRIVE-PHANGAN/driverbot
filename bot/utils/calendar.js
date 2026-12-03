@@ -2,6 +2,7 @@ const dayjs = require("dayjs");
 require("dayjs/locale/ru");
 require("dayjs/locale/uk");
 const calendar = require("node-calendar");
+const {earliestPickupDate} = require("./customerRentalPolicy");
 const {
   getWeekdays,
   getDayjsLocale,
@@ -83,9 +84,13 @@ function generateCalendarKeyboard(
   const selectedDate = resolvedOptions.selectedDate
     ? dayjs(resolvedOptions.selectedDate).format("YYYY-MM-DD")
     : null;
-  const earliestDate = minDate || (disablePast ? dayjs().startOf("day") : null);
+  const earliestDate = minDate || (disablePast ? dayjs(earliestPickupDate()) : null);
 
   const bookedSet = new Set(bookedDates);
+  const dayCapabilities = new Map((bookedDates.dayAvailability || []).map(row => [row.date, row]));
+  const provisionalTimes = bookedDates.provisionalTimes === true;
+  const pickingEnd = resolvedOptions.dateRole === "end";
+
   const cal = new calendar.Calendar(0); // 0 = Monday
   const monthDates = cal.monthdayscalendar(year, month);
   const monthName = dayjs(
@@ -128,7 +133,10 @@ function generateCalendarKeyboard(
 
       const isPast =
         earliestDate && dayjs(dateStr).isBefore(earliestDate, "day");
-      const isBlocked = isPast || bookedSet.has(dateStr);
+      const capability = dayCapabilities.get(dateStr);
+      const capabilityBlocked = capability && !provisionalTimes && (pickingEnd ? capability.can_end !== true : !capability.can_start);
+      const isBlocked = isPast || bookedSet.has(dateStr) || capabilityBlocked;
+      const partial = capability?.state === "partial" ? " ·" : "";
       if (selectedDate && dateStr === selectedDate) {
         return {
           text: `[${displayDay}${isNextMonth ? "›" : ""}]`,
@@ -139,7 +147,7 @@ function generateCalendarKeyboard(
         return {text: labels.blocked || "⛔", callback_data: "noop"};
       }
       return {
-        text: `${displayDay}${isNextMonth ? "›" : ""}`,
+        text: `${displayDay}${isNextMonth ? "›" : ""}${partial}`,
         callback_data: `book:select_date:${dateStr}`,
       };
     });

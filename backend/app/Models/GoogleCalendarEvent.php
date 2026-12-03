@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'booking_id', 'event_type', 'calendar_id', 'google_event_id', 'sync_status',
     'last_requested_revision', 'last_applied_revision', 'sync_lease_token',
+    'last_desired_fingerprint',
     'sync_locked_until', 'last_error', 'last_synced_at', 'last_remote_verified_at',
 ])]
 class GoogleCalendarEvent extends Model
@@ -21,7 +22,7 @@ class GoogleCalendarEvent extends Model
         return $this->belongsTo(Booking::class);
     }
 
-    /** @return array{last_requested_revision: 'integer', last_applied_revision: 'integer', sync_locked_until: 'immutable_datetime', last_synced_at: 'immutable_datetime', last_remote_verified_at: 'immutable_datetime'} */
+    /** @return array<string, string> */
     protected function casts(): array
     {
         return [

@@ -45,15 +45,16 @@ class BookingQuoteController extends Controller
         $endsOn = (string) $request->validated('ends_on');
 
         try {
-            $quote = $pricing->quote(
+            $quote = $pricing->quoteForPolicyOverride(
                 $vehicle,
                 RentalPeriod::fromStrings($startsOn, $endsOn, (string) config('business.timezone')),
-                requireBookable: false,
+                (int) $request->user()->id,
             );
 
             return response()->json([
                 'quote' => $quote->toArray(),
-                'available' => $availability->isAvailable($vehicle, $startsOn, $endsOn, $excludeBookingId),
+                'available' => $availability->isAvailable($vehicle, $startsOn, $endsOn, $excludeBookingId,
+                    $request->validated('pickup_time'), $request->validated('return_time')),
             ]);
         } catch (BookingException|PricingException $exception) {
             return response()->json([
@@ -61,7 +62,7 @@ class BookingQuoteController extends Controller
                     'code' => $exception->errorCode,
                     'message' => $exception->getMessage(),
                 ],
-            ], $exception instanceof BookingException ? $exception->httpStatus : 422);
+            ], $exception->httpStatus);
         }
     }
 }

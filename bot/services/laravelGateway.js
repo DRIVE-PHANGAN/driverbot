@@ -127,10 +127,11 @@ async function getProfile(telegramId) {
   return profileAsLegacyUser(payload.data);
 }
 
-async function acceptTerms(telegramId, version) {
+async function acceptTerms(telegramId, version, ctx) {
   const body = {terms_version: version, accepted: true};
-  const response = await api().post('/customers/me/terms', {
-    telegramId, body, idempotencyKey: stableKey('terms-accept', telegramId, body),
+  const key = ctx ? idempotencyKey(ctx, "terms-accept") : mutationKey("terms-accept", telegramId);
+  const response = await api().post("/customers/me/terms", {
+    telegramId, body, idempotencyKey: key,
   });
   return profileAsLegacyUser(response.data);
 }
@@ -166,6 +167,7 @@ async function getConfiguration({refresh = false} = {}) {
   }
   const payload = await api().get("/configuration");
   configurationCache = payload.data;
+  require("../utils/customerRentalPolicy").configureCustomerRentalPolicy(configurationCache);
   configurationExpiresAt = Date.now() + 5 * 60 * 1000;
   return configurationCache;
 }
@@ -180,16 +182,20 @@ async function listVehicles(filters = {}) {
   return (payload.data || []).map(normalizeVehicle);
 }
 
+function quoteTiming(options = {}) {
+  const complete = /^\d{2}:\d{2}$/.test(options.pickupTime || "") && /^\d{2}:\d{2}$/.test(options.returnTime || "");
+  const mode = options.mode || (complete ? "final" : "provisional");
+  if (!["final", "provisional"].includes(mode) || mode === "final" && !complete) {
+    const error = new Error("Actual pickup and return times are required"); error.code = "booking_times_required"; throw error;
+  }
+  return {quote_mode: mode, ...(mode === "final" ? {pickup_time: options.pickupTime, return_time: options.returnTime} : {})};
+}
 async function listAvailableVehicles(filters) {
-  const payload = await api().get("/vehicles/available", {
-    query: {
-      start_date: filters.startDate,
-      end_date: filters.endDate,
-      category_id: filters.categoryId,
-      type: filters.vehicleType,
-    },
-  });
-  return (payload.data || []).map(normalizeVehicle);
+  const timing = quoteTiming({pickupTime: filters.startTime, returnTime: filters.endTime});
+  const payload = await api().get("/vehicles/available", {query: {start_date: filters.startDate, end_date: filters.endDate, category_id: filters.categoryId, type: filters.vehicleType, ...timing}});
+  const result = (payload.data || []).map(normalizeVehicle);
+  result.provisionalTimes = payload.meta?.provisional_times ?? timing.quote_mode === "provisional";
+  return result;
 }
 
 async function getVehicle(vehicleId) {
@@ -197,18 +203,22 @@ async function getVehicle(vehicleId) {
   return normalizeVehicle(payload.data);
 }
 
-async function unavailableDates(vehicleId, startDate, endDate) {
-  const payload = await api().get(`/vehicles/${vehicleId}/availability`, {
-    query: {start_date: startDate, end_date: endDate},
-  });
-  return payload.data?.unavailable_dates || [];
+async function calendarAvailability(vehicleId, startDate, endDate, options = {}) {
+  const timing = quoteTiming(options);
+  const payload = await api().get(`/vehicles/${vehicleId}/availability`, {query: {start_date: startDate, end_date: endDate, ...(options.selectedStart ? {selected_starts_on: options.selectedStart} : {}), ...timing}});
+  return payload.data;
 }
-
-async function quote(vehicleId, startDate, endDate) {
-  const payload = await api().post("/quotes", {
-    body: {vehicle_id: vehicleId, starts_on: startDate, ends_on: endDate},
-    safeRetry: true,
-  });
+async function unavailableDates(vehicleId, startDate, endDate, options = {}) {
+  const data = await calendarAvailability(vehicleId, startDate, endDate, options);
+  const result = [...(data?.unavailable_dates || [])];
+  if (!Array.isArray(data?.day_availability) || typeof data.provisional_times !== "boolean" || data.selected_starts_on !== (options.selectedStart || null)) throw new Error("Invalid selected-start calendar response");
+  result.dayAvailability = data.day_availability;
+  result.provisionalTimes = data.provisional_times;
+  return result;
+}
+async function quote(vehicleId, startDate, endDate, options = {mode: "final"}) {
+  const timing = quoteTiming(options);
+  const payload = await api().post("/quotes", {body: {vehicle_id: vehicleId, starts_on: startDate, ends_on: endDate, ...timing}, safeRetry: true});
   return payload.data;
 }
 
@@ -305,6 +315,8 @@ module.exports = {
   acceptTerms,
   syncTelegramUser,
   unavailableDates,
+  calendarAvailability,
+  quoteTiming,
   updateProfile,
   uploadPassport,
   quote,

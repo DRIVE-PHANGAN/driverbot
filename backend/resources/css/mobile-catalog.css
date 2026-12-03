@@ -1,0 +1,492 @@
+/* Source390: scooters193:3103 (2x173), cars193:3290 (1x358).
+   Card faces belong to the shared mini-card stylesheet. */
+.catalog-mobile-grid,
+.catalog-mobile-reset,
+.catalog-mobile-filter-trigger,
+.catalog-mobile-car-heading {
+    display: none;
+}
+.catalog-desktop-grid,
+.catalog-mobile-filter-row,
+.catalog-mobile-filter-shell,
+.catalog-mobile-filter-content {
+    display: contents;
+}
+@media (min-width: 721px) {
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-reset {
+        display: none;
+    }
+    /* A disclosure collapsed at mobile width must not hide desktop filters. */
+    .catalog-mobile-filter-shell::details-content {
+        display: contents;
+        content-visibility: visible;
+    }
+    .catalog-mobile-filter-shell:not([open]) > .catalog-mobile-filter-content {
+        display: contents;
+    }
+}
+@media (max-width: 720px) {
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero {
+        min-height: 0;
+        overflow: hidden;
+        background: #070a0f;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero::before {
+        display: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero
+        .catalog-picture {
+        position: relative;
+        display: block;
+        inset: auto;
+        z-index: auto;
+        width: 100%;
+        height: 220px;
+        opacity: 1;
+    }
+    body.source-page[data-source-page='cars'] .catalog-hero .catalog-picture {
+        height: 240px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero
+        .catalog-picture
+        img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero-content {
+        padding: 20px 0 0;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero-content
+        .eyebrow {
+        margin: 0;
+        font-family: Lexend, Roboto, sans-serif;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 16px;
+        letter-spacing: 0.5px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero
+        h1,
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero
+        h1
+        span {
+        margin: 1px 0 0;
+        font-family: 'Bebas Neue', Roboto, sans-serif;
+        font-size: 52px;
+        font-weight: 400;
+        line-height: 0.95;
+        letter-spacing: 0.5px;
+        text-shadow: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero-content
+        > p:not(.eyebrow) {
+        max-width: none;
+        margin: 10px 0 0;
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 18px;
+        text-shadow: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-category-group {
+        position: static;
+        width: calc(100% + 32px);
+        margin: 16px -16px 0;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-category-heading {
+        display: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero-categories {
+        flex-wrap: nowrap;
+        gap: 8px;
+        overflow-x: auto;
+        margin: 0;
+        padding: 0 16px 4px;
+        scroll-padding-inline: 16px;
+        scrollbar-width: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero-categories::-webkit-scrollbar {
+        display: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero-categories
+        .button {
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 0;
+        min-height: 46px;
+        padding: 12px 16px;
+        border-radius: 10px;
+        font-family: Lexend, Roboto, sans-serif;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 16px;
+        white-space: nowrap;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero-categories
+        [aria-current] {
+        color: #070a0f;
+        background: #ff6a13;
+        box-shadow: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-hero-categories
+        .button
+        > span {
+        display: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-content {
+        width: calc(100% - 32px);
+        padding-top: 12px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 8px;
+        margin-bottom: 40px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-shell {
+        display: block;
+        min-width: 0;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-trigger,
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-reset {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 10px 12px;
+        border: 1px solid #ff6a13;
+        border-radius: 10px;
+        background: #070a0f;
+        color: #fff;
+        font-family: Lexend, Roboto, sans-serif;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 18px;
+        list-style: none;
+        text-transform: none;
+        text-align: center;
+        cursor: pointer;
+        transition:
+            color 350ms var(--ease),
+            background-color 350ms var(--ease),
+            border-color 350ms var(--ease);
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-trigger::-webkit-details-marker {
+        display: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-trigger:hover,
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-reset:hover {
+        background: #24150e;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-trigger:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 3px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-content {
+        display: block;
+        width: calc(100vw - 32px);
+        max-height: 0;
+        opacity: 0;
+        transition:
+            max-height 350ms var(--ease),
+            opacity 350ms var(--ease);
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-shell.is-visible
+        > .catalog-mobile-filter-content,
+    html:not(.website-enhanced)
+        body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-shell[open]
+        > .catalog-mobile-filter-content {
+        max-height: 4000px;
+        opacity: 1;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-content
+        .catalog-search-panel {
+        margin: 12px 0 0;
+        padding: 16px 0 0;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-row:has(.catalog-mobile-filter-shell[open]) {
+        margin-bottom: 28px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-source-results-heading {
+        margin-bottom: 12px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-source-results-heading
+        .catalog-original-heading,
+    body.source-page[data-source-page='scooters']
+        .catalog-source-results-heading.catalog-results-unchecked {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-results-summary.catalog-results-unchecked {
+        display: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-car-heading {
+        display: block;
+        font-family: 'Bebas Neue', Roboto, sans-serif;
+        font-size: 36px;
+        font-weight: 400;
+        line-height: 36px;
+        letter-spacing: 0.5px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-car-heading
+        small {
+        display: block;
+        font-size: 20px;
+        line-height: 24px;
+        color: #ff6a13;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-source-results-heading
+        > p {
+        display: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-desktop-grid {
+        display: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-grid {
+        display: grid;
+        gap: 12px;
+        align-items: start;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-grid-scooters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-grid-cars {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-group-heading {
+        min-height: 0;
+        padding: 0 0 12px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-group-heading
+        .catalog-group-kicker {
+        font-size: 20px;
+        line-height: 24px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-group-heading
+        h3 {
+        font-size: 36px;
+        line-height: 36px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-vehicle-group
+        + .catalog-vehicle-group {
+        margin-top: 28px;
+        padding-top: 0;
+        border: 0;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        ):is([data-locale='ru'], [data-locale='uk'])
+        .catalog-mobile-car-heading {
+        font-family: 'Roboto Flex', Roboto, sans-serif;
+        font-weight: 800;
+        font-stretch: 65%;
+        font-variation-settings:
+            'wdth' 65,
+            'wght' 800;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        :is(
+            .catalog-mobile-filter-trigger,
+            .catalog-mobile-reset,
+            .catalog-mobile-filter-content
+        ) {
+        transition: none;
+    }
+}

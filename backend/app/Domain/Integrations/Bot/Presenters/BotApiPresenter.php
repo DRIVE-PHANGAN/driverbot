@@ -2,9 +2,11 @@
 
 namespace App\Domain\Integrations\Bot\Presenters;
 
-use App\Domain\Bookings\Enums\BookingStatus;
+use App\Domain\Bookings\Services\CustomerCancellationPolicy;
+use App\Domain\Bookings\Services\CustomerRentalPolicy;
 use App\Domain\Customers\Enums\ContactType;
 use App\Domain\Customers\Enums\IdentityProvider;
+use App\Domain\Integrations\Bot\Services\BotTextContent;
 use App\Domain\Pricing\Data\PriceQuote;
 use App\Domain\Vehicles\Services\VehiclePhotoService;
 use App\Models\Booking;
@@ -16,9 +18,9 @@ use App\Models\CustomerDocument;
 use App\Models\CustomerIdentity;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
-use Carbon\CarbonImmutable;
 use DateTimeInterface;
 
+/** @phpstan-import-type Cancellation from CustomerCancellationPolicy */
 class BotApiPresenter
 {
     public function __construct(private readonly VehiclePhotoService $photos) {}
@@ -53,6 +55,7 @@ class BotApiPresenter
                 'ua' => $vehicle->description_ua,
             ],
             'characteristics' => $vehicle->characteristics_text,
+            'minimum_rental_days' => app(CustomerRentalPolicy::class)->minimumDays($vehicle->category_id),
             'emoji' => $vehicle->emoji,
             'category' => $vehicle->category instanceof Category ? $this->category($vehicle->category) : null,
             'primary_photo' => $primary instanceof VehiclePhoto ? $this->photo($primary) : null,
@@ -78,7 +81,7 @@ class BotApiPresenter
             'terms' => [
                 'version' => $customer->terms_version,
                 'accepted_at' => $this->dateTime($customer->terms_accepted_at),
-                'current' => $customer->terms_accepted_at !== null && $customer->terms_version === (string) config('business.terms_version'),
+                'current' => $customer->terms_accepted_at !== null && $customer->terms_version === app(BotTextContent::class)->currentTermsVersion(),
             ],
             'telegram' => [
                 'id' => $identity?->external_id,
@@ -111,6 +114,8 @@ class BotApiPresenter
     public function booking(Booking $booking): array
     {
         $snapshot = $booking->latestPriceSnapshot;
+        $extension = $snapshot instanceof BookingPriceSnapshot
+            ? $booking->extensions()->where('result_price_snapshot_id', $snapshot->id)->with('baseSnapshot')->first() : null;
         $cancellation = $this->cancellation($booking);
 
         return [
@@ -127,6 +132,13 @@ class BotApiPresenter
                 'calculated_total' => (string) $snapshot->calculated_total,
                 'final_total' => (int) $snapshot->final_total,
                 'currency' => (string) $snapshot->currency,
+                // Customer-facing arithmetic only; administrator identity/reason stay private.
+                'extension' => $extension === null ? null : [
+                    'previous_total' => (int) $extension->baseSnapshot->final_total,
+                    'surcharge' => (int) $extension->surcharge, 'new_total' => (int) $snapshot->final_total,
+                    'added_days' => max(0, (int) $snapshot->total_days - (int) $extension->baseSnapshot->total_days),
+                    'total_days' => (int) $snapshot->total_days, 'currency' => (string) $snapshot->currency,
+                ],
             ] : null,
             'options' => [
                 'helmets_quantity' => (int) $booking->helmets_quantity,
@@ -183,34 +195,10 @@ class BotApiPresenter
         return $contact instanceof CustomerContact ? (string) $contact->value : null;
     }
 
-    /** @return array{can_cancel: bool, requires_manager: bool, manager_telegram: mixed, reason: string|null} */
+    /** @return Cancellation */
     private function cancellation(Booking $booking): array
     {
-        $status = $booking->bookingStatus();
-        $requiresManager = false;
-
-        if ($status === BookingStatus::Approved) {
-            $time = (string) ($booking->getRawOriginal('pickup_time') ?: '00:00:00');
-            $startsAt = CarbonImmutable::parse(
-                $this->date($booking->getAttribute('starts_on')).' '.$time,
-                (string) config('business.timezone'),
-            );
-            $requiresManager = now((string) config('business.timezone'))->isAfter($startsAt->subHours(24));
-        }
-
-        return [
-            'can_cancel' => $status === BookingStatus::Pending || ($status === BookingStatus::Approved && ! $requiresManager),
-            'requires_manager' => $requiresManager,
-            'manager_telegram' => config('business.manager_telegram'),
-            'reason' => $this->nullableString($booking->cancellation_reason),
-        ];
-    }
-
-    private function nullableString(mixed $value): ?string
-    {
-        $value = is_string($value) ? trim($value) : '';
-
-        return $value === '' ? null : $value;
+        return app(CustomerCancellationPolicy::class)->describe($booking);
     }
 
     private function date(mixed $value): ?string

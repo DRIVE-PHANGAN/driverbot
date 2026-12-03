@@ -25,6 +25,8 @@ class GoogleApiCalendarOperationProcessorTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['google_calendar.enabled' => true, 'google_calendar.driver' => 'local']);
+        config(['google_calendar.calendars.pickup' => 'synthetic-pickup', 'google_calendar.calendars.return' => 'synthetic-return']);
         Cache::flush();
 
         $opensslConfig = ['config' => base_path('tests/Fixtures/openssl-test.cnf')];
@@ -46,6 +48,19 @@ class GoogleApiCalendarOperationProcessorTest extends TestCase
 
         config(['google_calendar.driver' => 'local']);
         $this->assertInstanceOf(LocalGoogleCalendarOperationProcessor::class, app(GoogleCalendarOperationProcessor::class));
+    }
+
+    public function test_disabled_real_adapter_never_attempts_oauth_or_calendar_http(): void
+    {
+        config(['google_calendar.enabled' => false]);
+        Http::fake();
+        try {
+            $this->processor()->process($this->request(), $this->context());
+            $this->fail('Disabled real adapter must not report success.');
+        } catch (GoogleCalendarProcessingException $exception) {
+            $this->assertStringContainsString('not enabled', $exception->getMessage());
+        }
+        Http::assertNothingSent();
     }
 
     public function test_upsert_inserts_new_event_with_stable_id_and_verifies_readback(): void

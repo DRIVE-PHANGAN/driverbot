@@ -1,4 +1,5 @@
 const dayjs = require("dayjs");
+const {earliestPickupDate, earliestReturnDate, minimumRentalDays} = require("../utils/customerRentalPolicy");
 const showAvailableBikes = require("./book_show_available_bikes");
 const db = require("../connect");
 const {
@@ -29,7 +30,7 @@ module.exports = async (ctx) => {
     });
   }
 
-  const today = dayjs().startOf("day");
+  const today = dayjs(earliestPickupDate());
   const picked = dayjs(selectedDate);
   if (picked.isBefore(today, "day")) {
     await ctx.answerCallbackQuery({
@@ -58,7 +59,7 @@ module.exports = async (ctx) => {
           booking.calendarYear,
           booking.calendarMonth
         )
-      );
+      , booking);
     }
 
     return botScreenRenderer.renderText(ctx, {
@@ -72,9 +73,10 @@ module.exports = async (ctx) => {
           lang,
           labels: getCalendarLabels(lang),
           weekdays: getWeekdays(lang),
-          minDate: booking.startDate,
+          minDate: earliestReturnDate(booking.startDate, booking.minimumRentalDays),
           selectedDate: booking.startDate,
-          backAction: getCalendarBackAction(booking),
+          dateRole: booking.step === "select_end_date" ? "end" : "start",
+        backAction: getCalendarBackAction(booking),
         }
       ),
       returnContext: {
@@ -90,9 +92,9 @@ module.exports = async (ctx) => {
   const start = dayjs(booking.startDate);
   const end = dayjs(selectedDate);
 
-  if (end.isBefore(start)) {
+  if (end.isBefore(dayjs(earliestReturnDate(booking.startDate, booking.minimumRentalDays)))) {
     await ctx.answerCallbackQuery({
-      text: t(lang, "booking_end_before_start"),
+      text: t(lang, "booking_minimum_days_error", {days: minimumRentalDays(booking.minimumRentalDays)}),
       show_alert: true,
     });
     return;

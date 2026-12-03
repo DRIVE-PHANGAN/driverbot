@@ -3,6 +3,7 @@
 namespace App\Domain\Integrations\GoogleCalendar\Services;
 
 use App\Domain\Bookings\Enums\BookingStatus;
+use App\Domain\Bookings\Presenters\BookingContactPresenter;
 use App\Domain\Integrations\GoogleCalendar\Enums\GoogleCalendarEventType;
 use App\Models\Booking;
 use Carbon\CarbonImmutable;
@@ -22,14 +23,18 @@ class GoogleCalendarEventPayloadBuilder
         $date = $this->dateValue($booking, $dateAttribute);
         $time = $this->nullableTime($booking->getRawOriginal($timeAttribute));
         $statusText = $this->statusText($booking->bookingStatus());
-        $customerName = trim((string) $booking->contact_name);
+        $customerName = trim((string) app(BookingContactPresenter::class)->name($booking));
         if ($customerName === '') {
-            $customerName = trim((string) $booking->customer->name);
+            $snapshot = $booking->getAttribute('contact_snapshot');
+            $customerName = trim((string) (is_array($snapshot) ? ($snapshot['name'] ?? '') : ''));
+            if ($customerName === '') {
+                $customerName = trim((string) $booking->customer->name);
+            }
         }
 
         $prefix = $eventType === GoogleCalendarEventType::Pickup ? '🏍' : '↩️';
         $payload = [
-            'summary' => sprintf('%s %s | #%s | %s', $prefix, trim((string) $booking->vehicle->name), (string) $booking->public_id, $customerName),
+            'summary' => sprintf('%s [%s] %s | #%s | %s', $prefix, $statusText, trim((string) $booking->vehicle->name), (string) $booking->public_id, $customerName),
             'description' => 'Status: '.$statusText,
         ];
 
@@ -64,10 +69,12 @@ class GoogleCalendarEventPayloadBuilder
     private function statusText(BookingStatus $status): string
     {
         return match ($status) {
-            BookingStatus::Pending => 'PENDING APPROVAL',
+            BookingStatus::Pending => 'PENDING APPROVAL / AWAITING CONFIRMATION',
+            BookingStatus::Approved => 'APPROVED',
+            BookingStatus::Active => 'ACTIVE',
+            BookingStatus::Completed => 'COMPLETED',
             BookingStatus::NoShow => 'NO SHOW',
-            // Active and completed bookings retain their approved operational event status.
-            default => 'APPROVED',
+            default => throw new InvalidArgumentException('This booking status has no visible calendar event.'),
         };
     }
 

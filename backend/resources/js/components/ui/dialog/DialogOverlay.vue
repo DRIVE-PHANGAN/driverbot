@@ -19,3 +19,12 @@ const delegatedProps = reactiveOmit(props, "class")
     <slot />
   </DialogOverlay>
 </template>
+
+<style>
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="dialog-overlay"][data-state] {
+    animation: none;
+    transition: none;
+  }
+}
+</style>

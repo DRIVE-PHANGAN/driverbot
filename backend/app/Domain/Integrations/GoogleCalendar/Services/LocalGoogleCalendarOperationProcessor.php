@@ -14,8 +14,8 @@ class LocalGoogleCalendarOperationProcessor implements GoogleCalendarOperationPr
 {
     public function process(GoogleCalendarOperationRequest $request, GoogleCalendarOperationContext $context): GoogleCalendarOperationResult
     {
-        if (app()->isProduction()) {
-            throw GoogleCalendarProcessingException::permanent('The local simulator is disabled in production.');
+        if (app()->isProduction() || ! app(GoogleCalendarIntegrationState::class)->canProcess() || config('google_calendar.driver') !== 'local') {
+            throw GoogleCalendarProcessingException::permanent('The local simulator is disabled outside explicit configured nonproduction local mode.');
         }
 
         if (! $context->renewLease()) {

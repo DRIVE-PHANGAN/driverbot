@@ -24,9 +24,12 @@ class VehiclePricingService
         array $prices,
         array $enabled,
         ?int $expectedPricingVersion = null,
+        ?string $calendarRevision = null,
     ): Vehicle {
-        return DB::transaction(function () use ($vehicle, $prices, $enabled, $expectedPricingVersion): Vehicle {
+        return DB::transaction(function () use ($vehicle, $prices, $enabled, $expectedPricingVersion, $calendarRevision): Vehicle {
             $vehicle = Vehicle::query()->whereKey($vehicle->getKey())->lockForUpdate()->firstOrFail();
+            $authority = app(PricingCalendarAuthority::class);
+            $authority->assertRevision($authority->snapshot(), $calendarRevision);
 
             if ($expectedPricingVersion !== null && (int) $vehicle->pricing_version !== $expectedPricingVersion) {
                 $locale = request()->cookie('admin_locale') === 'ru' ? 'ru' : 'en';

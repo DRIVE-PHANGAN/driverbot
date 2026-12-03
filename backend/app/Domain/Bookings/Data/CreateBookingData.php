@@ -25,5 +25,12 @@ final readonly class CreateBookingData
         public ?string $deliveryAddress = null,
         public ?DateTimeInterface $termsAcceptedAt = null,
         public ?string $termsVersion = null,
+        public bool $rentalPolicyOverride = false,
+        public ?string $rentalPolicyOverrideReason = null,
+        public string $entryMode = 'standard',
+        public ?string $historicalReason = null,
+        public bool $historicalConfirmed = false,
+        public ?int $manualTotal = null,
+        public ?string $manualPriceReason = null,
     ) {}
 }

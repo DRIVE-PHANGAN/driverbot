@@ -20,6 +20,7 @@ defineProps<{
         pending: number;
         pickups_today: number;
         active: number;
+        completed?: number;
         available_vehicles: number;
         active_vehicles: number;
     };
@@ -113,6 +114,24 @@ const { t } = useLocale();
                 </div>
             </div>
         </section>
+
+        <div
+            class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 text-sm sm:px-6 lg:px-8"
+        >
+            <p class="text-muted-foreground">
+                {{ t('Completed rentals are saved in the archive.') }}
+            </p>
+            <Link
+                href="/bookings?scope=archive&status=completed"
+                data-completed-history-link
+                class="rounded-sm font-medium underline underline-offset-4 transition-colors duration-350 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+            >
+                {{ t('Completed rentals') }}
+                <span v-if="summary.completed !== undefined">
+                    ({{ summary.completed }})
+                </span>
+            </Link>
+        </div>
 
         <section
             class="min-w-0 px-4 py-6 sm:px-6 lg:px-8"

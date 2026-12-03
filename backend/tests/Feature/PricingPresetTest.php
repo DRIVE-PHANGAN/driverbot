@@ -20,6 +20,7 @@ use App\Domain\Vehicles\Enums\VehicleType;
 use App\Models\BookingPriceSnapshot;
 use App\Models\Customer;
 use App\Models\PricingPreset;
+use App\Models\RentalPolicy;
 use App\Models\ServiceApiClient;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -29,6 +30,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Mockery\MockInterface;
 use RuntimeException;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class PricingPresetTest extends TestCase
@@ -42,6 +44,7 @@ class PricingPresetTest extends TestCase
         parent::setUp();
 
         $this->seed();
+        PricingCalendarSetup::activate();
         $this->admin = User::factory()->create();
     }
 
@@ -50,7 +53,7 @@ class PricingPresetTest extends TestCase
         $payload = $this->presetPayload('Protected preset');
 
         $this->getJson(route('pricing-presets.index'))->assertUnauthorized();
-        $this->postJson(route('pricing-presets.store'), $payload)->assertUnauthorized();
+        $this->postJson(route('pricing-presets.store'), PricingCalendarSetup::payload($payload))->assertUnauthorized();
 
         $inactive = User::factory()->create(['is_active' => false]);
         $this->actingAs($inactive)
@@ -65,6 +68,7 @@ class PricingPresetTest extends TestCase
 
     public function test_create_persists_all_exact_integer_prices_and_bot_quote_keeps_hundred_baht_rounding(): void
     {
+        RentalPolicy::query()->updateOrCreate(['id' => 1], ['minimum_days' => 3]);
         $prices = $this->matrix(1000);
         $prices['low']['1d'] = 230;
         $prices['high']['1d'] = 330;
@@ -99,27 +103,29 @@ class PricingPresetTest extends TestCase
             'Authorization' => "Bearer {$token}",
             'Accept' => 'application/json',
             'X-Request-ID' => 'pricing-preset-low-quote',
-        ])->postJson('/api/v1/bot/quotes', [
+        ])->postJson('/api/v1/bot/quotes', PricingCalendarSetup::payload([
             'vehicle_id' => $vehicle->id,
             'starts_on' => '2027-06-10',
-            'ends_on' => '2027-06-10',
-        ])->assertOk()
-            ->assertJsonPath('data.calculated_total', '230.000000')
-            ->assertJsonPath('data.rounded_total', 200)
-            ->assertJsonPath('data.final_total', 200);
+            'ends_on' => '2027-06-13',
+            'quote_mode' => 'final', 'pickup_time' => '12:00', 'return_time' => '12:00',
+        ]))->assertOk()
+            ->assertJsonPath('data.calculated_total', '690.000000')
+            ->assertJsonPath('data.rounded_total', 700)
+            ->assertJsonPath('data.final_total', 700);
 
         $this->withHeaders([
             'Authorization' => "Bearer {$token}",
             'Accept' => 'application/json',
             'X-Request-ID' => 'pricing-preset-high-quote',
-        ])->postJson('/api/v1/bot/quotes', [
+        ])->postJson('/api/v1/bot/quotes', PricingCalendarSetup::payload([
             'vehicle_id' => $vehicle->id,
             'starts_on' => '2026-12-10',
-            'ends_on' => '2026-12-10',
-        ])->assertOk()
-            ->assertJsonPath('data.calculated_total', '330.000000')
-            ->assertJsonPath('data.rounded_total', 300)
-            ->assertJsonPath('data.final_total', 300);
+            'ends_on' => '2026-12-13',
+            'quote_mode' => 'final', 'pickup_time' => '12:00', 'return_time' => '12:00',
+        ]))->assertOk()
+            ->assertJsonPath('data.calculated_total', '990.000000')
+            ->assertJsonPath('data.rounded_total', 1000)
+            ->assertJsonPath('data.final_total', 1000);
     }
 
     public function test_admin_can_create_copy_list_and_update_a_preset(): void
@@ -128,8 +134,7 @@ class PricingPresetTest extends TestCase
         $original = $this->createPreset('City scooters', $originalPrices);
 
         $copyResponse = $this->actingAs($this->admin)->postJson(
-            route('pricing-presets.copy', $original),
-            ['name' => 'City scooters copy', 'source_version' => 1],
+            route('pricing-presets.copy', $original), PricingCalendarSetup::payload(['name' => 'City scooters copy', 'source_version' => 1]),
         )->assertCreated()
             ->assertJsonPath('data.name', 'City scooters copy')
             ->assertJsonPath('data.vehicle_type', 'scooter')
@@ -139,13 +144,13 @@ class PricingPresetTest extends TestCase
 
         $copy = PricingPreset::query()->findOrFail((int) $copyResponse->json('data.id'));
         $updatedPrices = $this->matrix(700);
-        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $original), [
+        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $original), PricingCalendarSetup::payload([
             'name' => 'City scooters updated',
             'vehicle_type' => 'scooter',
             'version' => 1,
             'expected_linked_vehicles_count' => 0,
             'prices' => $updatedPrices,
-        ])->assertOk()
+        ]))->assertOk()
             ->assertJsonPath('data.name', 'City scooters updated')
             ->assertJsonPath('data.version', 2)
             ->assertJsonPath('data.prices.high.month', $updatedPrices['high']['month']);
@@ -162,18 +167,18 @@ class PricingPresetTest extends TestCase
     {
         $source = $this->createPreset('Copy race source', $this->matrix(310));
         $current = $this->matrix(910);
-        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $source), [
+        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $source), PricingCalendarSetup::payload([
             'name' => $source->name,
             'vehicle_type' => 'scooter',
             'version' => 1,
             'expected_linked_vehicles_count' => 0,
             'prices' => $current,
-        ])->assertOk();
+        ]))->assertOk();
 
-        $this->actingAs($this->admin)->postJson(route('pricing-presets.copy', $source), [
+        $this->actingAs($this->admin)->postJson(route('pricing-presets.copy', $source), PricingCalendarSetup::payload([
             'name' => 'Stale source copy',
             'source_version' => 1,
-        ])->assertConflict()
+        ]))->assertConflict()
             ->assertJsonPath('error', 'pricing_preset_version_conflict')
             ->assertJsonPath('current_version', 2);
 
@@ -181,10 +186,10 @@ class PricingPresetTest extends TestCase
         $this->assertDatabaseCount('pricing_preset_prices', 15);
         $this->assertDatabaseMissing('pricing_presets', ['name' => 'Stale source copy']);
 
-        $response = $this->actingAs($this->admin)->postJson(route('pricing-presets.copy', $source), [
+        $response = $this->actingAs($this->admin)->postJson(route('pricing-presets.copy', $source), PricingCalendarSetup::payload([
             'name' => 'Current source copy',
             'source_version' => 2,
-        ])->assertCreated()
+        ]))->assertCreated()
             ->assertJsonPath('data.version', 1)
             ->assertJsonPath('data.prices', $current);
 
@@ -206,13 +211,13 @@ class PricingPresetTest extends TestCase
         $this->writeVehicleMatrix($unlinked, $unlinkedPrices);
 
         $updatedPrices = $this->matrix(801);
-        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $preset), [
+        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $preset), PricingCalendarSetup::payload([
             'name' => $preset->name,
             'vehicle_type' => 'scooter',
             'version' => 1,
             'expected_linked_vehicles_count' => 2,
             'prices' => $updatedPrices,
-        ])->assertOk()
+        ]))->assertOk()
             ->assertJsonPath('data.version', 2)
             ->assertJsonPath('data.linked_vehicles_count', 2);
 
@@ -239,11 +244,11 @@ class PricingPresetTest extends TestCase
         $this->assertVehicleMatrix($vehicle, $secondPrices);
 
         $vehicle->refresh();
-        $this->actingAs($this->admin)->delete(route('vehicles.pricing-preset.detach', $vehicle), [
+        $this->actingAs($this->admin)->delete(route('vehicles.pricing-preset.detach', $vehicle), PricingCalendarSetup::payload([
             'preset_version' => $secondPreset->fresh()->version,
             'expected_pricing_preset_id' => $secondPreset->id,
             'expected_vehicle_pricing_revision' => $vehicle->pricing_version,
-        ])->assertRedirect(route('vehicles.edit', $vehicle));
+        ]))->assertRedirect(route('vehicles.edit', $vehicle));
 
         $this->assertNull($vehicle->fresh()->pricing_preset_id);
         $this->assertVehicleMatrix($vehicle, $secondPrices);
@@ -255,21 +260,21 @@ class PricingPresetTest extends TestCase
         $currentPrices = $this->matrix(900);
         $preset = $this->createPreset('Versioned prices', $originalPrices);
 
-        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $preset), [
+        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $preset), PricingCalendarSetup::payload([
             'name' => $preset->name,
             'vehicle_type' => 'scooter',
             'version' => 1,
             'expected_linked_vehicles_count' => 0,
             'prices' => $currentPrices,
-        ])->assertOk();
+        ]))->assertOk();
 
-        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $preset), [
+        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $preset), PricingCalendarSetup::payload([
             'name' => 'Stale overwrite',
             'vehicle_type' => 'scooter',
             'version' => 1,
             'expected_linked_vehicles_count' => 0,
             'prices' => $this->matrix(1300),
-        ])->assertConflict()
+        ]))->assertConflict()
             ->assertJsonPath('error', 'pricing_preset_version_conflict')
             ->assertJsonPath('current_version', 2);
 
@@ -278,12 +283,12 @@ class PricingPresetTest extends TestCase
 
         $vehicle = Vehicle::factory()->create();
         $vehicle->refresh();
-        $this->actingAs($this->admin)->putJson(route('vehicles.pricing-preset.attach', $vehicle), [
+        $this->actingAs($this->admin)->putJson(route('vehicles.pricing-preset.attach', $vehicle), PricingCalendarSetup::payload([
             'preset_id' => $preset->id,
             'preset_version' => 1,
             'expected_pricing_preset_id' => null,
             'expected_vehicle_pricing_revision' => $vehicle->pricing_version,
-        ])->assertConflict()
+        ]))->assertConflict()
             ->assertJsonPath('error', 'pricing_preset_version_conflict')
             ->assertJsonPath('current_version', 2);
 
@@ -299,12 +304,12 @@ class PricingPresetTest extends TestCase
         $this->attach($vehicle, $firstPreset);
         $attachedRevision = $vehicle->fresh()->pricing_version;
 
-        $this->actingAs($this->admin)->putJson(route('vehicles.pricing-preset.attach', $vehicle), [
+        $this->actingAs($this->admin)->putJson(route('vehicles.pricing-preset.attach', $vehicle), PricingCalendarSetup::payload([
             'preset_id' => $secondPreset->id,
             'preset_version' => 1,
             'expected_pricing_preset_id' => null,
             'expected_vehicle_pricing_revision' => $attachedRevision - 1,
-        ])->assertConflict()
+        ]))->assertConflict()
             ->assertJsonPath('error', 'vehicle_pricing_conflict');
 
         $this->assertSame($firstPreset->id, $vehicle->fresh()->pricing_preset_id);
@@ -314,13 +319,13 @@ class PricingPresetTest extends TestCase
         $this->attach($otherVehicle, $firstPreset);
         $before = $this->presetMatrix($firstPreset);
 
-        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $firstPreset), [
+        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $firstPreset), PricingCalendarSetup::payload([
             'name' => $firstPreset->name,
             'vehicle_type' => 'scooter',
             'version' => 1,
             'expected_linked_vehicles_count' => 1,
             'prices' => $this->matrix(1700),
-        ])->assertConflict()
+        ]))->assertConflict()
             ->assertJsonPath('error', 'pricing_preset_links_conflict')
             ->assertJsonPath('current_linked_vehicles_count', 2);
 
@@ -340,33 +345,33 @@ class PricingPresetTest extends TestCase
 
         $this->actingAs($this->admin)
             ->from($editUrl)
-            ->put(route('vehicles.pricing-preset.attach', $vehicle), [
+            ->put(route('vehicles.pricing-preset.attach', $vehicle), PricingCalendarSetup::payload([
                 'preset_id' => $secondPreset->id,
                 'preset_version' => 1,
                 'expected_pricing_preset_id' => null,
                 'expected_vehicle_pricing_revision' => 1,
-            ])->assertRedirect($editUrl)
+            ]))->assertRedirect($editUrl)
             ->assertSessionHasErrors('preset_id');
 
         $this->assertSame($firstPreset->id, $vehicle->fresh()->pricing_preset_id);
         $this->assertVehicleMatrix($vehicle, $this->matrix(500));
 
-        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $firstPreset), [
+        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $firstPreset), PricingCalendarSetup::payload([
             'name' => $firstPreset->name,
             'vehicle_type' => 'scooter',
             'version' => 1,
             'expected_linked_vehicles_count' => 1,
             'prices' => $this->matrix(900),
-        ])->assertOk();
+        ]))->assertOk();
         $vehicle->refresh();
 
         $this->actingAs($this->admin)
             ->from($editUrl)
-            ->delete(route('vehicles.pricing-preset.detach', $vehicle), [
+            ->delete(route('vehicles.pricing-preset.detach', $vehicle), PricingCalendarSetup::payload([
                 'preset_version' => 1,
                 'expected_pricing_preset_id' => $firstPreset->id,
                 'expected_vehicle_pricing_revision' => $vehicle->pricing_version,
-            ])->assertRedirect($editUrl)
+            ]))->assertRedirect($editUrl)
             ->assertSessionHasErrors('preset_version');
 
         $this->assertSame($firstPreset->id, $vehicle->fresh()->pricing_preset_id);
@@ -379,10 +384,10 @@ class PricingPresetTest extends TestCase
         $scooter = Vehicle::factory()->create(['type' => 'scooter']);
         $this->attach($scooter, $scooterPreset);
 
-        $this->actingAs($this->admin)->patch(route('vehicles.update', $scooter), [
+        $this->actingAs($this->admin)->patch(route('vehicles.update', $scooter), PricingCalendarSetup::payload([
             ...$this->vehiclePayload($scooter),
             'type' => 'car',
-        ])->assertSessionHasErrors('type');
+        ]))->assertSessionHasErrors('type');
 
         $this->assertSame('scooter', $scooter->fresh()->getRawOriginal('type'));
         $this->assertSame($scooterPreset->id, $scooter->fresh()->pricing_preset_id);
@@ -395,13 +400,13 @@ class PricingPresetTest extends TestCase
         $this->attach($car, $neutral);
         $before = $this->presetMatrix($neutral);
 
-        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $neutral), [
+        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $neutral), PricingCalendarSetup::payload([
             'name' => 'Must roll back type and prices',
             'vehicle_type' => 'scooter',
             'version' => 1,
             'expected_linked_vehicles_count' => 2,
             'prices' => $this->matrix(1400),
-        ])->assertUnprocessable()
+        ]))->assertUnprocessable()
             ->assertJsonValidationErrors('vehicle_type');
 
         $neutral->refresh();
@@ -418,21 +423,21 @@ class PricingPresetTest extends TestCase
         $vehicle = Vehicle::factory()->create();
         $first = $this->multipleOfFiftyMatrix(1000);
 
-        $this->actingAs($this->admin)->patch(route('vehicles.pricing.update', $vehicle), [
+        $this->actingAs($this->admin)->patch(route('vehicles.pricing.update', $vehicle), PricingCalendarSetup::payload([
             'prices' => $first,
             'enabled' => $this->enabledMatrix(),
             'expected_vehicle_pricing_revision' => 1,
-        ])->assertRedirect(route('vehicles.edit', $vehicle));
+        ]))->assertRedirect(route('vehicles.edit', $vehicle));
 
         $vehicle->refresh();
         $this->assertSame(2, $vehicle->pricing_version);
         $this->assertVehicleMatrix($vehicle, $first);
 
-        $this->actingAs($this->admin)->patchJson(route('vehicles.pricing.update', $vehicle), [
+        $this->actingAs($this->admin)->patchJson(route('vehicles.pricing.update', $vehicle), PricingCalendarSetup::payload([
             'prices' => $this->multipleOfFiftyMatrix(3000),
             'enabled' => $this->enabledMatrix(),
             'expected_vehicle_pricing_revision' => 1,
-        ])->assertUnprocessable()
+        ]))->assertUnprocessable()
             ->assertJsonValidationErrors('expected_vehicle_pricing_revision');
 
         $this->assertSame(2, $vehicle->fresh()->pricing_version);
@@ -454,13 +459,13 @@ class PricingPresetTest extends TestCase
             $mock->shouldReceive('record')->once()->andThrow(new RuntimeException('Audit unavailable.'));
         });
 
-        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $preset), [
+        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $preset), PricingCalendarSetup::payload([
             'name' => 'Partially written name',
             'vehicle_type' => 'scooter',
             'version' => 1,
             'expected_linked_vehicles_count' => 2,
             'prices' => $this->matrix(1800),
-        ])->assertServerError();
+        ]))->assertServerError();
 
         $preset->refresh();
         $this->assertSame('Audit rollback', $preset->name);
@@ -490,12 +495,12 @@ class PricingPresetTest extends TestCase
             $mock->shouldReceive('record')->once()->andThrow(new RuntimeException('Audit unavailable.'));
         });
 
-        $this->actingAs($this->admin)->putJson(route('vehicles.pricing-preset.attach', $vehicle), [
+        $this->actingAs($this->admin)->putJson(route('vehicles.pricing-preset.attach', $vehicle), PricingCalendarSetup::payload([
             'preset_id' => $preset->id,
             'preset_version' => 1,
             'expected_pricing_preset_id' => null,
             'expected_vehicle_pricing_revision' => $beforeRevision,
-        ])->assertServerError();
+        ]))->assertServerError();
 
         $vehicle->refresh();
         $this->assertNull($vehicle->pricing_preset_id);
@@ -513,7 +518,7 @@ class PricingPresetTest extends TestCase
         $incomplete = $this->presetPayload('Incomplete');
         unset($incomplete['prices']['low']['month']);
 
-        $this->actingAs($this->admin)->postJson(route('pricing-presets.store'), $incomplete)
+        $this->actingAs($this->admin)->postJson(route('pricing-presets.store'), PricingCalendarSetup::payload($incomplete))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('prices.low.month');
         $this->assertDatabaseCount('pricing_presets', 0);
@@ -527,13 +532,13 @@ class PricingPresetTest extends TestCase
         $invalid['high']['1d'] = 0;
         $invalid['middle']['7d'] = 230.5;
 
-        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $preset), [
+        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $preset), PricingCalendarSetup::payload([
             'name' => 'Must not persist',
             'vehicle_type' => 'scooter',
             'version' => 1,
             'expected_linked_vehicles_count' => 1,
             'prices' => $invalid,
-        ])->assertUnprocessable()
+        ]))->assertUnprocessable()
             ->assertJsonValidationErrors(['prices.high.1d', 'prices.middle.7d']);
 
         $this->assertSame('Rollback target', $preset->fresh()->name);
@@ -551,10 +556,10 @@ class PricingPresetTest extends TestCase
         $this->attach($vehicle, $preset);
 
         $manual = $this->multipleOfFiftyMatrix(2000);
-        $this->actingAs($this->admin)->patchJson(route('vehicles.pricing.update', $vehicle), [
+        $this->actingAs($this->admin)->patchJson(route('vehicles.pricing.update', $vehicle), PricingCalendarSetup::payload([
             'prices' => $manual,
             'enabled' => $this->enabledMatrix(),
-        ])->assertUnprocessable()
+        ]))->assertUnprocessable()
             ->assertJsonValidationErrors('prices');
         $this->assertVehicleMatrix($vehicle, $prices);
 
@@ -617,6 +622,8 @@ class PricingPresetTest extends TestCase
                 startsOn: '2026-08-10',
                 endsOn: '2026-08-10',
                 source: BookingSource::AdminManual,
+                rentalPolicyOverride: true,
+                rentalPolicyOverrideReason: 'Synthetic preexisting short booking snapshot regression',
             ),
             BookingActor::admin($this->admin->id),
         );
@@ -629,13 +636,13 @@ class PricingPresetTest extends TestCase
 
         $updated = $prices;
         $updated['low']['1d'] = 330;
-        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $preset), [
+        $this->actingAs($this->admin)->patchJson(route('pricing-presets.update', $preset), PricingCalendarSetup::payload([
             'name' => $preset->name,
             'vehicle_type' => 'scooter',
             'version' => 1,
             'expected_linked_vehicles_count' => 1,
             'prices' => $updated,
-        ])->assertOk();
+        ]))->assertOk();
 
         $snapshots = BookingPriceSnapshot::query()
             ->where('booking_id', $booking->id)
@@ -678,11 +685,11 @@ class PricingPresetTest extends TestCase
     /** @param array<string, array<string, int>>|null $prices */
     private function createPreset(string $name, ?array $prices = null, ?string $vehicleType = 'scooter'): PricingPreset
     {
-        $response = $this->actingAs($this->admin)->postJson(route('pricing-presets.store'), [
+        $response = $this->actingAs($this->admin)->postJson(route('pricing-presets.store'), PricingCalendarSetup::payload([
             'name' => $name,
             'vehicle_type' => $vehicleType,
             'prices' => $prices ?? $this->matrix(),
-        ])->assertCreated()
+        ]))->assertCreated()
             ->assertJsonPath('data.name', $name)
             ->assertJsonPath('data.version', 1)
             ->assertJsonCount(3, 'data.prices')
@@ -696,12 +703,12 @@ class PricingPresetTest extends TestCase
         $vehicle->refresh();
         $currentPresetId = $vehicle->pricing_preset_id;
 
-        $this->actingAs($this->admin)->put(route('vehicles.pricing-preset.attach', $vehicle), [
+        $this->actingAs($this->admin)->put(route('vehicles.pricing-preset.attach', $vehicle), PricingCalendarSetup::payload([
             'preset_id' => $preset->id,
             'preset_version' => $preset->fresh()->version,
             'expected_pricing_preset_id' => $currentPresetId,
             'expected_vehicle_pricing_revision' => $vehicle->pricing_version,
-        ])->assertRedirect(route('vehicles.edit', $vehicle));
+        ]))->assertRedirect(route('vehicles.edit', $vehicle));
     }
 
     /** @return array{name: string, vehicle_type: string, prices: array<string, array<string, int>>} */

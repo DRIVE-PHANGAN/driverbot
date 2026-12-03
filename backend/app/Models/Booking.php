@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\BookingFactory;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +18,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use LogicException;
 
-#[Fillable(['customer_id', 'vehicle_id', 'starts_on', 'ends_on', 'pickup_time', 'return_time', 'status', 'source', 'client_comment', 'admin_note', 'cancellation_reason', 'no_show_reason', 'deposit_note', 'helmets_quantity', 'delivery_required', 'delivery_address', 'terms_accepted_at', 'terms_version', 'created_by_admin_id', 'pending_expires_at', 'reminder_version', 'approved_at', 'activated_at', 'completed_at', 'cancelled_at', 'expired_at', 'no_show_at', 'request_policy_version', 'submitted_at', 'prepayment_amount', 'prepayment_currency', 'deposit_amount', 'deposit_currency'])]
+/** @property string|null $incident_reason */
+#[Fillable(['customer_id', 'vehicle_id', 'starts_on', 'ends_on', 'pickup_time', 'return_time', 'status', 'source', 'client_comment', 'admin_note', 'cancellation_reason', 'no_show_reason', 'deposit_note', 'helmets_quantity', 'delivery_required', 'delivery_address', 'terms_accepted_at', 'terms_version', 'created_by_admin_id', 'pending_expires_at', 'reminder_version', 'approved_at', 'activated_at', 'completed_at', 'cancelled_at', 'expired_at', 'no_show_at', 'request_policy_version', 'submitted_at', 'prepayment_amount', 'prepayment_currency', 'deposit_amount', 'deposit_currency', 'historical_entry', 'historical_recorded_at'])]
+#[Hidden(['contact_snapshot', 'incident_amount_thb', 'incident_reason'])]
 class Booking extends Model
 {
     /** @use HasFactory<BookingFactory> */
@@ -65,16 +68,28 @@ class Booking extends Model
         return $this->hasMany(BookingStatusHistory::class)->orderBy('created_at');
     }
 
-    /** @return HasMany<CustomerDocument, $this> */
-    public function documents(): HasMany
+    /** @return HasOne<BookingStatusHistory, $this> */
+    public function latestStatusHistory(): HasOne
     {
-        return $this->hasMany(CustomerDocument::class);
+        return $this->hasOne(BookingStatusHistory::class)->latestOfMany();
     }
 
     /** @return HasMany<GoogleCalendarEvent, $this> */
     public function googleCalendarEvents(): HasMany
     {
         return $this->hasMany(GoogleCalendarEvent::class);
+    }
+
+    /** @return HasMany<BookingExtension, $this> */
+    public function extensions(): HasMany
+    {
+        return $this->hasMany(BookingExtension::class)->orderBy('id');
+    }
+
+    /** @return HasMany<CustomerDocument, $this> */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(CustomerDocument::class);
     }
 
     /** @return BelongsTo<User, $this> */
@@ -148,11 +163,16 @@ class Booking extends Model
     protected function casts(): array
     {
         return [
+            'contact_snapshot' => 'array',
             'request_policy_version' => 'integer',
             'details_version' => 'integer',
             'submitted_at' => 'immutable_datetime',
+            'historical_entry' => 'boolean',
+            'historical_recorded_at' => 'immutable_datetime',
             'prepayment_amount' => 'decimal:2',
             'deposit_amount' => 'decimal:2',
+            'passport_held_as_deposit' => 'boolean',
+            'incident_amount_thb' => 'decimal:2',
             'prepayment_received_at' => 'datetime',
             'deposit_received_at' => 'datetime',
             'starts_on' => 'date',

@@ -1,8 +1,15 @@
 <script setup lang="ts">
+import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    watch,
+} from 'vue';
 import { Maximize2, Minimize2 } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import PricingCalendar from '@/components/pricing/PricingCalendar.vue';
 import PricingSeasonMonths from '@/components/pricing/PricingSeasonMonths.vue';
+import PricingCalendar from '@/components/pricing/PricingCalendar.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useLocale } from '@/composables/useLocale';
+import { formatDate } from '@/lib/bookings';
 import {
     linkedPricing,
     pricingRequest,
@@ -23,16 +31,21 @@ import {
     pricingTierLabels,
     pricingSeasonLabels,
 } from '@/lib/pricingTools';
-import type { PricingFleetVehicle, PricingPreset } from '@/types';
+import { clonePricingSettings } from '@/lib/pricingTools';
+import type {
+    PricingFleetVehicle,
+    PricingPreset,
+    PricingCalendarState,
+} from '@/types';
 
-type SeasonKey = (typeof pricingSeasons)[number];
 const props = defineProps<{
     presets: PricingPreset[];
-    seasonCalendar: SeasonKey[];
+    seasonCalendar?: Array<'high' | 'middle' | 'low'>;
+    calendarState?: PricingCalendarState;
 }>();
 const emit = defineEmits<{
     saved: [presets: PricingPreset[]];
-    calendarSaved: [calendar: SeasonKey[]];
+    calendarSaved: [calendar: PricingCalendarState];
     edit: [preset: PricingPreset];
     copy: [preset: PricingPreset];
     removed: [id: number];
@@ -60,15 +73,24 @@ const matrix = ref<Record<string, number[]> | null>(null);
 type Quote = {
     total: number;
     days: number;
-    season: string;
+    season: string | null;
     season_days: Record<string, number>;
     completed_months: number;
     remainder_days: number;
-    monthly_rate: number;
+    monthly_rate: number | null;
     remainder_total: number;
     mode: string;
     manual_total: boolean;
     tied_seasons: string[];
+    blocks?: Array<{
+        start_date: string;
+        end_date: string;
+        months: number;
+        days: number;
+        season: keyof typeof pricingSeasonLabels;
+        subtotal: number;
+        tied_seasons: string[];
+    }>;
 };
 const quote = ref<Quote | null>(null);
 const selectedVehicles = ref<number[]>([]);
@@ -100,31 +122,91 @@ const presetTargets = ref<Record<string, number | null>>({});
 const fileInput = ref<HTMLInputElement | null>(null);
 const hovered = ref<{ row: string; column: string } | null>(null);
 let calculationGeneration = 0;
+let workbenchDisposed = false;
 const draggedPreset = ref<number | null>(null);
-const pricesOpen = ref(true);
-const pricesFullscreen = ref(false);
-
-function exitFullscreenOnEscape(event: KeyboardEvent): void {
-    // Dialogs (confirmations) handle Escape themselves.
-    if (
-        event.key === 'Escape' &&
-        pricesFullscreen.value &&
-        !confirmOpen.value
-    ) {
-        pricesFullscreen.value = false;
-    }
-}
-watch(pricesFullscreen, (on) => {
-    document.documentElement.style.overflow = on ? 'hidden' : '';
-});
-onMounted(() => window.addEventListener('keydown', exitFullscreenOnEscape));
-onBeforeUnmount(() => {
-    window.removeEventListener('keydown', exitFullscreenOnEscape);
-    document.documentElement.style.overflow = '';
-});
 const seasonOptions = computed(() =>
     pricingSeasons.map((s) => ({ value: s, label: t(pricingSeasonLabels[s]) })),
 );
+
+const pricesDialog = ref<HTMLDialogElement | null>(null);
+const pricesFullscreen = ref(false);
+const pricesPanel = ref<HTMLDetailsElement | null>(null);
+let returnFocus: HTMLElement | null = null;
+let previousOverflow: string | undefined;
+async function openPricesFullscreen(): Promise<void> {
+    if (!pricesDialog.value || pricesFullscreen.value) {
+        return;
+    }
+
+    returnFocus =
+        document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+    previousOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    pricesDialog.value.showModal();
+    pricesFullscreen.value = true;
+    await nextTick();
+
+    if (pricesPanel.value) {
+        pricesPanel.value.open = true;
+    }
+
+    pricesDialog.value
+        .querySelector<HTMLElement>('[data-prices-fullscreen-toggle]')
+        ?.focus();
+}
+async function closePricesFullscreen(restoreFocus = true): Promise<void> {
+    pricesDialog.value?.close();
+    pricesFullscreen.value = false;
+
+    if (previousOverflow !== undefined) {
+        document.documentElement.style.overflow = previousOverflow;
+    }
+
+    previousOverflow = undefined;
+    await nextTick();
+
+    if (restoreFocus) {
+        returnFocus?.focus({ preventScroll: true });
+    }
+}
+onBeforeUnmount(() => {
+    workbenchDisposed = true;
+    calculationGeneration++;
+
+    if (previousOverflow !== undefined) {
+        document.documentElement.style.overflow = previousOverflow;
+    }
+});
+async function calendarSaved(
+    presets: PricingPreset[],
+    calendar: Array<'high' | 'middle' | 'low'>,
+    state: PricingCalendarState,
+): Promise<void> {
+    emit('saved', presets);
+    emit('calendarSaved', state);
+    await nextTick();
+    await run(async () => {
+        await loadFleet();
+        await calculate();
+    });
+}
+
+async function editPreset(
+    mode: 'edit' | 'copy',
+    preset: PricingPreset,
+): Promise<void> {
+    if (pricesFullscreen.value) {
+        await closePricesFullscreen(false);
+    }
+
+    if (mode === 'edit') {
+        emit('edit', preset);
+    } else {
+        emit('copy', preset);
+    }
+}
 
 function format(value: number | null | undefined): string {
     return value == null
@@ -145,6 +227,9 @@ function beginEdit(
     const draft =
         edited.value[preset.id] ??
         (JSON.parse(JSON.stringify(preset)) as PricingPreset);
+    draft.calculation_settings = clonePricingSettings(
+        draft.calculation_settings,
+    );
     const value = Number((event.target as HTMLInputElement).value);
     draft.prices[s][tier] = value;
 
@@ -164,11 +249,19 @@ function beginEdit(
     edited.value[preset.id] = draft;
 }
 function ask(message: string, action: () => Promise<void>): void {
+    if (pricesFullscreen.value) {
+        void closePricesFullscreen(false);
+    }
+
     confirmation.value = message;
     pending.value = action;
     confirmOpen.value = true;
 }
 async function run(action: () => Promise<void>): Promise<void> {
+    if (workbenchDisposed) {
+        return;
+    }
+
     busy.value = true;
     error.value = '';
     status.value = '';
@@ -176,12 +269,18 @@ async function run(action: () => Promise<void>): Promise<void> {
     try {
         await action();
     } catch (e) {
+        if (workbenchDisposed) {
+            return;
+        }
+
         error.value =
             e instanceof Error
                 ? e.message
                 : t('Could not complete pricing operation.');
     } finally {
-        busy.value = false;
+        if (!workbenchDisposed) {
+            busy.value = false;
+        }
     }
 }
 async function confirm(): Promise<void> {
@@ -194,7 +293,16 @@ async function confirm(): Promise<void> {
     }
 }
 async function loadFleet(): Promise<void> {
+    if (workbenchDisposed) {
+        return;
+    }
+
     const result = await pricingRequest('/pricing-presets/fleet');
+
+    if (workbenchDisposed) {
+        return;
+    }
+
     fleet.value = result.data as PricingFleetVehicle[];
     fleet.value.forEach((v) => {
         rowTargets.value[v.id] = v.pricing_preset_id;
@@ -202,9 +310,14 @@ async function loadFleet(): Promise<void> {
 }
 async function calculate(): Promise<void> {
     const generation = ++calculationGeneration;
+
+    if (workbenchDisposed) {
+        return;
+    }
+
     const preset = selected.value;
 
-    if (!preset?.calculation_settings) {
+    if (!preset?.calculation_settings || !props.calendarState?.active) {
         matrix.value = null;
         quote.value = null;
 
@@ -221,11 +334,22 @@ async function calculate(): Promise<void> {
                   days: String(days.value),
                   season: season.value,
               });
-    const result = await pricingRequest(
-        `/pricing-presets/${preset.id}/calculate?${query}`,
-    );
+    let result: Record<string, unknown>;
+
+    try {
+        result = await pricingRequest(
+            `/pricing-presets/${preset.id}/calculate?${query}`,
+        );
+    } catch (error) {
+        if (workbenchDisposed || generation !== calculationGeneration) {
+            return;
+        }
+
+        throw error;
+    }
 
     if (
+        workbenchDisposed ||
         generation !== calculationGeneration ||
         selected.value?.id !== preset.id ||
         selected.value?.version !== preset.version
@@ -266,44 +390,26 @@ function reorder(from: number, to: number): void {
             'POST',
             {
                 confirmed: true,
+                calendar_revision: props.calendarState?.revision,
                 presets: reordered.map((p) => ({
                     id: p.id,
                     version: p.version,
                 })),
             },
         );
-        emit('saved', result.data as PricingPreset[]);
+
+        if (!workbenchDisposed) {
+            emit('saved', result.data as PricingPreset[]);
+            // Update the parent props and versions before accepting another move.
+            await nextTick();
+        }
     });
-}
-function applySeasonCalendar(calendar: SeasonKey[]): void {
-    ask(
-        t(
-            'Apply the new season calendar to all presets, linked vehicles and legacy quotes? Existing bookings are not recalculated.',
-        ),
-        async () => {
-            const result = await pricingRequest(
-                '/pricing-presets/season-calendar',
-                'PUT',
-                { confirmed: true, calendar },
-            );
-            emit('saved', result.presets as PricingPreset[]);
-            emit('calendarSaved', result.data as SeasonKey[]);
-            await loadFleet();
-            await calculate();
-            status.value = t(
-                'Season calendar saved: :presets presets and :vehicles vehicles updated.',
-                {
-                    presets: Number(result.updated_presets),
-                    vehicles: Number(result.updated_vehicles),
-                },
-            );
-        },
-    );
 }
 function removePreset(preset: PricingPreset): void {
     ask(t('Delete unused preset :name?', { name: preset.name }), async () => {
         await pricingRequest(`/pricing-presets/${preset.id}`, 'DELETE', {
             confirmed: true,
+            calendar_revision: props.calendarState?.revision,
             version: preset.version,
         });
         emit('removed', preset.id);
@@ -322,6 +428,7 @@ function saveTable(): void {
                 'PATCH',
                 {
                     confirmed: true,
+                    calendar_revision: props.calendarState?.revision,
                     presets: drafts.map((p) => ({
                         id: p.id,
                         version: p.version,
@@ -357,6 +464,7 @@ function assign(
         async () => {
             await pricingRequest('/pricing-presets/assignments', 'POST', {
                 confirmed: true,
+                calendar_revision: props.calendarState?.revision,
                 preset_id: target.id,
                 preset_version: target.version,
                 vehicles: vehicles.map((v) => ({
@@ -374,6 +482,10 @@ function assign(
     );
 }
 async function readFile(event: Event): Promise<void> {
+    if (pricesFullscreen.value) {
+        await closePricesFullscreen(false);
+    }
+
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
 
@@ -389,7 +501,10 @@ async function readFile(event: Event): Promise<void> {
         const result = await pricingRequest(
             '/pricing-presets/import-preview',
             'POST',
-            { payload: JSON.parse(await file.text()) },
+            {
+                payload: JSON.parse(await file.text()),
+                calendar_revision: props.calendarState?.revision,
+            },
         );
         importPreview.value = result as unknown as ImportPreview;
         mapping.value = Object.fromEntries(
@@ -423,6 +538,7 @@ function commitImport(): void {
                 {
                     token: preview.token,
                     confirmed: true,
+                    calendar_revision: props.calendarState?.revision,
                     preset_targets: presetTargets.value,
                     mapping: mapping.value,
                 },
@@ -478,7 +594,7 @@ watch(
     { deep: true },
 );
 watch(
-    selected,
+    () => [selected.value, props.calendarState?.revision],
     () => {
         quote.value = null;
         matrix.value = null;
@@ -515,238 +631,276 @@ onMounted(() => {
         <p v-if="status" role="status" class="rounded-lg border p-3 text-sm">
             {{ status }}
         </p>
-        <details
-            class="pricing-panel prices-panel"
-            :class="{ 'is-fullscreen': pricesFullscreen }"
-            :open="pricesOpen || pricesFullscreen"
-            @toggle="pricesOpen = ($event.target as HTMLDetailsElement).open"
-        >
-            <summary>
-                {{ t('Bike group price presets') }}
-                <button
-                    type="button"
-                    class="fullscreen-toggle"
-                    :title="
-                        pricesFullscreen
-                            ? t('Exit full screen')
-                            : t('Full screen')
-                    "
-                    :aria-label="
-                        pricesFullscreen
-                            ? t('Exit full screen')
-                            : t('Full screen')
-                    "
-                    :aria-pressed="pricesFullscreen"
-                    @click.prevent.stop="pricesFullscreen = !pricesFullscreen"
-                >
-                    <Minimize2 v-if="pricesFullscreen" class="size-4" />
-                    <Maximize2 v-else class="size-4" />
-                </button>
-            </summary>
-            <div class="flex flex-wrap items-center justify-between gap-3 py-4">
-                <label class="text-sm"
-                    ><input
-                        v-model="editing"
-                        type="checkbox"
-                        :disabled="busy"
-                    />
-                    {{ t('Edit prices directly in the table') }}</label
-                >
-                <div class="flex flex-wrap gap-2">
-                    <Button
-                        v-if="editing"
+        <dialog
+            ref="pricesDialog"
+            class="prices-fullscreen-dialog"
+            aria-labelledby="prices-panel-title"
+            @cancel.prevent="closePricesFullscreen()"
+        />
+        <Teleport :to="pricesDialog ?? 'body'" :disabled="!pricesFullscreen">
+            <details ref="pricesPanel" class="pricing-panel prices-panel" open>
+                <summary id="prices-panel-title">
+                    {{ t('Bike group price presets')
+                    }}<button
                         type="button"
-                        :disabled="busy || !Object.keys(edited).length"
-                        @click="saveTable"
-                        >{{ t('Save changes') }}</Button
-                    ><Button
-                        v-if="Object.keys(edited).length"
-                        variant="outline"
-                        :disabled="busy"
-                        @click="
-                            edited = {};
-                            editing = false;
+                        class="fullscreen-toggle"
+                        data-prices-fullscreen-toggle
+                        :aria-label="
+                            pricesFullscreen
+                                ? t('Exit full screen')
+                                : t('Full screen')
                         "
-                        >{{ t('Discard table edits') }}</Button
-                    ><a class="pricing-link" href="/pricing-presets/export">{{
-                        t('Export settings to JSON')
-                    }}</a
-                    ><Button
-                        type="button"
-                        variant="outline"
-                        :disabled="busy"
-                        @click="fileInput?.click()"
-                        >{{ t('Import settings from JSON') }}</Button
-                    ><input
-                        ref="fileInput"
-                        type="file"
-                        accept=".json,application/json"
-                        hidden
-                        @change="readFile"
-                    />
-                </div>
-            </div>
-            <p class="mb-3 text-sm text-muted-foreground">
-                {{
-                    t(
-                        'Select a model to see its daily matrix and rental quote. Hover a package price to see its daily rate.',
-                    )
-                }}
-            </p>
-            <div class="pricing-scroll">
-                <table
-                    class="preset-price-table"
-                    @pointerleave="hovered = null"
+                        :aria-pressed="pricesFullscreen"
+                        @click.prevent.stop="
+                            pricesFullscreen
+                                ? closePricesFullscreen()
+                                : openPricesFullscreen()
+                        "
+                    >
+                        <Minimize2
+                            v-if="pricesFullscreen"
+                            class="size-4"
+                        /><Maximize2 v-else class="size-4" />
+                    </button>
+                </summary>
+                <div
+                    class="flex flex-wrap items-center justify-between gap-3 py-4"
                 >
-                    <thead>
-                        <tr>
-                            <th rowspan="2">№</th>
-                            <th rowspan="2">{{ t('Bike model') }}</th>
-                            <th
-                                v-for="s in pricingSeasons"
-                                :key="s"
-                                colspan="5"
-                                :class="`season-${s}`"
-                            >
-                                {{ t(pricingSeasonLabels[s]) }}
-                            </th>
-                            <th rowspan="2">{{ t('Actions') }}</th>
-                        </tr>
-                        <tr>
-                            <template v-for="s in pricingSeasons" :key="s"
-                                ><th
-                                    v-for="tier in pricingTiers"
-                                    :key="tier"
-                                    :class="`season-${s}`"
-                                >
-                                    {{ t(pricingTierLabels[tier]) }}
-                                </th></template
-                            >
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="(preset, index) in presets"
-                            :key="preset.id"
-                            :draggable="!editing && !busy"
-                            @dragstart="draggedPreset = index"
-                            @dragover.prevent
-                            @drop.prevent="
-                                draggedPreset !== null &&
-                                    reorder(draggedPreset, index);
-                                draggedPreset = null;
+                    <label class="text-sm"
+                        ><input
+                            v-model="editing"
+                            type="checkbox"
+                            :disabled="busy"
+                        />
+                        {{ t('Edit prices directly in the table') }}</label
+                    >
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            v-if="editing"
+                            type="button"
+                            :disabled="busy || !Object.keys(edited).length"
+                            @click="saveTable"
+                            >{{ t('Save changes') }}</Button
+                        ><Button
+                            v-if="Object.keys(edited).length"
+                            variant="outline"
+                            :disabled="busy"
+                            @click="
+                                edited = {};
+                                editing = false;
                             "
-                            :class="{
-                                'selected-price-row': preset.id === activeId,
-                            }"
-                        >
-                            <td>{{ index + 1 }}</td>
-                            <th>
-                                <button
-                                    type="button"
-                                    @click="activeId = preset.id"
+                            >{{ t('Discard table edits') }}</Button
+                        ><a
+                            class="pricing-link"
+                            href="/pricing-presets/export"
+                            >{{ t('Export settings to JSON') }}</a
+                        ><Button
+                            type="button"
+                            variant="outline"
+                            :disabled="busy"
+                            @click="fileInput?.click()"
+                            >{{ t('Import settings from JSON') }}</Button
+                        ><input
+                            ref="fileInput"
+                            type="file"
+                            accept=".json,application/json"
+                            hidden
+                            @change="readFile"
+                        />
+                    </div>
+                </div>
+                <p class="mb-3 text-sm text-muted-foreground">
+                    {{
+                        t(
+                            'Select a model to see its daily matrix and rental quote. Hover a package price to see its daily rate.',
+                        )
+                    }}
+                </p>
+                <div
+                    class="pricing-scroll"
+                    data-preset-pricing-scroll
+                    tabindex="0"
+                    role="region"
+                    :aria-label="t('Bike group price presets')"
+                >
+                    <table
+                        class="preset-price-table"
+                        :class="{ 'preset-prices-editing': editing }"
+                        data-preset-price-table
+                        @pointerleave="hovered = null"
+                    >
+                        <colgroup>
+                            <col class="preset-index-column" />
+                            <col class="preset-model-column" />
+                            <col
+                                v-for="column in 15"
+                                :key="column"
+                                class="preset-price-column"
+                            />
+                            <col class="preset-actions-column" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th rowspan="2">№</th>
+                                <th rowspan="2">{{ t('Bike model') }}</th>
+                                <th
+                                    v-for="s in pricingSeasons"
+                                    :key="s"
+                                    colspan="5"
+                                    :class="`season-${s}`"
+                                    :data-price-season="s"
                                 >
-                                    {{ preset.name }}</button
-                                ><small>{{
-                                    preset.calculation_settings
-                                        ? t('Calculator rules')
-                                        : t('Legacy calculation')
-                                }}</small>
-                            </th>
-                            <template v-for="s in pricingSeasons" :key="s"
-                                ><td
-                                    v-for="(tier, tierIndex) in pricingTiers"
-                                    :key="tier"
-                                    :class="[
-                                        `season-${s}`,
-                                        {
-                                            'price-hover':
-                                                hovered?.row ===
-                                                    String(preset.id) &&
-                                                hovered?.column ===
-                                                    `${s}:${tier}`,
-                                        },
-                                    ]"
-                                    :title="`${format(Math.round(shown(preset).prices[s][tier] / [1, 7, 14, 21, 30][tierIndex]))} THB/${t('day')}`"
-                                    @pointerover="
-                                        hovered = {
-                                            row: String(preset.id),
-                                            column: `${s}:${tier}`,
-                                        }
-                                    "
+                                    {{ t(pricingSeasonLabels[s]) }}
+                                </th>
+                                <th rowspan="2" data-price-actions>
+                                    {{ t('Actions') }}
+                                </th>
+                            </tr>
+                            <tr>
+                                <template v-for="s in pricingSeasons" :key="s"
+                                    ><th
+                                        v-for="tier in pricingTiers"
+                                        :key="tier"
+                                        :class="`season-${s}`"
+                                    >
+                                        {{ t(pricingTierLabels[tier]) }}
+                                    </th></template
                                 >
-                                    <Input
-                                        v-if="editing"
-                                        class="price-input"
-                                        type="number"
-                                        inputmode="numeric"
-                                        min="1"
-                                        max="100000000"
-                                        :model-value="
-                                            shown(preset).prices[s][tier]
-                                        "
-                                        :disabled="busy"
-                                        :aria-label="`${preset.name} ${t(pricingSeasonLabels[s])} ${t(pricingTierLabels[tier])}`"
-                                        @input="
-                                            beginEdit(preset, s, tier, $event)
-                                        "
-                                    /><span v-else>{{
-                                        format(preset.prices[s][tier])
-                                    }}</span>
-                                </td></template
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="(preset, index) in presets"
+                                :key="preset.id"
+                                :draggable="!editing && !busy"
+                                @dragstart="draggedPreset = index"
+                                @dragover.prevent
+                                @drop.prevent="
+                                    draggedPreset !== null &&
+                                        reorder(draggedPreset, index);
+                                    draggedPreset = null;
+                                "
+                                :class="{
+                                    'selected-price-row':
+                                        preset.id === activeId,
+                                }"
                             >
-                            <td>
-                                <div class="flex gap-2">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        :disabled="
-                                            busy || editing || index === 0
-                                        "
-                                        :aria-label="`${t('Move up')} ${preset.name}`"
-                                        @click="reorder(index, index - 1)"
-                                        >↑</Button
-                                    ><Button
-                                        variant="outline"
-                                        size="sm"
-                                        :disabled="
-                                            busy ||
-                                            editing ||
-                                            index === presets.length - 1
-                                        "
-                                        :aria-label="`${t('Move down')} ${preset.name}`"
-                                        @click="reorder(index, index + 1)"
-                                        >↓</Button
+                                <td>{{ index + 1 }}</td>
+                                <th>
+                                    <button
+                                        type="button"
+                                        @click="activeId = preset.id"
                                     >
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        @click="emit('edit', preset)"
-                                        >{{ t('Edit') }}</Button
-                                    ><Button
-                                        variant="outline"
-                                        size="sm"
-                                        @click="emit('copy', preset)"
-                                        >{{ t('Copy') }}</Button
-                                    >
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        :disabled="
-                                            busy ||
-                                            editing ||
-                                            preset.linked_vehicles_count > 0
+                                        {{ preset.name }}</button
+                                    ><small>{{
+                                        preset.calculation_settings
+                                            ? t('Calculator rules')
+                                            : t('Legacy calculation')
+                                    }}</small>
+                                </th>
+                                <template v-for="s in pricingSeasons" :key="s"
+                                    ><td
+                                        v-for="(
+                                            tier, tierIndex
+                                        ) in pricingTiers"
+                                        :key="tier"
+                                        :class="[
+                                            `season-${s}`,
+                                            {
+                                                'price-hover':
+                                                    hovered?.row ===
+                                                        String(preset.id) &&
+                                                    hovered?.column ===
+                                                        `${s}:${tier}`,
+                                            },
+                                        ]"
+                                        :title="`${format(Math.round(shown(preset).prices[s][tier] / [1, 7, 14, 21, 30][tierIndex]))} THB/${t('day')}`"
+                                        @pointerover="
+                                            hovered = {
+                                                row: String(preset.id),
+                                                column: `${s}:${tier}`,
+                                            }
                                         "
-                                        @click="removePreset(preset)"
-                                        >{{ t('Delete') }}</Button
                                     >
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </details>
+                                        <Input
+                                            v-if="editing"
+                                            class="price-input"
+                                            type="number"
+                                            min="1"
+                                            max="100000000"
+                                            step="1"
+                                            inputmode="numeric"
+                                            :model-value="
+                                                shown(preset).prices[s][tier]
+                                            "
+                                            :disabled="busy"
+                                            :aria-label="`${preset.name} ${t(pricingSeasonLabels[s])} ${t(pricingTierLabels[tier])}`"
+                                            @input="
+                                                beginEdit(
+                                                    preset,
+                                                    s,
+                                                    tier,
+                                                    $event,
+                                                )
+                                            "
+                                        /><span v-else>{{
+                                            format(preset.prices[s][tier])
+                                        }}</span>
+                                    </td></template
+                                >
+                                <td>
+                                    <div class="preset-actions">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            :disabled="
+                                                busy || editing || index === 0
+                                            "
+                                            :aria-label="`${t('Move up')} ${preset.name}`"
+                                            @click="reorder(index, index - 1)"
+                                            >↑</Button
+                                        ><Button
+                                            variant="outline"
+                                            size="sm"
+                                            :disabled="
+                                                busy ||
+                                                editing ||
+                                                index === presets.length - 1
+                                            "
+                                            :aria-label="`${t('Move down')} ${preset.name}`"
+                                            @click="reorder(index, index + 1)"
+                                            >↓</Button
+                                        >
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            @click="editPreset('edit', preset)"
+                                            >{{ t('Edit') }}</Button
+                                        ><Button
+                                            variant="outline"
+                                            size="sm"
+                                            @click="editPreset('copy', preset)"
+                                            >{{ t('Copy') }}</Button
+                                        >
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            :disabled="
+                                                busy ||
+                                                editing ||
+                                                preset.linked_vehicles_count > 0
+                                            "
+                                            @click="removePreset(preset)"
+                                            >{{ t('Delete') }}</Button
+                                        >
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </Teleport>
 
         <section v-if="importPreview" class="pricing-panel space-y-4">
             <h2 class="font-semibold">
@@ -981,7 +1135,7 @@ onMounted(() => {
                     {{
                         quoteMode === 'calendar'
                             ? t(
-                                  'Full calendar months plus remaining days. The return day is excluded.',
+                                  'Each rental month starts on the pickup day of the month, or the last day of a shorter month. Each month and the remaining days use their majority season. A tie uses the cheaper monthly price. The return day is excluded.',
                               )
                             : t(
                                   'Preliminary only: uses 31-day blocks. Enter calendar dates for an actual booking; the total can differ.',
@@ -1002,18 +1156,21 @@ onMounted(() => {
                     <p class="mt-2 text-sm">
                         {{ t('Average') }}
                         {{ format(Math.round(quote.total / quote.days)) }}
-                        THB/{{ t('day') }} ·
-                        {{
-                            t(
-                                pricingSeasonLabels[
-                                    quote.season as keyof typeof pricingSeasonLabels
-                                ],
-                            )
-                        }}
+                        THB/{{ t('day') }}
+                        <span v-if="quote.season">
+                            ·
+                            {{
+                                t(
+                                    pricingSeasonLabels[
+                                        quote.season as keyof typeof pricingSeasonLabels
+                                    ],
+                                )
+                            }}
+                        </span>
                     </p>
-                    <p class="mt-2 text-sm">
+                    <p v-if="!quote.blocks" class="mt-2 text-sm">
                         {{ quote.completed_months }}
-                        {{ t('calendar months / blocks') }} ×
+                        {{ t('31-day periods') }} ×
                         {{ format(quote.monthly_rate) }} THB +
                         {{ quote.remainder_days }} {{ t('days') }}:
                         {{ format(quote.remainder_total) }} THB
@@ -1021,7 +1178,44 @@ onMounted(() => {
                             >· {{ t('Manual total override') }}</span
                         >
                     </p>
-                    <p v-if="quote.mode === 'calendar'" class="mt-2 text-sm">
+                    <div v-if="quote.blocks" class="mt-2 space-y-2 text-sm">
+                        <p
+                            v-for="(block, index) in quote.blocks"
+                            :key="index"
+                            :data-pricing-block="index"
+                        >
+                            <span v-if="quote.manual_total"
+                                >{{
+                                    t('Automatic calculation before override')
+                                }}
+                                ·
+                            </span>
+                            {{ formatDate(block.start_date) }} –
+                            {{ formatDate(block.end_date) }} ·
+                            {{
+                                block.months === 1
+                                    ? t('1 month')
+                                    : t('Additional days')
+                            }}
+                            · {{ block.days }} {{ t('days') }} ·
+                            {{ t(pricingSeasonLabels[block.season]) }}:
+                            {{ format(block.subtotal) }} THB
+                            <span v-if="block.tied_seasons.length > 1">
+                                ·
+                                {{
+                                    t('Tie: cheaper monthly package selected')
+                                }}</span
+                            >
+                        </p>
+                        <p v-if="quote.manual_total">
+                            {{ t('Manual total override') }}:
+                            {{ format(quote.total) }} THB
+                        </p>
+                    </div>
+                    <p
+                        v-if="quote.mode === 'calendar' && !quote.blocks"
+                        class="mt-2 text-sm"
+                    >
                         {{
                             pricingSeasons
                                 .map(
@@ -1041,19 +1235,19 @@ onMounted(() => {
         </details>
 
         <details class="pricing-panel" open>
-            <summary>{{ t('Season calendar — months and seasons') }}</summary>
+            <summary>{{ t('Season calendar: months and seasons') }}</summary>
             <PricingSeasonMonths
                 :calendar="seasonCalendar"
+                :state="calendarState"
                 :disabled="busy || editing"
-                @apply="applySeasonCalendar"
+                @saved="calendarSaved"
             />
-            <p v-if="editing" class="mt-2 text-sm text-muted-foreground">
+            <p v-if="editing" class="py-2 text-sm text-muted-foreground">
                 {{
                     t('Finish or discard table edits before changing seasons.')
                 }}
             </p>
         </details>
-
         <details class="pricing-panel" open>
             <summary>{{ t('Current fleet and preset assignments') }}</summary>
             <p class="my-3 text-sm text-muted-foreground">
@@ -1202,7 +1396,16 @@ onMounted(() => {
                 }}
             </p>
             <div class="pricing-scroll">
-                <table class="preset-price-table">
+                <table class="preset-price-table fleet-package-price-table">
+                    <colgroup>
+                        <col class="preset-index-column" />
+                        <col class="preset-model-column" />
+                        <col
+                            v-for="column in 15"
+                            :key="column"
+                            class="preset-price-column"
+                        />
+                    </colgroup>
                     <thead>
                         <tr>
                             <th rowspan="2">№</th>
@@ -1298,6 +1501,93 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.prices-panel > summary {
+    position: relative;
+    padding-right: 52px;
+}
+.fullscreen-toggle {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    transform: translateY(-50%);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card);
+}
+.fullscreen-toggle:hover {
+    background: var(--muted);
+}
+.prices-fullscreen-dialog {
+    position: fixed;
+    inset: 0;
+    width: calc(100vw - 24px);
+    max-width: none;
+    height: calc(100dvh - 24px);
+    max-height: none;
+    margin: auto;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--background);
+    color: var(--foreground);
+    overflow: auto;
+    opacity: 0;
+    transition:
+        opacity 350ms ease,
+        display 350ms allow-discrete,
+        overlay 350ms allow-discrete;
+}
+.prices-fullscreen-dialog[open] {
+    opacity: 1;
+}
+.prices-fullscreen-dialog::backdrop {
+    background: #0009;
+}
+@starting-style {
+    .prices-fullscreen-dialog[open] {
+        opacity: 0;
+    }
+}
+.prices-fullscreen-dialog .pricing-scroll {
+    max-height: calc(100dvh - 230px);
+}
+.preset-price-table :deep(.price-input) {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    height: 28px;
+    padding: 0 3px;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 28px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    box-shadow: none;
+    appearance: textfield;
+}
+.preset-price-table :deep(.price-input:focus) {
+    z-index: 6;
+    width: max(100%, 11ch);
+    background: var(--card);
+}
+.preset-price-table :deep(.price-input::-webkit-outer-spin-button),
+.preset-price-table :deep(.price-input::-webkit-inner-spin-button) {
+    appearance: none;
+    margin: 0;
+}
+.preset-price-table td:has(.price-input) {
+    padding: 4px 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .prices-fullscreen-dialog {
+        transition: none;
+    }
+}
+
 .pricing-panel {
     min-width: 0;
     border: 1px solid var(--border);
@@ -1310,67 +1600,6 @@ onMounted(() => {
     font-size: 16px;
     font-weight: 650;
     padding: 4px;
-}
-.prices-panel > summary {
-    position: relative;
-    padding-right: 44px;
-}
-.fullscreen-toggle {
-    position: absolute;
-    top: 50%;
-    right: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    transform: translateY(-50%);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--card);
-    color: var(--foreground);
-}
-.fullscreen-toggle:hover {
-    background: var(--muted);
-}
-.prices-panel.is-fullscreen {
-    position: fixed;
-    top: 0;
-    left: 0;
-    /* vw/vh: the layout viewport can be smaller (reserved scrollbar gutter). */
-    width: 100vw;
-    height: 100vh;
-    z-index: 40;
-    border-radius: 0;
-    overflow: auto;
-    padding: 16px 24px;
-}
-.prices-panel.is-fullscreen .pricing-scroll {
-    max-height: calc(100vh - 190px);
-}
-/* Edit inputs: wide enough for 7-digit prices, no browser spinner arrows. */
-/* Same footprint as read-only cells: 6-digit prices fit, no spinners. */
-.preset-price-table :deep(.price-input) {
-    width: 58px;
-    min-width: 58px;
-    height: 28px;
-    padding: 0 4px;
-    border-radius: 4px;
-    font-size: 13px;
-    line-height: 28px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-    box-shadow: none;
-    -moz-appearance: textfield;
-    appearance: textfield;
-}
-.preset-price-table :deep(.price-input::-webkit-outer-spin-button),
-.preset-price-table :deep(.price-input::-webkit-inner-spin-button) {
-    -webkit-appearance: none;
-    margin: 0;
-}
-.preset-price-table td:has(.price-input) {
-    padding: 4px 3px;
 }
 .pricing-scroll {
     max-width: 100%;
@@ -1401,26 +1630,75 @@ onMounted(() => {
     background: var(--card);
 }
 .preset-price-table {
-    min-width: 1620px;
+    --preset-model-width: 168px;
+    --preset-price-width: 50px;
+    min-width: 1140px;
+    table-layout: fixed;
+}
+.preset-price-table.preset-prices-editing {
+    --preset-model-width: 148px;
+    --preset-price-width: 64px;
+    min-width: 1330px;
+}
+.fleet-package-price-table {
+    min-width: 950px;
+}
+.preset-index-column {
+    width: 32px;
+}
+.preset-model-column {
+    width: var(--preset-model-width);
+}
+.preset-price-column {
+    width: var(--preset-price-width);
+}
+.preset-actions-column {
+    width: 190px;
+}
+.preset-price-table td,
+.preset-price-table th {
+    padding: 7px 4px;
+    font-size: 12px;
+}
+.preset-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.preset-actions :deep(button) {
+    height: 32px;
+    padding-inline: 6px;
+    font-size: 12px;
+}
+.preset-actions :deep(button:nth-child(-n + 2)) {
+    width: 24px;
+    padding-inline: 0;
 }
 .preset-price-table thead tr:first-child th:nth-child(2),
 .preset-price-table tbody th {
-    min-width: 240px;
     text-align: left;
     position: sticky;
-    left: 54px;
+    left: 32px;
     z-index: 3;
     background: var(--card);
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 .preset-price-table tbody td:first-child,
 .preset-price-table thead tr:first-child th:first-child {
     position: sticky;
     left: 0;
     z-index: 4;
-    min-width: 54px;
-    max-width: 54px;
-    width: 54px;
+    width: 32px;
     background: var(--card);
+}
+@media (max-width: 639px) {
+    .preset-price-table thead tr:first-child th:nth-child(2),
+    .preset-price-table tbody th,
+    .preset-price-table tbody td:first-child,
+    .preset-price-table thead tr:first-child th:first-child {
+        position: static;
+    }
 }
 .pricing-scroll tbody th {
     background: var(--card);

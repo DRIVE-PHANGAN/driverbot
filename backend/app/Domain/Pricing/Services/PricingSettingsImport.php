@@ -17,7 +17,7 @@ class PricingSettingsImport
     public function preview(array $payload): array
     {
         if (($payload['format'] ?? null) === 'drive-pricing-presets') {
-            return $this->nativePreview($payload);
+            return [...$this->nativePreview($payload), 'calendar_revision' => app(PricingCalendarAuthority::class)->snapshot()['revision']];
         }
         Validator::make($payload, [
             'format' => ['required', 'in:price-calculator-settings'],
@@ -44,7 +44,7 @@ class PricingSettingsImport
             }
         }
 
-        return ['presets' => $presets, 'assignments' => $payload['fleetAssignments']];
+        return ['presets' => $presets, 'assignments' => $payload['fleetAssignments'], 'calendar_revision' => app(PricingCalendarAuthority::class)->snapshot()['revision']];
     }
 
     /** Commit only previewed data; revision snapshots come from the server-side preview.
@@ -85,6 +85,8 @@ class PricingSettingsImport
             sort($lockIds);
             PricingPreset::query()->whereIn('id', $lockIds)->orderBy('id')->lockForUpdate()->get();
             Vehicle::query()->whereIn('id', $vehicleIds)->orderBy('id')->lockForUpdate()->get();
+            $authority = app(PricingCalendarAuthority::class);
+            $authority->assertRevision($authority->snapshot(), $preview['calendar_revision'] ?? str_repeat('0', 64));
             // Reject stale links before any nested service could acquire an unplanned
             // current-preset lock after already holding the vehicle (lock inversion).
             foreach ($vehicleIds as $vehicleId) {

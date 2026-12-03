@@ -32,7 +32,7 @@ class CategoryController extends Controller
                 ->map(fn (Category $category): array => $this->present($category)),
             'types' => array_column(VehicleType::cases(), 'value'),
             'rentalPolicy' => RentalPolicy::query()->find(1)?->only(['minimum_days', 'category_minimum_days'])
-                ?? ['minimum_days' => 1, 'category_minimum_days' => []],
+                ?? ['minimum_days' => 5, 'category_minimum_days' => []],
         ]);
     }
 

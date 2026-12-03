@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
+import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useLocale } from '@/composables/useLocale';
 import { toUrl } from '@/lib/utils';
@@ -33,6 +35,16 @@ const sidebarNavItems: NavItem[] = [
 
 const { isCurrentOrParentUrl } = useCurrentUrl();
 const { t } = useLocale();
+const { canManage } = useAdminCapabilities();
+const visibleItems = computed(() =>
+    canManage.value
+        ? [
+              ...sidebarNavItems,
+              { title: 'Bot texts', href: '/settings/bot-texts' },
+              { title: 'Timeline colors', href: '/settings/timeline-colors' },
+          ]
+        : sidebarNavItems,
+);
 </script>
 
 <template>
@@ -49,7 +61,7 @@ const { t } = useLocale();
                     :aria-label="t('Settings')"
                 >
                     <Button
-                        v-for="item in sidebarNavItems"
+                        v-for="item in visibleItems"
                         :key="toUrl(item.href)"
                         variant="ghost"
                         :class="[

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Vehicles\Services;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Domain\Shared\Services\AdminAuditService;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -15,6 +16,7 @@ class VehicleLifecycleService
 
     public function apply(Vehicle $vehicle, string $action, User $admin, ?string $confirmation = null, ?string $requestId = null): void
     {
+        app(AdminCapabilityAuthorizer::class)->assert($admin->id);
         DB::transaction(function () use ($vehicle, $action, $admin, $confirmation, $requestId): void {
             // Booking creation takes the same vehicle lock, preventing archive/create races.
             $locked = Vehicle::query()->lockForUpdate()->findOrFail($vehicle->id);

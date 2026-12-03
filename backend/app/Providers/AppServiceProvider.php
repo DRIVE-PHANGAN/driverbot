@@ -3,9 +3,14 @@
 namespace App\Providers;
 
 use App\Domain\Bookings\Services\BookingStatusMutationGuard;
+use App\Domain\CustomerAuth\Services\CustomerAuthContext;
+use App\Domain\CustomerAuth\Services\OidcTransport;
 use App\Domain\Integrations\GoogleCalendar\Contracts\GoogleCalendarOperationProcessor;
+use App\Domain\Integrations\GoogleCalendar\Services\DisabledGoogleCalendarOperationProcessor;
 use App\Domain\Integrations\GoogleCalendar\Services\GoogleApiCalendarOperationProcessor;
+use App\Domain\Integrations\GoogleCalendar\Services\GoogleCalendarIntegrationState;
 use App\Domain\Integrations\GoogleCalendar\Services\LocalGoogleCalendarOperationProcessor;
+use App\Domain\Website\WebsitePreviewGuard;
 use App\Http\Responses\BotApiResponse;
 use App\Models\ServiceApiClient;
 use App\Models\User;
@@ -17,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -29,9 +35,16 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(BookingStatusMutationGuard::class);
-        $this->app->bind(GoogleCalendarOperationProcessor::class, fn ($app) => config('google_calendar.driver') === 'google'
-            ? $app->make(GoogleApiCalendarOperationProcessor::class)
-            : $app->make(LocalGoogleCalendarOperationProcessor::class));
+        $this->app->singleton(WebsitePreviewGuard::class);
+        $this->app->singleton(OidcTransport::class, fn () => new OidcTransport);
+        $this->app->bind(GoogleCalendarOperationProcessor::class, function ($app) {
+            if (! $app->make(GoogleCalendarIntegrationState::class)->canProcess()) {
+                return $app->make(DisabledGoogleCalendarOperationProcessor::class);
+            }
+
+            return $app->make(config('google_calendar.driver') === 'google'
+                ? GoogleApiCalendarOperationProcessor::class : LocalGoogleCalendarOperationProcessor::class);
+        });
     }
 
     /**
@@ -40,6 +53,26 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        if (config('website.preview.enabled') || config('website.block_outbound') || (config('website.demo') && app()->environment(['local', 'testing']))) {
+            Http::preventStrayRequests();
+        }
+
+        RateLimiter::for('website-read', fn (Request $request) => Limit::perMinute(60)->by('website-read:'.$request->ip()));
+        RateLimiter::for('website-submit', fn (Request $request) => Limit::perMinute(8)->by('website-submit:'.$request->ip()));
+        RateLimiter::for('customer-native-auth', fn (Request $request) => [
+            Limit::perMinute(10)->by('customer-native:ip:'.$request->ip()),
+            Limit::perMinute(6)->by('customer-native:session:'.hash('sha256', $request->hasSession() ? $request->session()->getId() : $request->ip())),
+        ]);
+        RateLimiter::for('customer-auth-poll', fn (Request $request) => [
+            Limit::perMinute(40)->by('customer-poll:session:'.app(CustomerAuthContext::class)->sessionHash($request)),
+            Limit::perMinute(240)->by('customer-poll:ip:'.hash('sha256', (string) $request->ip())),
+        ]);
+        RateLimiter::for('customer-bot-auth', fn (Request $request) => Limit::perMinute(20)
+            ->by('customer-bot:'.hash('sha256', (string) $request->input('telegram_id'))));
+        RateLimiter::for('customer-auth', fn (Request $request) => [
+            Limit::perMinute(20)->by('customer-auth-ip:'.hash('sha256', (string) $request->ip())),
+            Limit::perMinute(8)->by('customer-auth-session:'.app(CustomerAuthContext::class)->sessionHash($request)),
+        ]);
     }
 
     /**
@@ -56,6 +89,11 @@ class AppServiceProvider extends ServiceProvider
                 $event->user->forceFill(['last_login_at' => now()])->saveQuietly();
                 if (request()->hasSession()) {
                     request()->session()->put('admin_session_version', $event->user->session_version);
+                    if ($event->user->role === 'booking_reviewer') {
+                        // All login mechanisms (password, 2FA and passkey) honor intended.
+                        // A saved owner-only destination must not strand the operator.
+                        request()->session()->put('url.intended', route('bookings.index', absolute: false));
+                    }
                 }
             }
         });

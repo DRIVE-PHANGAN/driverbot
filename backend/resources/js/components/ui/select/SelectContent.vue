@@ -49,3 +49,14 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
     </SelectContent>
   </SelectPortal>
 </template>
+
+<style>
+/* Stateful animation utilities are more specific than a bare reduced-motion
+   class. This rule applies only to custom select popups and preserves normal motion. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="select-content"][data-state] {
+    animation: none;
+    transition: none;
+  }
+}
+</style>

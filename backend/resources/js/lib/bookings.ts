@@ -68,10 +68,16 @@ export function formatDate(value: string): string {
     ).format(new Date(`${value}T00:00:00Z`));
 }
 
-export function formatDateTime(value: string | null): string {
+export function formatDateTime(
+    value: string | null,
+    timeZone = 'Asia/Bangkok',
+    showRecordedSeconds = false,
+): string {
     if (!value) {
         return '—';
     }
+
+    const date = new Date(value);
 
     return new Intl.DateTimeFormat(
         getActiveLocale() === 'ru' ? 'ru-RU' : 'en-GB',
@@ -81,9 +87,13 @@ export function formatDateTime(value: string | null): string {
             year: 'numeric',
             hour: '2-digit',
             minute: '2-digit',
-            timeZone: 'Asia/Bangkok',
+            second:
+                showRecordedSeconds && date.getUTCSeconds() !== 0
+                    ? '2-digit'
+                    : undefined,
+            timeZone,
         },
-    ).format(new Date(value));
+    ).format(date);
 }
 
 export function shortBookingId(value: string): string {

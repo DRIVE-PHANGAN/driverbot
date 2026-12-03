@@ -3,6 +3,7 @@ const {
   getCalendarBackAction,
 } = require("../utils/calendar");
 const dayjs = require("dayjs");
+const {earliestPickupDate} = require("../utils/customerRentalPolicy");
 const {ensureBooking} = require("../services/bookingService");
 const {t, getCtxLang, getCalendarLabels, getWeekdays} = require("../utils/i18n");
 const {isLaravelMode} = require("../config/runtime");
@@ -24,8 +25,9 @@ module.exports = async (ctx) => {
   booking.endDate = null;
   booking.endTime = null;
   booking.timeSource = null;
-  booking.calendarMonth = dayjs().month() + 1;
-  booking.calendarYear = dayjs().year();
+  booking.minimumRentalDays = null;
+  booking.calendarMonth = dayjs(earliestPickupDate()).month() + 1;
+  booking.calendarYear = dayjs(earliestPickupDate()).year();
 
   const lang = getCtxLang(ctx);
 

@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\PricingPresets;
 
+use App\Domain\Pricing\Exceptions\PricingCalendarException;
 use App\Domain\Pricing\Exceptions\PricingPresetConflictException;
 use App\Domain\Pricing\Presenters\PricingPresetPresenter;
 use App\Domain\Pricing\Services\PricingCalculator;
+use App\Domain\Pricing\Services\PricingCalendarAuthority;
 use App\Domain\Pricing\Services\PricingPresetService;
 use App\Domain\Pricing\Services\PricingSettings;
 use App\Domain\Pricing\Services\PricingSettingsImport;
@@ -40,18 +42,75 @@ class PricingToolsController extends Controller
         if ($period !== null && $period->totalDays() > 365) {
             throw ValidationException::withMessages(['ends_on' => 'Preview is limited to 365 days.']);
         }
-        $snapshot = DB::transaction(function () use ($pricingPreset, $service): array {
-            // Preset writers lock this parent before replacing prices. Reload
-            // under the same lock boundary, not the stale route-bound model.
-            $preset = PricingPreset::query()->whereKey($pricingPreset->getKey())->sharedLock()->firstOrFail();
-            if ($preset->calculation_settings === null) {
-                throw ValidationException::withMessages(['preset' => 'This preset still uses legacy calculation. Enable calculator rules explicitly before using this preview.']);
-            }
+        try {
+            $snapshot = DB::transaction(function () use ($pricingPreset, $service): array {
+                // Preset writers lock this parent before replacing prices. Reload
+                // under the same lock boundary, not the stale route-bound model.
+                $preset = PricingPreset::query()->whereKey($pricingPreset->getKey())->sharedLock()->firstOrFail();
+                if ($preset->calculation_settings === null) {
+                    throw ValidationException::withMessages(['preset' => 'This preset still uses legacy calculation. Enable calculator rules explicitly before using this preview.']);
+                }
 
-            return ['prices' => $service->matrix($preset), 'settings' => $preset->calculation_settings, 'version' => (int) $preset->version];
-        });
+                $authority = app(PricingCalendarAuthority::class);
+                $calendar = $authority->snapshot();
 
-        return response()->json(['data' => $calculator->quote($snapshot['prices'], $snapshot['settings'], $period, (int) ($data['days'] ?? 1), $data['season'] ?? 'high'), 'matrix' => $calculator->matrix($snapshot['prices'], $snapshot['settings']), 'version' => $snapshot['version']]);
+                return ['prices' => $service->matrix($preset), 'settings' => $authority->effectiveSettings($preset->calculation_settings, $calendar), 'version' => (int) $preset->version, 'calendar' => $authority->publicState($calendar)];
+            });
+        } catch (PricingCalendarException $exception) {
+            return $this->calendarError($exception);
+        }
+
+        return response()->json(['data' => $calculator->quote($snapshot['prices'], $snapshot['settings'], $period, (int) ($data['days'] ?? 1), $data['season'] ?? 'high'), 'matrix' => $calculator->matrix($snapshot['prices'], $snapshot['settings']), 'version' => $snapshot['version'], 'calendar' => $snapshot['calendar']]);
+    }
+
+    public function previewDraft(Request $request, PricingCalculator $calculator, PricingSettings $settings, PricingCalendarAuthority $authority): JsonResponse
+    {
+        $data = $request->validate([
+            'prices' => ['required', 'array'], 'calculation_settings' => ['required', 'array'],
+            'calendar_revision' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
+            'preset_id' => ['nullable', 'required_with:preset_version', 'integer', 'exists:pricing_presets,id'],
+            'preset_version' => ['nullable', 'required_with:preset_id', 'integer', 'min:1'],
+            'starts_on' => ['nullable', 'required_with:ends_on', 'date_format:Y-m-d'],
+            'ends_on' => ['nullable', 'required_with:starts_on', 'date_format:Y-m-d', 'after:starts_on'],
+            'days' => ['nullable', 'required_with:season', 'prohibits:starts_on,ends_on', 'integer', 'min:1', 'max:365'],
+            'season' => ['nullable', 'required_with:days', Rule::in(PricingCalculator::SEASONS)],
+        ]);
+        $prices = $settings->validatePrices($data['prices']);
+        $draft = $settings->validateAt($data['calculation_settings'], 'calculation_settings');
+        $period = isset($data['starts_on'], $data['ends_on']) ? RentalPeriod::fromStrings($data['starts_on'], $data['ends_on']) : null;
+        if ($period !== null && $period->totalDays() > 365) {
+            throw ValidationException::withMessages(['ends_on' => 'Preview is limited to 365 days.']);
+        }
+        try {
+            $result = DB::transaction(function () use ($data, $authority, $draft, $prices, $calculator, $settings, $period): array {
+                if (isset($data['preset_id'])) {
+                    $preset = PricingPreset::query()->whereKey($data['preset_id'])->sharedLock()->firstOrFail();
+                    if ((int) $preset->version !== (int) $data['preset_version']) {
+                        throw new PricingCalendarException('pricing_preset_version_conflict', 'This preset changed. Refresh its state before previewing.', ['current_version' => (int) $preset->version]);
+                    }
+                }
+                $calendar = $authority->snapshot();
+                $authority->assertRevision($calendar, $data['calendar_revision']);
+                $effective = $authority->effectiveSettings($draft, $calendar);
+                $linked = $settings->linkedPrices($prices, $effective);
+                $automatic = $effective;
+                $automatic['dayOverrides'] = [];
+
+                return ['matrix' => $calculator->matrix($linked, $effective), 'auto_matrix' => $calculator->matrix($linked, $automatic),
+                    'data' => $period !== null || isset($data['days']) ? $calculator->quote($linked, $effective, $period, (int) ($data['days'] ?? 1), $data['season'] ?? 'high') : null,
+                    'auto_data' => $period !== null || isset($data['days']) ? $calculator->quote($linked, $automatic, $period, (int) ($data['days'] ?? 1), $data['season'] ?? 'high') : null,
+                    'calendar' => $authority->publicState($calendar), 'preset_version' => isset($preset) ? (int) $preset->version : null];
+            });
+
+            return response()->json($result)->header('Cache-Control', 'private, no-store');
+        } catch (PricingCalendarException $exception) {
+            return $this->calendarError($exception);
+        }
+    }
+
+    private function calendarError(PricingCalendarException $exception): JsonResponse
+    {
+        return response()->json(['message' => $exception->getMessage(), 'error' => ['code' => $exception->errorCode, 'message' => $exception->getMessage()], ...$exception->context], 409);
     }
 
     public function fleet(VehiclePricingService $pricing): JsonResponse
@@ -72,6 +131,7 @@ class PricingToolsController extends Controller
     {
         $data = $request->validate([
             'confirmed' => ['accepted'], 'preset_id' => ['required', 'integer', 'exists:pricing_presets,id'],
+            'calendar_revision' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
             'preset_version' => ['required', 'integer', 'min:1'],
             'vehicles' => ['required', 'array', 'list', 'min:1', 'max:500'],
             'vehicles.*.id' => ['required', 'integer', 'distinct', 'exists:vehicles,id'],
@@ -98,11 +158,15 @@ class PricingToolsController extends Controller
                     if ($vehicle->archived_at !== null) {
                         throw ValidationException::withMessages(['vehicles' => 'Cannot assign archived vehicles.']);
                     }
-                    $updated = $service->attach($vehicle, $target, (int) $data['preset_version'], $row['expected_preset_id'] === null ? null : (int) $row['expected_preset_id'], (int) $row['expected_revision'], $request->cookie('admin_locale') === 'ru' ? 'ru' : 'en');
+                    $updated = $service->attach($vehicle, $target, (int) $data['preset_version'], $row['expected_preset_id'] === null ? null : (int) $row['expected_preset_id'], (int) $row['expected_revision'], $request->cookie('admin_locale') === 'ru' ? 'ru' : 'en', $data['calendar_revision']);
                     $audit->record($this->admin($request), $updated, 'vehicle.pricing_preset_assigned', ['preset_id' => $row['expected_preset_id']], ['preset_id' => (int) $target->id], $this->requestId($request), $request->ip(), $this->userAgent($request));
                 }
             });
-        } catch (PricingPresetConflictException $e) {
+        } catch (PricingPresetConflictException|PricingCalendarException $e) {
+            if ($e instanceof PricingCalendarException) {
+                return $this->calendarError($e);
+            }
+
             return response()->json(['error' => $e->errorCode, 'message' => $e->getMessage(), ...$e->context], 409);
         }
 
@@ -113,6 +177,7 @@ class PricingToolsController extends Controller
     {
         $rules = [
             'confirmed' => ['accepted'], 'presets' => ['required', 'array', 'list', 'min:1', 'max:100'],
+            'calendar_revision' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
             'presets.*.id' => ['required', 'integer', 'distinct', 'exists:pricing_presets,id'],
             'presets.*.version' => ['required', 'integer', 'min:1'],
             'presets.*.expected_linked_vehicles_count' => ['required', 'integer', 'min:0'],
@@ -141,8 +206,9 @@ class PricingToolsController extends Controller
                     $saved = $service->update($preset, [
                         'name' => (string) $preset->name, 'vehicle_type' => $preset->getRawOriginal('vehicle_type'),
                         'version' => (int) $row['version'], 'expected_linked_vehicles_count' => (int) $row['expected_linked_vehicles_count'],
+                        'calendar_revision' => $data['calendar_revision'],
                         'prices' => app(PricingSettings::class)->validatePrices($row['prices']),
-                        'calculation_settings' => $row['calculation_settings'] === null ? null : app(PricingSettings::class)->validate($row['calculation_settings']),
+                        'calculation_settings' => $row['calculation_settings'] === null ? null : app(PricingSettings::class)->validateAt($row['calculation_settings'], 'calculation_settings'),
                     ], (int) $this->admin($request)->id, $request->cookie('admin_locale') === 'ru' ? 'ru' : 'en');
                     $result[] = $presenter->present($saved);
                     $audit->record($this->admin($request), $saved, 'pricing_preset.bulk_updated', $old, $presenter->present($saved), $this->requestId($request), $request->ip(), $this->userAgent($request));
@@ -150,7 +216,11 @@ class PricingToolsController extends Controller
 
                 return $result;
             });
-        } catch (PricingPresetConflictException $e) {
+        } catch (PricingPresetConflictException|PricingCalendarException $e) {
+            if ($e instanceof PricingCalendarException) {
+                return $this->calendarError($e);
+            }
+
             return response()->json(['error' => $e->errorCode, 'message' => $e->getMessage(), ...$e->context], 409);
         }
 
@@ -163,7 +233,11 @@ class PricingToolsController extends Controller
         if (strlen(json_encode($request->input('payload'), JSON_THROW_ON_ERROR)) > 2000000) {
             throw ValidationException::withMessages(['payload' => 'Settings file must not exceed 2 MB.']);
         }
-        $preview = $import->preview($request->input('payload'));
+        try {
+            $preview = $import->preview($request->input('payload'));
+        } catch (PricingCalendarException $exception) {
+            return $this->calendarError($exception);
+        }
         $presets = PricingPreset::query()->withCount('vehicles')->get();
         $vehicles = Vehicle::query()->whereNull('archived_at')->get();
         $preview['preset_revisions'] = $presets->mapWithKeys(fn ($preset): array => [$preset->id => ['version' => (int) $preset->version, 'linked_count' => (int) $preset->vehicles_count]])->all();
@@ -180,6 +254,7 @@ class PricingToolsController extends Controller
     {
         $data = $request->validate([
             'token' => ['required', 'uuid'], 'confirmed' => ['accepted'],
+            'calendar_revision' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
             'preset_targets' => ['present', 'array', 'max:100'], 'preset_targets.*' => ['nullable', 'integer', 'min:1'],
             'mapping' => ['present', 'array', 'max:1000'], 'mapping.*' => ['nullable', 'integer', 'min:1'],
         ]);
@@ -189,6 +264,9 @@ class PricingToolsController extends Controller
         }
         try {
             $result = DB::transaction(function () use ($stored, $data, $request, $import, $audit, $presenter): array {
+                if (! is_string($stored['data']['calendar_revision'] ?? null) || ! hash_equals($stored['data']['calendar_revision'], $data['calendar_revision'])) {
+                    throw new PricingCalendarException('pricing_calendar_conflict', 'Review the import again using the current global calendar.');
+                }
                 $result = $import->commit($stored['data'], $data['preset_targets'], $data['mapping'], (int) $this->admin($request)->id, $request->cookie('admin_locale') === 'ru' ? 'ru' : 'en');
                 foreach ($result['presets'] as $preset) {
                     $audit->record($this->admin($request), $preset, 'pricing_preset.imported', null, $presenter->present($preset), $this->requestId($request), $request->ip(), $this->userAgent($request));
@@ -199,7 +277,11 @@ class PricingToolsController extends Controller
 
                 return $result;
             });
-        } catch (PricingPresetConflictException $e) {
+        } catch (PricingPresetConflictException|PricingCalendarException $e) {
+            if ($e instanceof PricingCalendarException) {
+                return $this->calendarError($e);
+            }
+
             return response()->json(['error' => $e->errorCode, 'message' => $e->getMessage(), ...$e->context], 409);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['preset_targets' => 'A preset name was taken after preview. Refresh the preview.']);

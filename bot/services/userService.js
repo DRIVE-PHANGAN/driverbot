@@ -1,6 +1,7 @@
 const db = require("../connect");
 const {isLaravelMode} = require("../config/runtime");
 const gateway = require("./laravelGateway");
+const {isValidPhone, normalizePhone} = require("../utils/validators");
 
 async function updateProfile(userId, changes, label) {
   if (isLaravelMode()) {
@@ -16,6 +17,8 @@ async function updateProfile(userId, changes, label) {
 }
 
 async function updateUserPhone(userId, phone) {
+  phone = normalizePhone(phone);
+  if (!isValidPhone(phone)) return false;
   const apiResult = await updateProfile(userId, {phone}, "phone");
   if (apiResult !== null) return apiResult;
   try {

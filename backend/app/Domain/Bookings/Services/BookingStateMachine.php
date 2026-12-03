@@ -39,4 +39,11 @@ class BookingStateMachine
             );
         }
     }
+
+    public function assertCanRestoreCompletion(BookingStatus $from): void
+    {
+        if ($from !== BookingStatus::Completed) {
+            throw new BookingException('invalid_booking_transition', 'Only a completed rental can be restored to active.', 409);
+        }
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Pricing\Services;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Domain\Pricing\Enums\PricingSeasonKey;
 use App\Domain\Pricing\Enums\PricingTier;
 use App\Domain\Pricing\Exceptions\PricingPresetConflictException;
@@ -18,12 +19,15 @@ use RuntimeException;
 class PricingPresetService
 {
     /**
-     * @param  array{name: string, vehicle_type?: string|null, prices: array<string, array<string, int>>, calculation_settings?:array<string,mixed>|null,sort_order?:int}  $data
+     * @param  array{name: string, vehicle_type?: string|null, prices: array<string, array<string, int>>, calculation_settings?:array<string,mixed>|null,sort_order?:int,calendar_revision?:string|null}  $data
      */
     public function create(array $data, int $adminId): PricingPreset
     {
         return DB::transaction(function () use ($data, $adminId): PricingPreset {
-            $settings = isset($data['calculation_settings']) ? app(PricingSettings::class)->validate($data['calculation_settings']) : null;
+            app(AdminCapabilityAuthorizer::class)->assert($adminId);
+            $authority = app(PricingCalendarAuthority::class);
+            $authority->assertRevision($authority->snapshot(), $data['calendar_revision'] ?? null);
+            $settings = isset($data['calculation_settings']) ? app(PricingSettings::class)->validateAt($data['calculation_settings'], 'calculation_settings') : null;
             $prices = app(PricingSettings::class)->linkedPrices($data['prices'], $settings);
             $preset = PricingPreset::query()->create([
                 'name' => $data['name'],
@@ -47,8 +51,9 @@ class PricingPresetService
         int $adminId,
         ?int $sourceVersion = null,
         string $locale = 'en',
+        ?string $calendarRevision = null,
     ): PricingPreset {
-        return DB::transaction(function () use ($source, $name, $adminId, $sourceVersion, $locale): PricingPreset {
+        return DB::transaction(function () use ($source, $name, $adminId, $sourceVersion, $locale, $calendarRevision): PricingPreset {
             $source = PricingPreset::query()->whereKey($source->getKey())->lockForUpdate()->firstOrFail();
 
             if ($sourceVersion !== null) {
@@ -62,16 +67,18 @@ class PricingPresetService
                 'vehicle_type' => $source->getRawOriginal('vehicle_type'),
                 'prices' => $matrix,
                 'calculation_settings' => $source->calculation_settings,
+                'calendar_revision' => $calendarRevision,
             ], $adminId);
         });
     }
 
     /**
-     * @param  array{name: string, vehicle_type?: string|null, version: int, expected_linked_vehicles_count: int, prices: array<string, array<string, int>>, calculation_settings?:array<string,mixed>|null,sort_order?:int}  $data
+     * @param  array{name: string, vehicle_type?: string|null, version: int, expected_linked_vehicles_count: int, prices: array<string, array<string, int>>, calculation_settings?:array<string,mixed>|null,sort_order?:int,calendar_revision?:string|null}  $data
      */
     public function update(PricingPreset $preset, array $data, int $adminId, string $locale): PricingPreset
     {
         return DB::transaction(function () use ($preset, $data, $adminId, $locale): PricingPreset {
+            app(AdminCapabilityAuthorizer::class)->assert($adminId);
             $preset = PricingPreset::query()->whereKey($preset->getKey())->lockForUpdate()->firstOrFail();
             $this->assertPresetVersion($preset, (int) $data['version'], $locale);
 
@@ -80,6 +87,9 @@ class PricingPresetService
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get();
+
+            $authority = app(PricingCalendarAuthority::class);
+            $authority->assertRevision($authority->snapshot(), $data['calendar_revision'] ?? null);
 
             if ($vehicles->count() !== (int) $data['expected_linked_vehicles_count']) {
                 throw new PricingPresetConflictException(
@@ -101,7 +111,7 @@ class PricingPresetService
             }
 
             $settings = array_key_exists('calculation_settings', $data)
-                ? ($data['calculation_settings'] === null ? null : app(PricingSettings::class)->validate($data['calculation_settings']))
+                ? ($data['calculation_settings'] === null ? null : app(PricingSettings::class)->validateAt($data['calculation_settings'], 'calculation_settings'))
                 : $preset->calculation_settings;
             $prices = app(PricingSettings::class)->linkedPrices($data['prices'], $settings);
             $preset->forceFill([
@@ -129,8 +139,9 @@ class PricingPresetService
         ?int $expectedPresetId,
         int $expectedPricingVersion,
         string $locale,
+        ?string $calendarRevision = null,
     ): Vehicle {
-        return DB::transaction(function () use ($vehicle, $target, $targetVersion, $expectedPresetId, $expectedPricingVersion, $locale): Vehicle {
+        return DB::transaction(function () use ($vehicle, $target, $targetVersion, $expectedPresetId, $expectedPricingVersion, $locale, $calendarRevision): Vehicle {
             $snapshotPresetId = $vehicle->pricing_preset_id === null ? null : (int) $vehicle->pricing_preset_id;
             $presetIds = array_values(array_unique(array_filter(
                 [$expectedPresetId, (int) $target->id, $snapshotPresetId],
@@ -153,6 +164,8 @@ class PricingPresetService
             $vehicle = Vehicle::query()->whereKey($vehicle->getKey())->lockForUpdate()->firstOrFail();
             $this->assertVehicleRevision($vehicle, $expectedPresetId, $expectedPricingVersion, $locale);
             $this->assertPresetVersion($target, $targetVersion, $locale);
+            $authority = app(PricingCalendarAuthority::class);
+            $authority->assertRevision($authority->snapshot(), $calendarRevision);
 
             $targetType = $target->getRawOriginal('vehicle_type');
             if ($targetType !== null && $targetType !== $vehicle->getRawOriginal('type')) {
@@ -173,8 +186,9 @@ class PricingPresetService
         int $expectedPresetId,
         int $expectedPricingVersion,
         string $locale,
+        ?string $calendarRevision = null,
     ): Vehicle {
-        return DB::transaction(function () use ($vehicle, $presetVersion, $expectedPresetId, $expectedPricingVersion, $locale): Vehicle {
+        return DB::transaction(function () use ($vehicle, $presetVersion, $expectedPresetId, $expectedPricingVersion, $locale, $calendarRevision): Vehicle {
             $preset = PricingPreset::query()
                 ->whereKey($expectedPresetId)
                 ->lockForUpdate()
@@ -191,6 +205,8 @@ class PricingPresetService
             }
 
             $this->assertPresetVersion($preset, $presetVersion, $locale);
+            $authority = app(PricingCalendarAuthority::class);
+            $authority->assertRevision($authority->snapshot(), $calendarRevision);
             $vehicle->forceFill([
                 'pricing_preset_id' => null,
                 'calculation_settings' => $preset->calculation_settings,

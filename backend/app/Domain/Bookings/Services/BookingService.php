@@ -2,7 +2,9 @@
 
 namespace App\Domain\Bookings\Services;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Domain\Availability\Services\BookingAvailabilityService;
+use App\Domain\Availability\ValueObjects\RentalInterval;
 use App\Domain\Bookings\Data\BookingActor;
 use App\Domain\Bookings\Data\ChangeBookingDatesData;
 use App\Domain\Bookings\Data\CreateBookingData;
@@ -14,8 +16,10 @@ use App\Domain\Pricing\Services\PricingService;
 use App\Domain\Pricing\ValueObjects\RentalPeriod;
 use App\Domain\Shared\Enums\ActorType;
 use App\Jobs\ExpireBookingRequest;
+use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\Customer;
+use App\Models\Vehicle;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\QueryException;
@@ -36,12 +40,17 @@ class BookingService
 
     public function create(CreateBookingData $data, BookingActor $actor, ?string $requestId = null): Booking
     {
-        if (! in_array($data->initialStatus, [BookingStatus::Pending, BookingStatus::Approved], true)) {
-            throw new BookingException('invalid_initial_booking_status', 'A booking must be created as pending or approved.', 422);
+        if ($actor->type === ActorType::Admin) {
+            $this->assertActor($actor, ActorType::Admin, 'create_bookings');
         }
-
-        if ($data->initialStatus === BookingStatus::Approved) {
-            $this->assertActor($actor, ActorType::Admin);
+        $this->assertOverride($actor, $data->rentalPolicyOverride, $data->rentalPolicyOverrideReason);
+        $historical = $data->entryMode === 'historical';
+        $allowedStatuses = $historical ? [BookingStatus::Active, BookingStatus::Completed] : [BookingStatus::Pending, BookingStatus::Approved];
+        if (! in_array($data->entryMode, ['standard', 'historical'], true) || ! in_array($data->initialStatus, $allowedStatuses, true)) {
+            throw new BookingException('invalid_initial_booking_status', 'The initial status does not match the selected entry mode.', 422);
+        }
+        if ($historical || $data->manualTotal !== null || $data->initialStatus === BookingStatus::Approved) {
+            $this->assertActor($actor, ActorType::Admin, 'create_bookings');
         }
 
         if ($data->helmetsQuantity < 0 || $data->helmetsQuantity > 4) {
@@ -56,7 +65,7 @@ class BookingService
 
         $this->assertCustomerOwnership($actor, $data->customerId);
 
-        if ($data->source === BookingSource::Telegram
+        if (in_array($data->source, [BookingSource::Telegram, BookingSource::Website], true)
             && $actor->type !== ActorType::Admin
             && ($data->termsAcceptedAt === null || trim((string) $data->termsVersion) === '')) {
             throw new BookingException('terms_acceptance_required', 'Current rental terms must be accepted.', 422);
@@ -66,9 +75,10 @@ class BookingService
         $pickupTime = $this->normalizeTime($data->pickupTime);
         $returnTime = $this->normalizeTime($data->returnTime);
         $this->assertRentalTimeRange($data->startsOn, $data->endsOn, $pickupTime, $returnTime);
+        $this->assertHistoricalEntry($data, $actor, $pickupTime, $returnTime);
 
         try {
-            return DB::transaction(function () use ($data, $actor, $requestId, $period, $pickupTime, $returnTime, $deliveryAddress): Booking {
+            return DB::transaction(function () use ($data, $actor, $requestId, $period, $pickupTime, $returnTime, $deliveryAddress, $historical): Booking {
                 if (! Customer::query()->whereKey($data->customerId)->exists()) {
                     throw new BookingException('customer_not_found', 'Customer was not found.', 404, [
                         'customer_id' => $data->customerId,
@@ -76,8 +86,15 @@ class BookingService
                 }
 
                 $vehicle = $this->availability->lockVehicle($data->vehicleId);
-                $this->availability->assertAvailable($vehicle, $data->startsOn, $data->endsOn);
-                $quote = $this->pricing->quote($vehicle, $period, $actor->type !== ActorType::Admin);
+                $this->assertAdmission($vehicle, $period, $actor, $data->rentalPolicyOverride, $pickupTime, $returnTime);
+                if ($historical) {
+                    $this->availability->assertHistoricalAvailable($vehicle, RentalInterval::fromDates($data->startsOn, $data->endsOn, $pickupTime, $returnTime));
+                } else {
+                    $this->availability->assertAvailable($vehicle, $data->startsOn, $data->endsOn, pickupTime: $pickupTime, returnTime: $returnTime);
+                }
+                $quote = $actor->type === ActorType::Admin
+                    ? $this->pricing->quoteForPolicyOverride($vehicle, $period, (int) $actor->adminId)
+                    : $this->pricing->quote($vehicle, $period);
                 $now = CarbonImmutable::now();
                 $deadline = $data->initialStatus === BookingStatus::Pending
                     ? $this->pendingPolicy->deadline($now, $data->startsOn, $pickupTime) : null;
@@ -94,6 +111,8 @@ class BookingService
                     'return_time' => $returnTime,
                     'status' => $data->initialStatus,
                     'source' => $data->source,
+                    'historical_entry' => $historical,
+                    'historical_recorded_at' => $historical ? $now : null,
                     'client_comment' => $data->clientComment,
                     'admin_note' => $data->adminNote,
                     'deposit_note' => $data->depositNote,
@@ -106,18 +125,22 @@ class BookingService
                     'request_policy_version' => PendingRequestPolicy::VERSION,
                     'submitted_at' => $now,
                     'pending_expires_at' => $deadline,
-                    'prepayment_amount' => 1500,
+                    'prepayment_amount' => null,
                     'prepayment_currency' => 'THB',
                     'reminder_version' => $data->initialStatus === BookingStatus::Approved ? 1 : 0,
                     'approved_at' => $data->initialStatus === BookingStatus::Approved ? $now : null,
                 ]));
 
-                $this->snapshots->createAutomatic($booking, $quote, $requestId);
+                $this->snapshots->createInitial($booking, $quote, $actor, $data->manualTotal, $data->manualPriceReason, $requestId);
                 $this->availability->syncBookingOccupancy($booking);
-                $this->events->recordInitialStatus($booking, $actor, ['source' => $data->source->value], $requestId);
+                $this->events->recordInitialStatus($booking, $actor, [
+                    'source' => $data->source->value, 'historical_entry' => $historical,
+                    ...($historical ? ['reason' => trim((string) $data->historicalReason), 'recorded_at' => $now->toIso8601String(), 'confirmed' => true] : []),
+                ], $requestId);
+                $this->recordOverride($booking, $actor, $data->rentalPolicyOverride, $data->rentalPolicyOverrideReason, $requestId);
                 if ($deadline !== null) {
                     $this->scheduleExpiry($booking);
-                } else {
+                } elseif (! $historical) {
                     $this->closeCompetingRequests($booking, $requestId);
                 }
 
@@ -141,8 +164,11 @@ class BookingService
                 $startsOn = $this->dateValue($locked, 'starts_on');
                 $endsOn = $this->dateValue($locked, 'ends_on');
                 $vehicle = $this->availability->lockVehicle((int) $locked->vehicle_id);
-                $this->availability->assertAvailable($vehicle, $startsOn, $endsOn, $locked->id);
-                $quote = $this->pricing->quote($vehicle, $this->period($startsOn, $endsOn), $actor->type !== ActorType::Admin);
+                $this->assertAdmission($vehicle, $this->period($startsOn, $endsOn), $actor, false, $locked->pickup_time, $locked->return_time);
+                $this->availability->assertAvailable($vehicle, $startsOn, $endsOn, $locked->id, $locked->pickup_time, $locked->return_time);
+                $quote = $actor->type === ActorType::Admin
+                    ? $this->pricing->quoteForPolicyOverride($vehicle, $this->period($startsOn, $endsOn), (int) $actor->adminId)
+                    : $this->pricing->quote($vehicle, $this->period($startsOn, $endsOn));
 
                 $submittedAt = CarbonImmutable::now();
                 $deadline = $this->pendingPolicy->deadline($submittedAt, $startsOn, $locked->pickup_time);
@@ -151,8 +177,6 @@ class BookingService
                     'request_policy_version' => PendingRequestPolicy::VERSION,
                     'submitted_at' => $submittedAt,
                     'pending_expires_at' => $deadline,
-                    'prepayment_amount' => $locked->prepayment_amount ?? 1500,
-                    'prepayment_currency' => $locked->prepayment_currency ?? 'THB',
                 ]);
                 $this->snapshots->createAutomatic($locked, $quote, $requestId);
                 $this->availability->syncBookingOccupancy($locked);
@@ -173,7 +197,7 @@ class BookingService
 
     public function approve(Booking $booking, BookingActor $actor, ?string $requestId = null): Booking
     {
-        $this->assertActor($actor, ActorType::Admin);
+        $this->assertActor($actor, ActorType::Admin, 'review_bookings');
 
         return $this->transition($booking, BookingStatus::Approved, $actor, [
             'approved_at' => now(),
@@ -199,6 +223,53 @@ class BookingService
         ], requestId: $requestId);
     }
 
+    public function restoreCompletion(Booking $booking, BookingActor $actor, string $reason, int $completionHistoryId, ?string $requestId = null): Booking
+    {
+        $this->assertActor($actor, ActorType::Admin);
+        $reason = $this->requiredReason($reason);
+
+        try {
+            return DB::transaction(function () use ($booking, $actor, $reason, $completionHistoryId, $requestId): Booking {
+                $locked = $this->lockBooking($booking);
+                $this->assertActor($actor, ActorType::Admin);
+                $latest = $locked->statusHistory()->reorder('id', 'desc')->first();
+                if ($locked->bookingStatus() === BookingStatus::Active
+                    && ($latest?->contextValues()['action'] ?? null) === 'restored_completion'
+                    && (int) ($latest->contextValues()['completion_history_id'] ?? 0) === $completionHistoryId) {
+                    return $locked;
+                }
+                $this->stateMachine->assertCanRestoreCompletion($locked->bookingStatus());
+                if ($latest === null || $latest->id !== $completionHistoryId
+                    || $latest->from_status !== BookingStatus::Active || $latest->to_status !== BookingStatus::Completed
+                    || $latest->actor_type !== ActorType::Admin || $latest->actor_admin_id === null
+                    || $locked->completed_at === null) {
+                    throw new BookingException('completion_history_missing', 'The completed rental has no matching administrator completion record. Review its history before restoring it.', 409);
+                }
+                $vehicle = $this->availability->lockVehicle((int) $locked->vehicle_id);
+                $startsOn = $this->dateValue($locked, 'starts_on');
+                $endsOn = $this->dateValue($locked, 'ends_on');
+                $this->availability->assertAvailable($vehicle, $startsOn, $endsOn, $locked->id, $locked->pickup_time, $locked->return_time);
+                // Also fail closed if a legacy/corrupt booking has lost its occupancy row.
+                $overlaps = Booking::query()->where('vehicle_id', $locked->vehicle_id)->whereKeyNot($locked->id)
+                    ->whereDate('starts_on', '<=', $endsOn)->whereDate('ends_on', '>=', $startsOn)->get();
+                if ($overlaps->contains(fn (Booking $other): bool => $other->blocksAvailability()
+                    && $this->availability->bookingInterval($other, false)->overlaps($this->availability->bookingInterval($locked, false)))) {
+                    throw new BookingException('vehicle_unavailable', 'Another booking occupies these rental dates.', 409);
+                }
+                $completedAt = $locked->completed_at->toIso8601String();
+                $this->saveStatus($locked, BookingStatus::Active, ['completed_at' => null]);
+                $this->availability->syncBookingOccupancy($locked);
+                $this->events->recordStatus($locked, BookingStatus::Completed, BookingStatus::Active, $actor, $reason,
+                    ['action' => 'restored_completion', 'completion_history_id' => $completionHistoryId, 'completed_at' => $completedAt], $requestId);
+                $this->closeCompetingRequests($locked, $requestId);
+
+                return $locked->fresh(['occupancy']) ?? $locked;
+            }, 3);
+        } catch (QueryException $exception) {
+            $this->availability->rethrowAsBookingConflict($exception, (int) $booking->vehicle_id, $this->dateValue($booking, 'starts_on'), $this->dateValue($booking, 'ends_on'));
+        }
+    }
+
     public function cancelByAdmin(Booking $booking, BookingActor $actor, string $reason, ?string $requestId = null): Booking
     {
         $this->assertActor($actor, ActorType::Admin);
@@ -207,6 +278,26 @@ class BookingService
             'cancelled_at' => now(),
             'cancellation_reason' => $this->requiredReason($reason),
         ], $reason, requestId: $requestId);
+    }
+
+    public function rejectPending(Booking $booking, BookingActor $actor, string $reason, ?string $requestId = null): Booking
+    {
+        $this->assertActor($actor, ActorType::Admin, 'review_bookings');
+        $reason = $this->requiredReason($reason);
+
+        return DB::transaction(function () use ($booking, $actor, $reason, $requestId): Booking {
+            $locked = $this->lockBooking($booking);
+            if ($locked->bookingStatus() !== BookingStatus::Pending) {
+                throw new BookingException('booking_not_pending', 'Only pending requests can be rejected.', 409);
+            }
+            if ($locked->pendingExpiresAt() !== null) {
+                $this->pendingPolicy->assertOpen($locked->pendingExpiresAt());
+            }
+
+            return $this->transitionLocked($locked, BookingStatus::Cancelled, $actor,
+                ['cancelled_at' => now(), 'cancellation_reason' => $reason], $reason,
+                ['action' => 'reject_pending'], $requestId);
+        }, 3);
     }
 
     public function cancelByClient(
@@ -225,9 +316,10 @@ class BookingService
                 throw new BookingException('booking_customer_mismatch', 'The booking belongs to another customer.', 403);
             }
 
-            if ($locked->bookingStatus() === BookingStatus::Approved) {
-                $this->assertClientCancellationWindow($locked, $at);
+            if ($locked->bookingStatus() === BookingStatus::CancelledByClient) {
+                return $locked;
             }
+            app(CustomerCancellationPolicy::class)->assertAllowed($locked, $at);
 
             return $this->transitionLocked($locked, BookingStatus::CancelledByClient, $actor, [
                 'cancelled_at' => now(),
@@ -281,6 +373,7 @@ class BookingService
         ?string $requestId = null,
     ): Booking {
         $this->assertActor($actor, ActorType::Admin);
+        $this->assertOverride($actor, $data->rentalPolicyOverride, $data->rentalPolicyOverrideReason);
         $period = $this->period($data->startsOn, $data->endsOn);
         $pickupTime = $this->normalizeTime($data->pickupTime);
         $returnTime = $this->normalizeTime($data->returnTime);
@@ -297,8 +390,9 @@ class BookingService
                 }
 
                 $vehicle = $this->availability->lockVehicle((int) $locked->vehicle_id);
-                $this->availability->assertAvailable($vehicle, $data->startsOn, $data->endsOn, $locked->id);
-                $quote = $this->pricing->quote($vehicle, $period, false);
+                $this->assertAdmission($vehicle, $period, $actor, $data->rentalPolicyOverride, $pickupTime, $returnTime);
+                $this->availability->assertAvailable($vehicle, $data->startsOn, $data->endsOn, $locked->id, $pickupTime, $returnTime);
+                $quote = $this->pricing->quoteForPolicyOverride($vehicle, $period, (int) $actor->adminId);
                 $oldValues = $this->bookingDateValues($locked);
 
                 $dateAttributes = [
@@ -327,6 +421,7 @@ class BookingService
                 $this->availability->syncBookingOccupancy($locked);
                 $this->snapshots->createAutomatic($locked, $quote, $requestId);
                 $this->events->recordDatesChanged($locked, $actor, $oldValues, $this->bookingDateValues($locked), $requestId);
+                $this->recordOverride($locked, $actor, $data->rentalPolicyOverride, $data->rentalPolicyOverrideReason, $requestId);
                 if ($locked->bookingStatus() === BookingStatus::Pending) {
                     $this->scheduleExpiry($locked);
                 } else {
@@ -355,6 +450,7 @@ class BookingService
 
         return DB::transaction(function () use ($booking, $note, $actor, $requestId): Booking {
             $locked = $this->lockBooking($booking);
+            $this->assertActor($actor, ActorType::Admin);
             $oldNote = $this->nullableString($locked->getRawOriginal('admin_note'));
 
             if ($oldNote === $note) {
@@ -409,6 +505,11 @@ class BookingService
         ?string $requestId = null,
     ): Booking {
         $from = $booking->bookingStatus();
+        if ($actor->type === ActorType::Admin) {
+            $review = ($to === BookingStatus::Approved || ($context['action'] ?? null) === 'reject_pending')
+                && $from === BookingStatus::Pending;
+            $this->assertActor($actor, ActorType::Admin, $review ? 'review_bookings' : 'manage');
+        }
         $this->stateMachine->assertCanTransition($from, $to);
 
         if ($to === BookingStatus::Approved) {
@@ -416,7 +517,7 @@ class BookingService
                 $this->pendingPolicy->assertOpen($booking->pendingExpiresAt());
             }
             $vehicle = $this->availability->lockVehicle((int) $booking->vehicle_id);
-            $this->availability->assertAvailable($vehicle, $this->dateValue($booking, 'starts_on'), $this->dateValue($booking, 'ends_on'), $booking->id);
+            $this->availability->assertAvailable($vehicle, $this->dateValue($booking, 'starts_on'), $this->dateValue($booking, 'ends_on'), $booking->id, $booking->pickup_time, $booking->return_time);
             $attributes['reminder_version'] = (int) $booking->reminder_version + 1;
         }
 
@@ -447,17 +548,23 @@ class BookingService
         if (! $locked instanceof Booking) {
             throw new BookingException('booking_not_found', 'Booking was not found.', 404);
         }
+        if ($locked->vehicle_id !== $booking->vehicle_id) {
+            throw new BookingException('booking_changed', 'The booking vehicle changed. Refresh before retrying.', 409);
+        }
 
         return $locked;
     }
 
-    private function assertActor(BookingActor $actor, ActorType $required): void
+    private function assertActor(BookingActor $actor, ActorType $required, string $capability = 'manage'): void
     {
         if ($actor->type !== $required) {
             throw new BookingException('booking_actor_forbidden', 'Actor cannot perform this booking action.', 403, [
                 'required_actor' => $required->value,
                 'actual_actor' => $actor->type->value,
             ]);
+        }
+        if ($required === ActorType::Admin) {
+            app(AdminCapabilityAuthorizer::class)->assert($actor->adminId, $capability);
         }
     }
 
@@ -467,27 +574,88 @@ class BookingService
         if (! in_array($actor->type, $allowed, true)) {
             throw new BookingException('booking_actor_forbidden', 'Actor cannot perform this booking action.', 403);
         }
+        if ($actor->type === ActorType::Admin) {
+            $this->assertActor($actor, ActorType::Admin);
+        }
+    }
+
+    private function assertOverride(BookingActor $actor, bool $override, ?string $reason): void
+    {
+        if (! $override) {
+            return;
+        }
+        $this->assertActor($actor, ActorType::Admin);
+        if (trim((string) $reason) === '' || mb_strlen((string) $reason) > 1000) {
+            throw new BookingException('rental_policy_override_reason_required', 'A reason of up to 1000 characters is required for a rental-policy exception.', 422);
+        }
+    }
+
+    private function assertAdmission(Vehicle $vehicle, RentalPeriod $period, BookingActor $actor, bool $override, ?string $pickupTime, ?string $returnTime): void
+    {
+        if ($actor->type === ActorType::Admin) {
+            // Admin admission is separate from customer tomorrow/minimum rules.
+            $this->assertActor($actor, ActorType::Admin, 'quote_for_admin');
+
+            return;
+        }
+        if (! $override) {
+            app(CustomerRentalPolicy::class)->assertAllowed($vehicle, $period, $pickupTime, $returnTime);
+        }
+    }
+
+    private function assertHistoricalEntry(CreateBookingData $data, BookingActor $actor, ?string $pickupTime, ?string $returnTime): void
+    {
+        if ($actor->type !== ActorType::Admin) {
+            return;
+        }
+        $now = CarbonImmutable::now($this->businessTimezone());
+        $start = CarbonImmutable::parse($data->startsOn.' '.($pickupTime ?? '00:00:00'), $this->businessTimezone());
+        if ($data->entryMode !== 'historical') {
+            if ($pickupTime === null ? $data->startsOn < $now->toDateString() : $start->lt($now)) {
+                throw new BookingException('historical_entry_required', 'Choose historical entry for an already-started rental.', 422);
+            }
+
+            return;
+        }
+        if (! $data->historicalConfirmed) {
+            throw new BookingException('historical_confirmation_required', 'Confirm that the rental has actually started or finished.', 422);
+        }
+        if (trim((string) $data->historicalReason) === '' || mb_strlen((string) $data->historicalReason) > 1000) {
+            throw new BookingException('historical_reason_required', 'A historical-entry reason is required.', 422);
+        }
+        if ($start->gt($now)) {
+            throw new BookingException('historical_start_in_future', 'An historical rental must already have started.', 422);
+        }
+        if ($data->initialStatus === BookingStatus::Completed) {
+            if ($data->endsOn === $now->toDateString() && $returnTime === null) {
+                throw new BookingException('historical_end_time_required', 'Enter the actual return time for a rental completed today.', 422);
+            }
+            $end = CarbonImmutable::parse($data->endsOn.' '.($returnTime ?? '23:59:59'), $this->businessTimezone());
+            if ($end->gt($now)) {
+                throw new BookingException('historical_end_in_future', 'A completed historical rental must already have ended.', 422);
+            }
+        }
+    }
+
+    private function recordOverride(Booking $booking, BookingActor $actor, bool $override, ?string $reason, ?string $requestId): void
+    {
+        if ($override) {
+            AuditLog::query()->create([
+                'actor_type' => ActorType::Admin, 'actor_admin_id' => $actor->adminId,
+                'subject_type' => Booking::class, 'subject_id' => (string) $booking->public_id,
+                'action' => 'booking.rental_policy_overridden', 'new_values' => [
+                    ...$this->bookingDateValues($booking), 'reason' => trim((string) $reason),
+                    'minimum_days' => app(CustomerRentalPolicy::class)->minimumDays($booking->vehicle->category_id),
+                    'earliest_start_date' => CustomerRentalPolicy::earliest()->toDateString(),
+                ], 'request_id' => $requestId,
+            ]);
+        }
     }
 
     private function assertCustomerOwnership(BookingActor $actor, int $customerId): void
     {
         if ($actor->type === ActorType::Customer && $actor->customerId !== $customerId) {
             throw new BookingException('booking_customer_mismatch', 'The booking belongs to another customer.', 403);
-        }
-    }
-
-    private function assertClientCancellationWindow(Booking $booking, ?DateTimeInterface $at): void
-    {
-        $now = CarbonImmutable::instance($at ?? now())->setTimezone($this->businessTimezone());
-        $cutoff = $this->bookingStartsAt($booking)->subHours(24);
-
-        if ($now->isAfter($cutoff)) {
-            throw new BookingException(
-                'client_cancellation_requires_manager',
-                'Less than 24 hours remain before rental start. Contact the manager directly.',
-                409,
-                ['manager_telegram' => config('business.manager_telegram')],
-            );
         }
     }
 
@@ -580,7 +748,7 @@ class BookingService
     {
         $reason = trim($reason);
 
-        if ($reason === '') {
+        if ($reason === '' || mb_strlen($reason) > 2000) {
             throw new BookingException('booking_reason_required', 'A reason is required for this booking action.', 422);
         }
 
@@ -630,15 +798,21 @@ class BookingService
         }
     }
 
-    private function closeCompetingRequests(Booking $confirmed, ?string $requestId): void
+    public function closeCompetingRequests(Booking $confirmed, ?string $requestId): void
     {
+        if (DB::transactionLevel() < 1 || ! in_array($confirmed->bookingStatus(), [BookingStatus::Approved, BookingStatus::Active], true)) {
+            throw new \LogicException('Competing requests are closed only inside a locked confirmed-rental operation.');
+        }
         $competitors = Booking::query()->where('vehicle_id', $confirmed->vehicle_id)
             ->where('id', '!=', $confirmed->id)->where('status', BookingStatus::Pending->value)
             ->where('request_policy_version', '>=', PendingRequestPolicy::VERSION)
-            ->where('starts_on', '<=', $this->dateValue($confirmed, 'ends_on'))
-            ->where('ends_on', '>=', $this->dateValue($confirmed, 'starts_on'))
+            ->whereDate('starts_on', '<=', $this->dateValue($confirmed, 'ends_on'))
+            ->whereDate('ends_on', '>=', $this->dateValue($confirmed, 'starts_on'))
             ->orderBy('id')->lockForUpdate()->get();
         foreach ($competitors as $competitor) {
+            if (! $this->availability->bookingInterval($competitor, false)->overlaps($this->availability->bookingInterval($confirmed, false))) {
+                continue;
+            }
             $expired = $competitor->pendingExpiresAt()?->lessThanOrEqualTo(now()) ?? false;
             $this->transitionLocked($competitor, $expired ? BookingStatus::Expired : BookingStatus::CancelledUnavailable,
                 BookingActor::system(), $expired ? ['expired_at' => now()] : [

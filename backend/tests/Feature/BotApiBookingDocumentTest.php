@@ -124,13 +124,13 @@ class BotApiBookingDocumentTest extends BotApiTestCase
         $vehicle = $this->bookableVehicle();
         $past = $this->bookingPayload($vehicle);
         $past['items'][0]['starts_on'] = '2026-08-08';
-        $past['items'][0]['ends_on'] = '2026-08-08';
+        $past['items'][0]['ends_on'] = '2026-08-11';
 
         $this->withHeaders($this->apiHeaders('200008', 'past-booking'))
             ->postJson('/api/v1/bot/bookings', $past)
             ->assertUnprocessable()
-            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
-            ->assertJsonValidationErrors(['items.0.starts_on'], 'error.fields');
+            ->assertJsonPath('error.code', 'RENTAL_START_TOO_EARLY')
+            ->assertJsonPath('error.details.earliest_start_date', '2026-08-10');
 
         $long = $this->bookingPayload($vehicle);
         $long['items'][0]['ends_on'] = '2027-08-12';

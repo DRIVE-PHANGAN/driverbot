@@ -17,6 +17,8 @@ import AdminDateInput from '@/components/AdminDateInput.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import InputError from '@/components/InputError.vue';
 import PriceBreakdown from '@/components/bookings/PriceBreakdown.vue';
+import BookingDailyAverage from '@/components/bookings/BookingDailyAverage.vue';
+import AdminBookingEntry from '@/components/bookings/AdminBookingEntry.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,8 +30,14 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import { useLocale } from '@/composables/useLocale';
+import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { formatMoney } from '@/lib/bookings';
-import type { PriceQuote, TimelineBookingSelection } from '@/types';
+import { rentalPreviewTotal } from '@/lib/rentalAverage';
+import type {
+    PriceQuote,
+    TimelineBookingSelection,
+    TimelineStatusColors,
+} from '@/types';
 
 type CustomerOption = { id: number; name: string; contacts: string[] };
 
@@ -37,6 +45,7 @@ const props = defineProps<{
     open: boolean;
     selection: TimelineBookingSelection | null;
     returnTo: string;
+    statusColors?: TimelineStatusColors;
 }>();
 
 const emit = defineEmits<{
@@ -44,6 +53,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useLocale();
+const { canManualPriceOnCreate } = useAdminCapabilities();
 const form = useForm({
     customer_mode: 'new',
     customer_id: null as number | null,
@@ -57,17 +67,29 @@ const form = useForm({
     return_time: '',
     source: 'admin_phone',
     initial_status: 'approved',
+    entry_mode: 'standard' as 'standard' | 'historical',
+    historical_reason: '',
+    historical_confirmed: false,
     client_comment: '',
     admin_note: '',
     deposit_note: '',
     manual_total: '',
     override_reason: '',
+    rental_policy_override: false,
+    rental_policy_override_reason: '',
 });
 const quote = ref<PriceQuote | null>(null);
 const quoteAvailable = ref<boolean | null>(null);
 const quoteError = ref('');
 const quoteLoading = ref(false);
 const manualPrice = ref(false);
+const previewTotal = computed(() =>
+    rentalPreviewTotal(
+        quote.value?.final_total,
+        manualPrice.value,
+        form.manual_total,
+    ),
+);
 const customerSearch = ref('');
 const customerResults = ref<CustomerOption[]>([]);
 const selectedCustomer = ref<CustomerOption | null>(null);
@@ -95,7 +117,13 @@ watch(
 );
 
 watch(
-    () => [form.vehicle_id, form.starts_on, form.ends_on],
+    () => [
+        form.vehicle_id,
+        form.starts_on,
+        form.ends_on,
+        form.pickup_time,
+        form.return_time,
+    ],
     () => {
         clearTimeout(quoteTimer);
         quoteRequest?.abort();
@@ -182,6 +210,8 @@ async function loadQuote(): Promise<void> {
             vehicle_id: String(form.vehicle_id),
             starts_on: form.starts_on,
             ends_on: form.ends_on,
+            pickup_time: form.pickup_time,
+            return_time: form.return_time,
         });
         const response = await fetch(`/bookings/quote?${params}`, {
             headers: { Accept: 'application/json' },
@@ -194,6 +224,10 @@ async function loadQuote(): Promise<void> {
                 payload.error?.message || 'Price could not be calculated.',
             );
 
+            return;
+        }
+
+        if (quoteRequest !== request || request.signal.aborted) {
             return;
         }
 
@@ -270,6 +304,9 @@ function close(): void {
 }
 
 function submit(): void {
+    form.historical_reason = form.historical_reason.trim();
+    form.rental_policy_override_reason =
+        form.rental_policy_override_reason.trim();
     const params = new URLSearchParams({
         return_to: props.returnTo,
         return_to_timeline: '1',
@@ -297,8 +334,11 @@ function domainError(key: string): string | undefined {
                     <SheetTitle>{{ t('Quick booking') }}</SheetTitle>
                     <SheetDescription v-if="selection">
                         {{ selection.vehicleName }} · {{ form.starts_on }} —
-                        {{ form.ends_on }} ·
-                        {{ t('Days count', { count: selectedDays }) }}
+                        {{ form.ends_on }}
+                        <span v-if="!quote && selectedDays > 0">
+                            ·
+                            {{ t('Days count', { count: selectedDays }) }}</span
+                        >
                     </SheetDescription>
                 </SheetHeader>
 
@@ -577,24 +617,17 @@ function domainError(key: string): string | undefined {
                                     ]"
                                 />
                             </div>
-                            <div>
-                                <Label for="timeline_initial_status">{{
-                                    t('Initial status')
-                                }}</Label>
-                                <AdminSelect
-                                    id="timeline_initial_status"
-                                    v-model="form.initial_status"
-                                    class="mt-2"
-                                    :options="[
-                                        {
-                                            value: 'approved',
-                                            label: t('Approved'),
-                                        },
-                                        {
-                                            value: 'pending',
-                                            label: t('Pending review'),
-                                        },
-                                    ]"
+                            <div class="sm:col-span-2">
+                                <AdminBookingEntry
+                                    id="timeline-entry"
+                                    v-model:mode="form.entry_mode"
+                                    v-model:status="form.initial_status"
+                                    v-model:reason="form.historical_reason"
+                                    v-model:confirmed="
+                                        form.historical_confirmed
+                                    "
+                                    :errors="form.errors"
+                                    :status-colors="statusColors"
                                 />
                             </div>
                         </div>
@@ -606,6 +639,57 @@ function domainError(key: string): string | undefined {
                             <h3 class="font-semibold">
                                 {{ t('Price preview') }}
                             </h3>
+                        </div>
+                        <div
+                            v-if="canManualPriceOnCreate"
+                            class="mt-4 space-y-4"
+                            data-primary-price-editor
+                        >
+                            <label
+                                class="flex items-center gap-3 text-sm font-medium"
+                            >
+                                <input
+                                    v-model="manualPrice"
+                                    type="checkbox"
+                                    class="size-4 rounded border-input accent-foreground"
+                                />
+                                {{ t('Set final price manually') }}
+                            </label>
+                            <template v-if="manualPrice">
+                                <div>
+                                    <Label for="timeline_manual_total">{{
+                                        t('Final total, THB')
+                                    }}</Label>
+                                    <Input
+                                        id="timeline_manual_total"
+                                        v-model="form.manual_total"
+                                        class="mt-2"
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        required
+                                    />
+                                    <InputError
+                                        class="mt-1"
+                                        :message="form.errors.manual_total"
+                                    />
+                                </div>
+                                <div>
+                                    <Label for="timeline_override_reason">{{
+                                        t('Reason')
+                                    }}</Label>
+                                    <textarea
+                                        id="timeline_override_reason"
+                                        v-model="form.override_reason"
+                                        class="admin-textarea mt-2"
+                                        rows="3"
+                                    />
+                                    <InputError
+                                        class="mt-1"
+                                        :message="form.errors.override_reason"
+                                    />
+                                </div>
+                            </template>
                         </div>
                         <div
                             v-if="quoteLoading"
@@ -637,11 +721,38 @@ function domainError(key: string): string | undefined {
                             <div class="flex items-end justify-between gap-3">
                                 <div>
                                     <p class="text-xs text-muted-foreground">
-                                        {{ t('Automatic total') }}
+                                        {{
+                                            t(
+                                                manualPrice
+                                                    ? 'Final total'
+                                                    : 'Automatic total',
+                                            )
+                                        }}
                                     </p>
                                     <p
                                         class="mt-1 text-2xl font-semibold tabular-nums"
+                                        data-preview-total
+                                        :data-total="previewTotal"
+                                        :data-mode="
+                                            manualPrice ? 'manual' : 'automatic'
+                                        "
                                     >
+                                        {{
+                                            previewTotal === null
+                                                ? t('Not set')
+                                                : formatMoney(
+                                                      previewTotal,
+                                                      quote.currency,
+                                                  )
+                                        }}
+                                    </p>
+                                    <p
+                                        v-if="manualPrice"
+                                        class="mt-1 text-xs text-muted-foreground"
+                                        data-preview-automatic-total
+                                        :data-total="quote.final_total"
+                                    >
+                                        {{ t('Automatic total') }}:
                                         {{
                                             formatMoney(
                                                 quote.final_total,
@@ -650,14 +761,6 @@ function domainError(key: string): string | undefined {
                                         }}
                                     </p>
                                 </div>
-                                <span class="text-sm text-muted-foreground">
-                                    {{
-                                        t('Days count', {
-                                            count: quote.total_days,
-                                        })
-                                    }}
-                                    · {{ t(quote.tier_key) }}
-                                </span>
                             </div>
                             <div
                                 class="flex items-center gap-2 text-sm"
@@ -678,6 +781,11 @@ function domainError(key: string): string | undefined {
                                         : t('Dates are already occupied')
                                 }}
                             </div>
+                            <BookingDailyAverage
+                                :total="previewTotal"
+                                :days="quote.total_days"
+                                :currency="quote.currency"
+                            />
                             <PriceBreakdown
                                 :items="quote.breakdown"
                                 :currency="quote.currency"
@@ -687,7 +795,7 @@ function domainError(key: string): string | undefined {
 
                     <details class="group px-5 py-5">
                         <summary class="cursor-pointer font-semibold">
-                            {{ t('Notes and manual price') }}
+                            {{ t('Notes') }}
                         </summary>
                         <div class="mt-4 grid gap-4">
                             <div>
@@ -722,50 +830,6 @@ function domainError(key: string): string | undefined {
                                     class="mt-2"
                                 />
                             </div>
-                            <label
-                                class="flex items-center gap-3 text-sm font-medium"
-                            >
-                                <input
-                                    v-model="manualPrice"
-                                    type="checkbox"
-                                    class="size-4 rounded border-input accent-foreground"
-                                />
-                                {{ t('Set final price manually') }}
-                            </label>
-                            <template v-if="manualPrice">
-                                <div>
-                                    <Label for="timeline_manual_total">{{
-                                        t('Final total, THB')
-                                    }}</Label>
-                                    <Input
-                                        id="timeline_manual_total"
-                                        v-model="form.manual_total"
-                                        class="mt-2"
-                                        type="number"
-                                        min="0"
-                                        step="1"
-                                    />
-                                    <InputError
-                                        class="mt-1"
-                                        :message="form.errors.manual_total"
-                                    />
-                                </div>
-                                <div>
-                                    <Label for="timeline_override_reason">{{
-                                        t('Reason')
-                                    }}</Label>
-                                    <textarea
-                                        id="timeline_override_reason"
-                                        v-model="form.override_reason"
-                                        class="admin-textarea mt-2"
-                                        rows="3"
-                                    />
-                                    <InputError
-                                        class="mt-1"
-                                        :message="form.errors.override_reason"
-                                    />
-                                </div>
-                            </template>
                         </div>
                     </details>
                 </div>
@@ -791,7 +855,8 @@ function domainError(key: string): string | undefined {
                             :disabled="
                                 form.processing ||
                                 quoteLoading ||
-                                quoteAvailable !== true
+                                quoteAvailable !== true ||
+                                (manualPrice && previewTotal === null)
                             "
                         >
                             <Save />

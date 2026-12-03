@@ -3,7 +3,7 @@ const {botScreenRenderer} = require("./botScreenRenderer");
 
 async function showBookingValidationError(ctx, error, backAction = "book:draft") {
   const fields = Object.keys(error.fields || {});
-  const dateError = error.code === "BOOKING_REQUEST_EXPIRED" || (error.code === "VALIDATION_FAILED" && fields.some(field =>
+  const dateError = ["BOOKING_REQUEST_EXPIRED", "RENTAL_START_TOO_EARLY"].includes(error.code) || (error.code === "VALIDATION_FAILED" && fields.some(field =>
     /(^|\.)(starts_on|ends_on)$/.test(field)));
   const minimumError = error.code === "MINIMUM_RENTAL_DAYS";
   if (!dateError && !minimumError) return false;
