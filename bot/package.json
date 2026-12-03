@@ -33,7 +33,7 @@
     "googleapis": "^173.0.0",
     "grammy": "^1.17.0",
     "knex": "^2.5.1",
-    "module-alias": "^2.2.3",
+    "module-alias": "^2.3.5",
     "node-calendar": "^0.1.5",
     "pg": "^8.11.0",
     "redis": "^5.12.1"
