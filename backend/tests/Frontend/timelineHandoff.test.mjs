@@ -54,6 +54,7 @@ test('return and next pickup share one day equally without increasing row height
         before,
         'server dates and selection ranges are unchanged',
     );
+
     for (const compact of [true, false]) {
         for (const zoom of [0.5, 0.75, 1, 1.5, 2]) {
             const original = timelineOccupancyLayout(zoom, compact, 0);
@@ -66,6 +67,7 @@ test('return and next pickup share one day equally without increasing row height
             );
         }
     }
+
     assert.equal(
         result[1].booking_public_id,
         'booking-2',
@@ -118,6 +120,7 @@ test('two sequential short bookings share the day instead of covering each other
 test('unknown, invalid, reversed and timezone-less hours do not prove a handoff', () => {
     const first = booking(1, '2026-12-01', '2026-12-03');
     const next = booking(2, '2026-12-03', '2026-12-04', '12:00');
+
     for (const invalid of [
         { interval_precision: 'conservative' },
         { starts_at: null },
@@ -249,6 +252,7 @@ test('one-day bookings and three sequential rentals divide the day without overl
             );
         }
     }
+
     const short = occupancyLanes([input[1]], rangeStart)[0];
     assert.equal(
         short.display_span_days,
