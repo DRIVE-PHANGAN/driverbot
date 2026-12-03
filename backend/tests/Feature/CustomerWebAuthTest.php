@@ -138,11 +138,11 @@ class CustomerWebAuthTest extends TestCase
         $this->withCookie($adminCookie, $store->getId());
 
         $this->get($this->site.'/en/book/'.$vehicle->id)->assertOk()
-            ->assertDontSee('href="/en/account/login"', false)
+            ->assertDontSee('href="/en/account/login', false)
             ->assertDontSee('customer-access-note', false)
             ->assertDontSee('data-booking-form', false);
         $contact = $this->get($this->site.'/en/policies/contact')->assertOk()
-            ->assertDontSee('href="/en/account/login"', false)
+            ->assertDontSee('href="/en/account/login', false)
             ->assertCookieMissing($adminCookie);
         $cookie = $contact->getCookie($customerCookie, false);
         $this->assertNotNull($cookie);

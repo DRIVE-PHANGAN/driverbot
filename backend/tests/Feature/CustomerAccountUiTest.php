@@ -53,7 +53,7 @@ class CustomerAccountUiTest extends TestCase
                 $this->configureRequests($locale, $acceptingRequests);
                 $response = $this->get('https://rent.example.invalid/'.$locale.'/book/'.$vehicle->id)->assertOk();
                 $response->assertViewHas('website', fn ($website) => $website['accepting_requests'] === $acceptingRequests)
-                    ->assertSee('href="/'.$locale.'/account/login"', false);
+                    ->assertSee('href="/'.$locale.'/account/login?return_to='.rawurlencode('/'.$locale.'/book/'.$vehicle->id).'"', false);
                 $accessText = $this->componentText($response->getContent(), 'customer-access-note');
                 $this->assertStringContainsString(__('customer_auth.'.($acceptingRequests ? 'booking_guest_allowed' : 'booking_guest_browse'), [], $locale), $accessText);
                 $this->assertStringNotContainsString(__('customer_auth.'.($acceptingRequests ? 'booking_guest_browse' : 'booking_guest_allowed'), [], $locale), $accessText);
