@@ -1,21 +1,26 @@
 # Operations runbook
 
-Дата актуализации: 2026-09-08.
+Дата актуализации топологии: 2026-12-03. Команды первоначальной установки ниже сохраняются как справка; перед повторным выпуском проверяйте фактические службы, текущий release и настройки целевого сервера.
 
 ## 1. Production topology
 
 Один production-сервер содержит:
 
-- публичную заглушку сайта на `https://drivephangan.com`; `www` всегда перенаправляется
+- публичный сайт на `https://drivephangan.com`; `www` всегда перенаправляется
   на канонический адрес без `www`;
-- Nginx -> PHP-FPM -> Laravel web/admin и `/api/v1/bot` только на
-  `https://admin.drivephangan.com`;
+- Nginx -> PHP-FPM -> Laravel: сайт на основном домене, админка и `/api/v1/bot` на `https://admin.drivephangan.com`;
 - PostgreSQL как единственный источник бизнес-данных;
 - Redis для cache, session, queue и bot sessions;
 - два Laravel worker: `default` и `notifications`;
 - Laravel `schedule:work`;
 - Node.js Telegram-бот в long polling режиме;
 - локальные persistent files: публичные фото и приватные документы.
+
+Рабочий primary — сервер заказчика `2.29.18.203` (ARM64). `test.drivephangan.com` — отдельное приложение, БД, Redis и конфигурация под Basic Auth. Старый `2.26.60.62` временно работает только как reverse proxy; его writers остановлены и fenced. Старые инструкции по откату не разрешают запускать два бота или возвращать старую БД после появления новых записей.
+
+Действующие unit names: `drive-phangan-bot`, `drive-phangan-scheduler`, `drive-phangan-worker-default`, `drive-phangan-worker-notifications`. Ежедневный backup unit `drive-phangan-backup` запускается timer в 02:15 Asia/Bangkok; копии в `/var/backups/drive-phangan`, retention 14 дней. Внешняя копия ещё не подключена.
+
+Публичный доступ и наличие установленного кода — разные состояния. Проверяйте `CUSTOMER_EMAIL_ENABLED`, `CUSTOMER_EMAIL_DELIVERY_READY`, `CUSTOMER_BOT_LOGIN_ENABLED`, `WEBSITE_ACCEPTING_REQUESTS` и `WEBSITE_INDEXABLE`, а также эффективную конфигурацию после сборки cache. Для писем используется Resend по SMTP с проверенным доменом; для нового входа Google OAuth не требуется. Письма TEST ведут только на TEST; использованный или просроченный token не восстанавливается. Тексты условий не меняются при переключении flags.
 
 Для `default` worker с `--timeout=90` значение `REDIS_QUEUE_RETRY_AFTER` должно быть не меньше
 `120`, чтобы Redis не выдал длительную задачу повторно до завершения первого процесса.
@@ -25,7 +30,9 @@
 
 ## 2. Версии и пакеты
 
-Минимум:
+Проверенная рабочая платформа нового сервера: Ubuntu 26.04 ARM64, PHP 8.5, Node.js 24, PostgreSQL 18, Redis 8. Версии зависимостей берутся из lock-файлов выбранного проверенного релиза; старые минимумы ниже не заменяют его platform requirements.
+
+Общие зависимости:
 
 - Linux с systemd, Nginx и PHP-FPM;
 - PHP 8.3 с `curl`, `fileinfo`, `gd`, `intl`, `mbstring`, `openssl`, `pdo_pgsql`, `redis`;

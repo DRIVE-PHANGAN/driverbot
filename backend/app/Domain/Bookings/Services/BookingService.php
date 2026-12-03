@@ -42,6 +42,9 @@ class BookingService
     {
         if ($actor->type === ActorType::Admin) {
             $this->assertActor($actor, ActorType::Admin, 'create_bookings');
+            if (trim((string) $data->depositNote) !== '') {
+                $this->assertActor($actor, ActorType::Admin);
+            }
         }
         $this->assertOverride($actor, $data->rentalPolicyOverride, $data->rentalPolicyOverrideReason);
         $historical = $data->entryMode === 'historical';
@@ -197,7 +200,7 @@ class BookingService
 
     public function approve(Booking $booking, BookingActor $actor, ?string $requestId = null): Booking
     {
-        $this->assertActor($actor, ActorType::Admin, 'review_bookings');
+        $this->assertActor($actor, ActorType::Admin);
 
         return $this->transition($booking, BookingStatus::Approved, $actor, [
             'approved_at' => now(),
@@ -216,7 +219,7 @@ class BookingService
 
     public function complete(Booking $booking, BookingActor $actor, ?string $requestId = null): Booking
     {
-        $this->assertActor($actor, ActorType::Admin);
+        $this->assertActor($actor, ActorType::Admin, 'complete_rentals');
 
         return $this->transition($booking, BookingStatus::Completed, $actor, [
             'completed_at' => now(),
@@ -282,7 +285,7 @@ class BookingService
 
     public function rejectPending(Booking $booking, BookingActor $actor, string $reason, ?string $requestId = null): Booking
     {
-        $this->assertActor($actor, ActorType::Admin, 'review_bookings');
+        $this->assertActor($actor, ActorType::Admin);
         $reason = $this->requiredReason($reason);
 
         return DB::transaction(function () use ($booking, $actor, $reason, $requestId): Booking {
@@ -506,9 +509,9 @@ class BookingService
     ): Booking {
         $from = $booking->bookingStatus();
         if ($actor->type === ActorType::Admin) {
-            $review = ($to === BookingStatus::Approved || ($context['action'] ?? null) === 'reject_pending')
-                && $from === BookingStatus::Pending;
-            $this->assertActor($actor, ActorType::Admin, $review ? 'review_bookings' : 'manage');
+            // Recheck current authority after locking; operators may only finish an active rental.
+            $completion = $from === BookingStatus::Active && $to === BookingStatus::Completed;
+            $this->assertActor($actor, ActorType::Admin, $completion ? 'complete_rentals' : 'manage');
         }
         $this->stateMachine->assertCanTransition($from, $to);
 

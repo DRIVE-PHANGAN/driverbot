@@ -223,7 +223,7 @@ for (const role of ['full_admin', 'reviewer']) {
             source: 'manual_override',
         },
     ]) {
-        test(`${role}: both actual list layouts divide ${value.name} by current rental days`, async () => {
+        test(`${role}: actual list layouts ${role === 'full_admin' ? 'show' : 'hide'} ${value.name} and daily amounts`, async () => {
             manage = role === 'full_admin';
             const html = await renderToString(
                 vue.createSSRApp(
@@ -246,6 +246,23 @@ for (const role of ['full_admin', 'reviewer']) {
                 average: Number(tag.match(/data-average="([^"]+)"/)?.[1]),
                 days: Number(tag.match(/data-days="([^"]+)"/)?.[1]),
             }));
+
+            if (!manage) {
+                assert.equal(
+                    averages.length,
+                    0,
+                    'operator hides both layouts even if stale price props are present',
+                );
+                assert.doesNotMatch(
+                    html,
+                    /Final price|Average per rental day|THB|Calculated|Adjusted/,
+                );
+                assert.match(html, /md:block/);
+                assert.match(html, /md:hidden/);
+
+                return;
+            }
+
             assert.equal(
                 averages.length,
                 2,
@@ -275,3 +292,49 @@ for (const role of ['full_admin', 'reviewer']) {
         assert.doesNotMatch(html, /data-rental-average/);
     });
 }
+
+test('actual operator detail renders the internal note and completion without saved price sections', async () => {
+    const review = await loadComponent(
+        'resources/js/components/bookings/BookingReview.vue',
+    );
+    const booking = {
+        ...props(
+            {
+                final_total: 448877,
+                calculated_total: '337766',
+                currency: 'THB',
+                pricing_source: 'manual_override',
+            },
+            5,
+        ).bookings.data[0],
+        admin_note: 'Delivery at the pier',
+        options: {
+            helmets_quantity: 1,
+            delivery_required: true,
+            delivery_address: 'Pier',
+        },
+        status_history: [],
+        actions: {
+            complete: true,
+            approve: false,
+            reject: false,
+            extend: false,
+        },
+        planned_return: {
+            date: '2026-11-09',
+            at: null,
+            timezone: 'Asia/Bangkok',
+        },
+    };
+    const html = await renderToString(vue.createSSRApp(review, { booking }));
+    assert.match(html, /Internal note/);
+    assert.match(html, /Delivery at the pier/);
+    assert.match(html, />Complete</);
+    assert.doesNotMatch(
+        html,
+        /448877|337766|Final price|Average per rental day|Approve|Reject booking|Extend rental/,
+    );
+    booking.actions.complete = false;
+    const closed = await renderToString(vue.createSSRApp(review, { booking }));
+    assert.doesNotMatch(closed, />Complete</);
+});

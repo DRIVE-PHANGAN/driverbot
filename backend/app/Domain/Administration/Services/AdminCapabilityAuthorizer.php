@@ -28,7 +28,7 @@ class AdminCapabilityAuthorizer
 
         return $admin->role === 'full_admin' || in_array($capability, [
             'review_bookings', 'create_bookings', 'quote_for_admin',
-            'manual_price_on_create', 'extend_bookings',
+            'manual_price_on_create', 'complete_rentals',
         ], true);
     }
 

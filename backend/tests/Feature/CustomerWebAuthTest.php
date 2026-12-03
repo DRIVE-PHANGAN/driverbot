@@ -517,13 +517,14 @@ class CustomerWebAuthTest extends TestCase
         $this->assertTrue($event->filtersPass($this->app));
     }
 
-    public function test_completion_guest_claim_contacts_and_reviewer_decisions_stay_visible_only_to_owner(): void
+    public function test_completion_guest_claim_contacts_and_owner_decisions_preserve_customer_ownership(): void
     {
         $vehicle = $this->vehicle();
         $guestPayload = [...$this->payload(), 'email' => 'guest-contact@example.invalid',
             'telegram_username' => 'synthetic_guest', 'whatsapp' => '+12025550124'];
         $this->request('POST', '/en/book/'.$vehicle->id, $guestPayload)->assertStatus(303);
         $guest = Booking::query()->sole();
+        $guest->update(['admin_note' => 'Synthetic operator-visible internal note']);
         $this->assertIsArray($guest->contact_snapshot);
         $snapshotHash = hash('sha256', json_encode($guest->contact_snapshot, JSON_THROW_ON_ERROR));
         $priceId = $guest->priceSnapshots()->sole()->id;
@@ -551,16 +552,28 @@ class CustomerWebAuthTest extends TestCase
                 ->where('adminCapabilities.manage', false)
                 ->where('booking.customer.contacts', fn ($contacts): bool => collect($contacts)->contains(
                     fn ($contact): bool => $contact['type'] === 'phone' && $contact['value'] === '+12025550123' && $contact['verified'] === false))
-                ->missing('booking.documents')->missing('booking.admin_note')->missing('booking.price_snapshots'));
-        $this->post('https://admin.example.invalid/bookings/'.$guest->public_id.'/approve')->assertSessionHasNoErrors();
-        $this->assertSame('approved', $guest->fresh()->bookingStatus()->value);
-        $this->post('https://admin.example.invalid/bookings/'.$second->public_id.'/reject', ['reason' => 'Synthetic customer withdrawal'])->assertSessionHasNoErrors();
-        $this->assertSame('cancelled', $second->fresh()->bookingStatus()->value);
+                ->where('booking.admin_note', 'Synthetic operator-visible internal note')
+                ->missing('booking.documents')->missing('booking.price_snapshots')
+                ->missing('booking.price')->missing('booking.payments'));
+        $this->post('https://admin.example.invalid/bookings/'.$guest->public_id.'/approve')->assertForbidden();
+        $this->post('https://admin.example.invalid/bookings/'.$second->public_id.'/reject', ['reason' => 'Forbidden operator decision'])->assertForbidden();
+        $this->assertSame('pending', $guest->fresh()->bookingStatus()->value);
+        $this->assertSame('pending', $second->fresh()->bookingStatus()->value);
         $this->post('https://admin.example.invalid/bookings/'.$guest->public_id.'/price-overrides', ['manual_total' => 1, 'reason' => 'Forbidden'])->assertForbidden();
         $this->patch('https://admin.example.invalid/bookings/'.$guest->public_id.'/dates', [
             'starts_on' => '2026-11-04', 'ends_on' => '2026-11-05',
             'rental_policy_override' => true, 'rental_policy_override_reason' => 'Forbidden reviewer exception',
         ])->assertForbidden();
+
+        $owner = User::factory()->create(['role' => 'full_admin']);
+        $adminStore->put(Auth::guard('web')->getName(), $owner->id);
+        $adminStore->put('admin_session_version', $owner->session_version);
+        $adminStore->save();
+        $this->withCookie((string) config('session.cookie'), $adminStore->getId());
+        $this->post('https://admin.example.invalid/bookings/'.$guest->public_id.'/approve')->assertSessionHasNoErrors();
+        $this->assertSame('approved', $guest->fresh()->bookingStatus()->value);
+        $this->post('https://admin.example.invalid/bookings/'.$second->public_id.'/reject', ['reason' => 'Synthetic customer withdrawal'])->assertSessionHasNoErrors();
+        $this->assertSame('cancelled', $second->fresh()->bookingStatus()->value);
         $this->request('GET', '/en/account')->assertJsonCount(2, 'account.requests');
         $requests = $this->request('GET', '/en/account')->json('account.requests');
         $this->assertEqualsCanonicalizing(['approved', 'cancelled'], array_column($requests, 'status'));

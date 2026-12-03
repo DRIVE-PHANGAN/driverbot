@@ -4,7 +4,15 @@ Production rewrite of the Drive Phangan rental system. Laravel owns business log
 data and the admin application. The Node.js Telegram bot uses the versioned Laravel
 Bot API in the target mode; its direct Knex mode is retained only for rollback.
 
-## Repository structure
+## Current operating documentation (December 2026)
+
+- [Pricing guide in Russian](docs/PRICING_GUIDE_RU.md): package totals, calendar months, seasonal selection, rounding, manual prices and worked examples.
+- [Administrator guide](ADMIN_GUIDE_RU.md) and [operator permissions](docs/OPERATOR_ROLES_RU.md): current staff workflows and access boundaries.
+- [Operations](OPERATIONS_RUNBOOK.md): current server topology and the distinction between an installed release and enabled public booking.
+
+The dated `STAGE_*` documents retain implementation history. Their historical counts, original pricing algorithm and old deployment statuses are not current production settings. See the current guides before changing a tariff or deploying.
+
+## Source layout
 
 - `backend/` - Laravel 13, Vue 3, TypeScript and Inertia admin application.
 - `bot/` - Node.js Telegram UI, Laravel API client, Redis sessions and legacy rollback code.

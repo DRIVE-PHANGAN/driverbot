@@ -183,28 +183,179 @@ export function timelineMonthBands(
     return bands;
 }
 
-export function occupancyLanes<
-    T extends { id: number | string; start_index: number; span_days: number },
->(items: T[]): Array<T & { lane: number }> {
-    const ends: number[] = [];
+type OccupancyRange = {
+    id: number | string;
+    start_index: number;
+    span_days: number;
+    type?: string;
+    starts_on?: string;
+    ends_on?: string;
+    starts_at?: string | null;
+    ends_at?: string | null;
+    interval_precision?: string;
+    continues_before?: boolean;
+};
 
-    return [...items]
+export type TimelineOccupancyPlacement = {
+    lane: number;
+    display_start_index: number;
+    display_span_days: number;
+};
+
+const calendarDay = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Bangkok',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+});
+
+function dayNumber(date?: string): number {
+    return date && /^\d{4}-\d{2}-\d{2}$/.test(date)
+        ? Date.parse(`${date}T00:00:00Z`) / 86_400_000
+        : Number.NaN;
+}
+
+function exactBookingRange(item: OccupancyRange) {
+    // Missing offsets must not acquire the browser's timezone. Legacy dates
+    // and maintenance retain their conservative, whole-day placement.
+    const timestamp = (value?: string | null) =>
+        value && /(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
+            ? Date.parse(value)
+            : Number.NaN;
+    const start = timestamp(item.starts_at);
+    const end = timestamp(item.ends_at);
+
+    if (
+        item.type !== 'booking' ||
+        item.interval_precision !== 'exact' ||
+        !Number.isFinite(start) ||
+        !Number.isFinite(end) ||
+        end <= start
+    ) {
+        return null;
+    }
+
+    const firstDay = dayNumber(calendarDay.format(start));
+    // Physical intervals are [start, end): midnight belongs to the next day.
+    const lastDay = dayNumber(calendarDay.format(end - 1));
+    const declaredLastDay = dayNumber(item.ends_on);
+
+    if (
+        firstDay !== dayNumber(item.starts_on) ||
+        !Number.isFinite(declaredLastDay) ||
+        (lastDay !== declaredLastDay &&
+            dayNumber(calendarDay.format(end)) !== declaredLastDay)
+    ) {
+        return null;
+    }
+
+    return { start, end, firstDay, lastDay };
+}
+
+export function occupancyLanes<T extends OccupancyRange>(
+    items: T[],
+    rangeStartsOn?: string,
+): Array<T & TimelineOccupancyPlacement> {
+    const entries = items
+        .map((item) => {
+            const exact = exactBookingRange(item);
+            const rangeDay = rangeStartsOn
+                ? dayNumber(rangeStartsOn)
+                : !item.continues_before
+                  ? dayNumber(item.starts_on) - item.start_index
+                  : Number.NaN;
+            const start =
+                exact && Number.isFinite(rangeDay)
+                    ? Math.max(item.start_index, exact.firstDay - rangeDay)
+                    : item.start_index;
+            const end =
+                exact && Number.isFinite(rangeDay)
+                    ? Math.min(
+                          item.start_index + item.span_days,
+                          exact.lastDay - rangeDay + 1,
+                      )
+                    : item.start_index + item.span_days;
+
+            return { item, exact, start, end, lane: 0 };
+        })
+        // An exact midnight return before the viewport touches no visible day.
+        .filter((entry) => entry.end > entry.start)
         .sort(
             (a, b) =>
-                a.start_index - b.start_index ||
-                (typeof a.id === 'number' && typeof b.id === 'number'
-                    ? a.id - b.id
-                    : String(a.id).localeCompare(String(b.id))),
-        )
-        .map((item) => {
-            let lane = ends.findIndex((end) => end <= item.start_index);
+                a.start - b.start ||
+                (a.exact?.start ?? Number.NEGATIVE_INFINITY) -
+                    (b.exact?.start ?? Number.NEGATIVE_INFINITY) ||
+                (typeof a.item.id === 'number' && typeof b.item.id === 'number'
+                    ? a.item.id - b.item.id
+                    : String(a.item.id).localeCompare(String(b.item.id))),
+        );
+    const lanes: (typeof entries)[] = [];
+    const handoff = (
+        previous: (typeof entries)[number],
+        next: (typeof entries)[number],
+    ) =>
+        previous.end - 1 === next.start &&
+        previous.exact !== null &&
+        next.exact !== null &&
+        previous.exact.end <= next.exact.start;
 
-            if (lane < 0) {
-                lane = ends.length;
-            }
+    for (const entry of entries) {
+        let lane = lanes.findIndex((items) => {
+            const previous = items.at(-1)!;
 
-            ends[lane] = item.start_index + item.span_days;
-
-            return { ...item, lane };
+            return previous.end <= entry.start || handoff(previous, entry);
         });
+
+        if (lane < 0) {
+            lane = lanes.length;
+            lanes.push([]);
+        }
+
+        entry.lane = lane;
+        lanes[lane].push(entry);
+    }
+
+    const placement = new Map<
+        (typeof entries)[number],
+        { start: number; end: number }
+    >();
+
+    for (const lane of lanes) {
+        const sharedDays = new Map<number, typeof entries>();
+        lane.forEach((entry, index) => {
+            placement.set(entry, { start: entry.start, end: entry.end });
+            const previous = lane[index - 1];
+
+            if (previous && handoff(previous, entry)) {
+                const group = sharedDays.get(entry.start) ?? [previous];
+                group.push(entry);
+                sharedDays.set(entry.start, group);
+            }
+        });
+
+        for (const [day, group] of sharedDays) {
+            group.forEach((entry, index) => {
+                const bounds = placement.get(entry)!;
+
+                if (entry.start === day) {
+                    bounds.start = day + index / group.length;
+                }
+
+                if (entry.end === day + 1) {
+                    bounds.end = day + (index + 1) / group.length;
+                }
+            });
+        }
+    }
+
+    return entries.map((entry) => {
+        const bounds = placement.get(entry)!;
+
+        return {
+            ...entry.item,
+            lane: entry.lane,
+            display_start_index: bounds.start,
+            display_span_days: bounds.end - bounds.start,
+        };
+    });
 }

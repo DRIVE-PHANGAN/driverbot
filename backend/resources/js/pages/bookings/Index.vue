@@ -91,8 +91,7 @@ defineOptions({
 
 const filters = reactive<Filters>({ ...props.filters });
 const { t } = useLocale();
-const { canManage, canReviewBookings, canCreateBookings } =
-    useAdminCapabilities();
+const { canManage, canCreateBookings } = useAdminCapabilities();
 const loading = ref(false);
 const quickActionId = ref<string | null>(null);
 const quickActionError = ref('');
@@ -549,13 +548,13 @@ function formError(errors: object, key: string): string | undefined {
                                         <ArrowUpDown class="size-3" />
                                     </button>
                                 </th>
-                                <th class="px-4 py-3 text-right font-medium">
-                                    {{ t('Final price') }}
-                                </th>
                                 <th
                                     v-if="canManage"
-                                    class="px-4 py-3 font-medium"
+                                    class="px-4 py-3 text-right font-medium"
                                 >
+                                    {{ t('Final price') }}
+                                </th>
+                                <th class="px-4 py-3 font-medium">
                                     {{ t('Notes') }}
                                 </th>
                                 <th class="px-4 py-3 font-medium">
@@ -645,6 +644,7 @@ function formError(errors: object, key: string): string | undefined {
                                     </p>
                                 </td>
                                 <td
+                                    v-if="canManage"
                                     class="px-4 py-3 text-right font-medium tabular-nums"
                                 >
                                     <template v-if="booking.price">
@@ -689,10 +689,7 @@ function formError(errors: object, key: string): string | undefined {
                                     </template>
                                     <span v-else>—</span>
                                 </td>
-                                <td
-                                    v-if="canManage"
-                                    class="max-w-56 px-4 py-3 text-xs"
-                                >
+                                <td class="max-w-56 px-4 py-3 text-xs">
                                     <p
                                         v-if="booking.client_comment"
                                         class="truncate"
@@ -710,7 +707,7 @@ function formError(errors: object, key: string): string | undefined {
                                         {{ booking.admin_note }}
                                     </p>
                                     <p
-                                        v-if="booking.deposit_note"
+                                        v-if="canManage && booking.deposit_note"
                                         class="mt-0.5 truncate text-muted-foreground"
                                         :title="booking.deposit_note"
                                     >
@@ -779,7 +776,7 @@ function formError(errors: object, key: string): string | undefined {
                                         </Button>
                                         <Button
                                             v-if="
-                                                canReviewBookings &&
+                                                canManage &&
                                                 booking.status === 'pending'
                                             "
                                             type="button"
@@ -862,7 +859,10 @@ function formError(errors: object, key: string): string | undefined {
                                         }}
                                     </p>
                                 </div>
-                                <div class="shrink-0 text-right">
+                                <div
+                                    v-if="canManage"
+                                    class="shrink-0 text-right"
+                                >
                                     <p class="font-semibold tabular-nums">
                                         {{
                                             booking.price
@@ -885,13 +885,14 @@ function formError(errors: object, key: string): string | undefined {
                         </Link>
                         <div
                             v-if="
-                                booking.status === 'pending' ||
-                                canCancel(booking)
+                                canManage &&
+                                (booking.status === 'pending' ||
+                                    canCancel(booking))
                             "
                             class="flex gap-2 px-4 pb-4"
                         >
                             <Button
-                                v-if="booking.status === 'pending'"
+                                v-if="canManage && booking.status === 'pending'"
                                 type="button"
                                 size="sm"
                                 :disabled="quickActionId === booking.public_id"
@@ -900,7 +901,7 @@ function formError(errors: object, key: string): string | undefined {
                                 <Check />{{ t('Approve') }}
                             </Button>
                             <Button
-                                v-if="canCancel(booking)"
+                                v-if="canManage && canCancel(booking)"
                                 type="button"
                                 size="sm"
                                 variant="outline"

@@ -12,6 +12,8 @@ return [
     'block_outbound' => (bool) env('WEBSITE_BLOCK_OUTBOUND', false),
     'indexable' => (bool) env('WEBSITE_INDEXABLE', false),
     'accepting_requests' => (bool) env('WEBSITE_ACCEPTING_REQUESTS', false),
+    'policy_mode' => env('WEBSITE_POLICY_MODE', 'terms-and-privacy'),
+    'rental_terms_release' => env('WEBSITE_RENTAL_TERMS_RELEASE'),
     'terms_version' => env('WEBSITE_TERMS_VERSION', $demo ? 'DEMO-2026-10-31' : null),
     'locales' => ['en', 'ru', 'uk'],
     'contacts' => [

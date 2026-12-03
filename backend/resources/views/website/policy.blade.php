@@ -15,7 +15,9 @@
     @include('website.partials.contact-page')
 @else
 <section class="container policy-page"><p class="eyebrow">{{ $website['name'] }}</p><h1 class="page-title">{{ $t($policy === 'contact' ? 'contact_heading' : $policy) }}</h1>
-    @if($website['demo'] && $policy !== 'contact')
+    @if(!empty($rentalTermsPartial))
+        @include($rentalTermsPartial)
+    @elseif($website['demo'] && $policy !== 'contact')
         <div class="policy-content">{{ $t('preview_policy') }}</div>
     @elseif($policyContent)
         <div class="policy-content">{{ $policyContent }}</div>

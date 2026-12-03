@@ -9,6 +9,7 @@ use App\Domain\Bookings\Data\CreateBookingData;
 use App\Domain\Bookings\Enums\BookingSource;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Exceptions\BookingException;
+use App\Domain\Bookings\Services\BookingExtensionService;
 use App\Domain\Bookings\Services\BookingService;
 use App\Domain\Bookings\Services\CustomerRentalPolicy;
 use App\Domain\Pricing\Enums\PricingTier;
@@ -17,6 +18,7 @@ use App\Domain\Pricing\Services\PricingService;
 use App\Domain\Pricing\ValueObjects\RentalPeriod;
 use App\Domain\Website\GuestBookingService;
 use App\Domain\Website\PublicCatalog;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\Category;
@@ -142,26 +144,113 @@ class CustomerRentalPolicyAndReviewerTest extends TestCase
         $this->assertBookingFailure(fn () => $this->create('2026-11-05', '2026-11-06', BookingActor::admin($this->owner->id), true, 'Stale owner'), 'admin_capability_forbidden');
     }
 
-    public function test_reviewer_reads_only_projection_and_can_approve_or_reject_pending(): void
+    public function test_operator_reads_contacts_and_internal_note_but_no_saved_amounts_or_decision_actions(): void
     {
         $booking = $this->create();
-        $booking->forceFill(['admin_note' => 'PRIVATE-NOTE', 'deposit_note' => 'PRIVATE-PAYMENT'])->save();
+        $booking->forceFill(['admin_note' => 'Delivery at pier, agreed 999 THB', 'deposit_note' => 'PRIVATE-PAYMENT'])->save();
         $this->customer->contacts()->create(['type' => 'email', 'value' => 'test@example.invalid', 'normalized_value' => 'test@example.invalid', 'is_primary' => true]);
         $this->actingAs($this->reviewer)->get(route('bookings.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->has('bookings.data', 1)->missing('bookings.data.0.admin_note')->missing('bookings.data.0.payments'));
+            ->has('bookings.data', 1)->where('bookings.data.0.admin_note', 'Delivery at pier, agreed 999 THB')
+            ->missing('bookings.data.0.price')->missing('bookings.data.0.payments'));
         $this->get(route('bookings.show', $booking))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('adminCapabilities.manage', false)->where('adminCapabilities.review_bookings', true)
+            ->where('adminCapabilities.extend_bookings', false)->where('adminCapabilities.complete_rentals', true)
             ->where('booking.customer.contacts.0.value', 'test@example.invalid')
-            ->missing('booking.admin_note')->missing('booking.deposit_note')->missing('booking.documents')->missing('booking.price_snapshots')
-            ->where('booking.actions.approve', true)->where('booking.actions.cancel', false));
-        $this->post(route('bookings.approve', $booking))->assertRedirect();
-        $this->assertSame(BookingStatus::Approved, $booking->refresh()->bookingStatus());
-        $other = $this->create('2026-11-11', '2026-11-16');
-        $this->post(route('bookings.reject', $other), ['reason' => 'Customer withdrew'])->assertRedirect();
-        $this->assertSame(BookingStatus::Cancelled, $other->refresh()->bookingStatus());
-        $this->assertDatabaseHas('booking_status_history', ['booking_id' => $other->id, 'actor_admin_id' => $this->reviewer->id, 'reason' => 'Customer withdrew']);
-        $this->assertBookingFailure(fn () => app(BookingService::class)->rejectPending($booking, BookingActor::admin($this->reviewer->id), 'Not pending'), 'booking_not_pending');
-        $this->post(route('bookings.reject', $booking), ['reason' => 'No longer pending'])->assertSessionHasErrors('action');
+            ->where('booking.admin_note', 'Delivery at pier, agreed 999 THB')
+            ->missing('booking.price')->missing('booking.deposit_note')->missing('booking.documents')->missing('booking.price_snapshots')
+            ->missing('booking.extension_context')->missing('booking.extensions')->missing('booking.status_history.0.reason')
+            ->where('booking.actions.approve', false)->where('booking.actions.reject', false)->where('booking.actions.complete', false)
+            ->where('booking.actions.extend', false)->where('booking.actions.cancel', false));
+        foreach (['approve', 'reject'] as $action) {
+            $this->post(route('bookings.'.$action, $booking), ['reason' => 'Denied'])->assertForbidden();
+        }
+        $actor = BookingActor::admin($this->reviewer->id);
+        $this->assertBookingFailure(fn () => app(BookingService::class)->approve($booking, $actor), 'admin_capability_forbidden');
+        $this->assertBookingFailure(fn () => app(BookingService::class)->rejectPending($booking, $actor, 'Denied'), 'admin_capability_forbidden');
+        $this->assertSame(BookingStatus::Pending, $booking->refresh()->bookingStatus());
+        // Both normal HTML bootstrapping and Inertia JSON use this same safe projection.
+        $this->get(route('bookings.show', $booking))->assertDontSee('PRIVATE-PAYMENT')->assertDontSee('final_total');
+        $this->getJson(route('bookings.show', $booking), ['X-Inertia' => 'true', 'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request()) ?? ''])->assertOk()->assertJsonMissingPath('props.booking.price');
+        $this->actingAs($this->owner)->get(route('bookings.show', $booking))->assertInertia(fn (Assert $page) => $page
+            ->where('booking.price.final_total', 1500)->where('booking.admin_note', 'Delivery at pier, agreed 999 THB'));
+    }
+
+    public function test_operator_enters_short_rental_agreed_price_only_at_creation_and_can_search_contacts(): void
+    {
+        $this->actingAs($this->reviewer)->getJson(route('bookings.quote', [
+            'vehicle_id' => $this->vehicle->id, 'starts_on' => '2026-11-04', 'ends_on' => '2026-11-04',
+            'pickup_time' => '12:00', 'return_time' => '13:00',
+        ]))->assertOk()->assertJsonPath('quote.final_total', 300);
+        $this->post('/bookings', ['customer_mode' => 'existing', 'customer_id' => $this->customer->id,
+            'vehicle_id' => $this->vehicle->id, 'starts_on' => '2026-11-04', 'ends_on' => '2026-11-04',
+            'pickup_time' => '12:00', 'return_time' => '13:00', 'source' => 'admin_manual', 'initial_status' => 'approved',
+            'manual_total' => '448877', 'override_reason' => 'Agreed for this short rental'])->assertRedirect()->assertSessionHasNoErrors();
+        $booking = Booking::query()->sole();
+        $this->assertSame(448877, $booking->latestPriceSnapshot->final_total);
+        $this->get(route('bookings.show', $booking))->assertOk()->assertDontSee('448877')->assertInertia(fn (Assert $page) => $page
+            ->missing('booking.price')->missing('booking.price_snapshots'));
+        $this->get(route('bookings.index'))->assertOk()->assertDontSee('448877');
+        $this->getJson(route('bookings.customers.search', ['search' => $this->customer->name]))->assertOk()
+            ->assertJsonPath('data.0.id', $this->customer->id)->assertJsonMissingPath('data.0.price');
+    }
+
+    public function test_operator_projection_hides_existing_extension_payment_and_validation_amounts(): void
+    {
+        $booking = $this->create();
+        app(BookingService::class)->approve($booking, BookingActor::admin($this->owner->id));
+        $extensions = app(BookingExtensionService::class);
+        $context = $extensions->context($booking->fresh());
+        $extensions->extend($booking->fresh(), $this->owner, [
+            'idempotency_key' => (string) Str::uuid(), 'expected_state' => $context['expected_state'],
+            'expected_price_snapshot_id' => $context['base_snapshot']['id'], 'expected_price_snapshot_version' => $context['base_snapshot']['version'],
+            'ends_on' => '2026-11-12', 'return_time' => '12:00', 'surcharge' => 999872, 'reason' => 'FINANCIAL-REASON-SECRET',
+        ]);
+        $booking->forceFill(['prepayment_amount' => 778899, 'deposit_amount' => 665544])->save();
+        $this->actingAs($this->reviewer)->get(route('bookings.show', $booking))->assertOk()
+            ->assertDontSee('999872')->assertDontSee('778899')->assertDontSee('665544')->assertDontSee('FINANCIAL-REASON-SECRET')
+            ->assertInertia(fn (Assert $page) => $page->missing('booking.price')->missing('booking.payments')
+                ->missing('booking.extension_context')->missing('booking.extensions')->missing('booking.status_history.0.context'));
+        $this->get(route('bookings.index', ['search' => $this->customer->name]))->assertOk()->assertDontSee('999872')->assertDontSee('778899');
+        $this->postJson(route('bookings.extensions.store', $booking), ['expected_price_snapshot_id' => 0])->assertForbidden()
+            ->assertDontSee('999872')->assertDontSee('1001372')->assertDontSee('FINANCIAL-REASON-SECRET');
+    }
+
+    public function test_operator_can_finish_only_active_rental_and_completion_keeps_saved_terms_and_price(): void
+    {
+        $booking = $this->create();
+        $service = app(BookingService::class);
+        $owner = BookingActor::admin($this->owner->id);
+        $service->approve($booking, $owner);
+        $service->activate($booking->fresh(), $owner);
+        $before = $booking->fresh();
+        $prices = $before->priceSnapshots()->get()->toArray();
+        $this->actingAs($this->reviewer)->get(route('bookings.show', $booking))->assertInertia(fn (Assert $page) => $page
+            ->where('booking.actions.complete', true)->where('booking.completion_is_early', true)->has('booking.planned_return'));
+        $this->post(route('bookings.complete', $booking))->assertRedirect()->assertSessionHasNoErrors();
+        $after = $booking->fresh();
+        $this->assertSame(BookingStatus::Completed, $after->bookingStatus());
+        $this->assertNotNull($after->completed_at);
+        $this->assertFalse($after->occupancy()->exists());
+        $this->assertSame($before->getRawOriginal('starts_on'), $after->getRawOriginal('starts_on'));
+        $this->assertSame($before->getRawOriginal('ends_on'), $after->getRawOriginal('ends_on'));
+        $this->assertSame($before->paymentsSummary(), $after->paymentsSummary());
+        $this->assertSame($prices, $after->priceSnapshots()->get()->toArray());
+        $this->assertDatabaseHas('booking_status_history', ['booking_id' => $booking->id, 'actor_admin_id' => $this->reviewer->id,
+            'from_status' => 'active', 'to_status' => 'completed']);
+        $count = $after->statusHistory()->count();
+        $this->postJson(route('bookings.complete', $booking))->assertForbidden();
+        $this->post(route('bookings.restore-completion', $booking), ['reason' => 'Denied'])->assertForbidden();
+        $this->assertSame($count, $after->statusHistory()->count());
+        $pending = $this->create('2026-11-11', '2026-11-16');
+        $this->postJson(route('bookings.complete', $pending))->assertForbidden();
+        $this->assertBookingFailure(fn () => $service->complete($pending, BookingActor::admin($this->reviewer->id)), 'admin_capability_forbidden');
+        // Revocation is read from the database, even when the actor was created earlier.
+        $service->approve($pending, $owner);
+        $service->activate($pending->fresh(), $owner);
+        $staleActor = BookingActor::admin($this->reviewer->id);
+        User::query()->whereKey($this->reviewer->id)->update(['is_active' => false]);
+        $this->assertBookingFailure(fn () => $service->complete($pending->fresh(), $staleActor), 'admin_capability_forbidden');
+        $this->assertSame(BookingStatus::Active, $pending->refresh()->bookingStatus());
     }
 
     public function test_reviewer_cannot_mutate_business_routes_or_direct_domain_even_with_stale_user(): void
@@ -173,16 +262,28 @@ class CustomerRentalPolicyAndReviewerTest extends TestCase
         foreach (['bookings.export', 'vehicles.index', 'categories.index', 'pricing-presets.index', 'customers.index', 'timeline.index'] as $route) {
             $this->get(route($route))->assertForbidden();
         }
-        foreach (['cancel', 'activate', 'complete', 'no-show', 'price-recalculations', 'price-overrides'] as $action) {
+        foreach (['cancel', 'activate', 'no-show', 'price-recalculations', 'price-overrides'] as $action) {
             $this->post('/bookings/'.$booking->public_id.'/'.$action, ['reason' => 'Denied', 'manual_total' => 1])->assertForbidden();
         }
         $this->postJson('/bookings', ['customer_mode' => 'existing', 'customer_id' => $this->customer->id,
             'vehicle_id' => $this->vehicle->id, 'starts_on' => '2026-11-10', 'ends_on' => '2026-11-13',
             'pickup_time' => '12:00', 'return_time' => '12:00', 'source' => 'admin_manual', 'initial_status' => 'pending',
             'rental_policy_override' => true, 'rental_policy_override_reason' => 'Forged generic privilege'])->assertForbidden();
+        foreach (['quote', 'extension-quote'] as $action) {
+            $this->getJson('/bookings/'.$booking->public_id.'/'.$action, ['starts_on' => '2026-11-05', 'ends_on' => '2026-11-10'])->assertForbidden();
+        }
+        $this->postJson('/bookings/'.$booking->public_id.'/extensions', [])->assertForbidden();
+        $this->postJson(route('bookings.complete', $booking))->assertForbidden();
+        $this->assertBookingFailure(fn () => app(BookingExtensionService::class)->quote($booking, $this->reviewer, '2026-11-17', '12:00'), 'admin_capability_forbidden');
+        $this->postJson('/bookings', ['customer_mode' => 'existing', 'customer_id' => $this->customer->id,
+            'vehicle_id' => $this->vehicle->id, 'starts_on' => '2026-11-20', 'ends_on' => '2026-11-21',
+            'pickup_time' => '12:00', 'return_time' => '12:00', 'source' => 'admin_manual', 'initial_status' => 'approved',
+            'deposit_note' => 'Forbidden deposit work'])->assertForbidden();
+        $this->patch('/bookings/'.$booking->public_id.'/admin-note', ['admin_note' => 'Denied'])->assertForbidden();
+        $this->patch('/bookings/'.$booking->public_id.'/details', [])->assertForbidden();
         $this->patch('/bookings/'.$booking->public_id.'/dates', ['starts_on' => '2026-11-04'])->assertForbidden();
         $this->assertBookingFailure(fn () => app(BookingService::class)->cancelByAdmin($booking, BookingActor::admin($this->reviewer->id), 'Denied'), 'admin_capability_forbidden');
-        foreach (['activate', 'complete'] as $method) {
+        foreach (['activate'] as $method) {
             $this->assertBookingFailure(fn () => app(BookingService::class)->{$method}($booking, BookingActor::admin($this->reviewer->id)), 'admin_capability_forbidden');
         }
         $this->assertBookingFailure(fn () => app(BookingService::class)->updateAdminNote($booking, 'Denied', BookingActor::admin($this->reviewer->id)), 'admin_capability_forbidden');
@@ -221,11 +322,11 @@ class CustomerRentalPolicyAndReviewerTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_reviewer_approval_preserves_existing_today_short_snapshot_but_not_expired_request(): void
+    public function test_owner_approval_preserves_existing_today_short_snapshot_but_not_expired_request(): void
     {
         $booking = $this->create('2026-11-04', '2026-11-05', BookingActor::admin($this->owner->id), true, 'Owner same-day exception');
         $snapshotId = $booking->priceSnapshots()->firstOrFail()->id;
-        $this->actingAs($this->reviewer)->post(route('bookings.approve', $booking))->assertSessionHasNoErrors();
+        $this->actingAs($this->owner)->post(route('bookings.approve', $booking))->assertSessionHasNoErrors();
         $this->assertSame(BookingStatus::Approved, $booking->refresh()->bookingStatus());
         $this->assertSame($snapshotId, $booking->priceSnapshots()->sole()->id);
         $this->assertSame(300, $booking->priceSnapshots()->sole()->final_total);

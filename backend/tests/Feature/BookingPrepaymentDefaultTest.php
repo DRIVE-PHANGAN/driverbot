@@ -57,7 +57,7 @@ class BookingPrepaymentDefaultTest extends BotApiTestCase
         $this->assertSame('THB', $booking->prepayment_currency);
     }
 
-    public function test_legacy_bot_process_null_amount_and_currency_survive_submit_and_reviewer_approval(): void
+    public function test_legacy_bot_process_null_amount_and_currency_survive_submit_and_owner_approval(): void
     {
         $booking = $this->process(['prepayment_amount' => null, 'prepayment_currency' => null]);
         $booking = app(BookingService::class)->submitProcess($booking, BookingActor::customer($booking->customer_id));
@@ -65,7 +65,7 @@ class BookingPrepaymentDefaultTest extends BotApiTestCase
         $this->assertNull($booking->prepayment_amount);
         $this->assertNull($booking->prepayment_currency);
         $snapshot = $booking->latestPriceSnapshot->getRawOriginal();
-        $booking = app(BookingService::class)->approve($booking, BookingActor::admin($this->reviewer->id));
+        $booking = app(BookingService::class)->approve($booking, BookingActor::admin($this->admin->id));
         $this->assertSame(BookingStatus::Approved, $booking->bookingStatus());
         $this->assertNull($booking->prepayment_amount);
         $this->assertNull($booking->prepayment_currency);
@@ -81,7 +81,7 @@ class BookingPrepaymentDefaultTest extends BotApiTestCase
         $auditBefore = $audit->getRawOriginal();
         $booking = app(BookingService::class)->submitProcess($booking, BookingActor::customer($booking->customer_id));
         $this->assertSame($money, $this->money($booking));
-        $booking = app(BookingService::class)->approve($booking, BookingActor::admin($this->reviewer->id));
+        $booking = app(BookingService::class)->approve($booking, BookingActor::admin($this->admin->id));
         $this->assertSame($money, $this->money($booking));
         $this->assertSame('1500.00', $booking->prepayment_amount);
         $this->assertTrue($booking->paymentsSummary()['prepayment']['received']);

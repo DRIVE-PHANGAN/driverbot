@@ -89,7 +89,7 @@ export type BookingListItem = {
     pickup_time: string | null;
     return_time: string | null;
     total_days: number;
-    price: BookingPrice | null;
+    price?: BookingPrice | null;
     documents_count?: number;
     client_comment: string | null;
     admin_note?: string | null;
@@ -250,15 +250,14 @@ export type BookingReviewDetail = BookingListItem &
         BookingDetail,
         | 'pending_expires_at'
         | 'options'
-        | 'cancellation_reason'
         | 'actions'
-        | 'extension_context'
-        | 'extensions'
+        | 'completion_is_early'
+        | 'planned_return'
     > & {
         status_history: Array<
             Pick<
                 BookingDetail['status_history'][number],
-                'from_status' | 'to_status' | 'reason' | 'created_at'
+                'from_status' | 'to_status' | 'created_at'
             >
         >;
     };
