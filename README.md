@@ -17,6 +17,7 @@ Bot API in the target mode; its direct Knex mode is retained only for rollback.
 - `STAGE_7_CATALOG_CUSTOMERS_EXPORT.md` - implemented fleet catalog, pricing, customers,
   private documents and CSV export.
 - `STAGE_8_BOT_API.md` - implemented Bot API, Node.js cutover mode and operational runbook.
+- This README describes the project structure and local setup.
 
 ## Local infrastructure
 
