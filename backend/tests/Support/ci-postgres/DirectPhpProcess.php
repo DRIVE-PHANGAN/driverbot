@@ -23,7 +23,7 @@ final class C06DirectPhpProcess extends Process
     {
         parent::__construct($fixedCommand, $fixedCwd, $fixedEnvironment, $jsonInput, $boundedTimeout);
         C06PgGuard::assertEnvironment();
-        $allowedOperations = [C06PgGuard::SOURCE.'/tests/Support/pricing_global_calendar_worker.php' => ['quote_reader', 'calendar_writer', 'activation_writer'], C06PgGuard::SOURCE.'/tests/Support/booking_interval_worker.php' => ['extension_writer', 'price_override_writer', 'approve_writer']];
+        $allowedOperations = [C06PgGuard::SOURCE.'/tests/Support/pricing_global_calendar_worker.php' => ['quote_reader', 'calendar_writer', 'activation_writer'], C06PgGuard::SOURCE.'/tests/Support/booking_interval_worker.php' => ['extension_writer', 'price_override_writer', 'approve_writer', 'restore_writer']];
         $allowedWorker = array_keys($allowedOperations);
         if (getenv('C06_PG_ROLE_KIND') !== 'parent' || count($fixedCommand) !== 2
             || ! C06PgGuard::same($fixedCommand[0], PHP_BINARY) || ! in_array($fixedCommand[1], $allowedWorker, true)
