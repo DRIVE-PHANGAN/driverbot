@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "source_files": [
+    "backend/artisan",
+    "backend/composer.json",
+    "backend/composer.lock",
+    "backend/bootstrap/app.php",
+    "backend/bootstrap/providers.php",
+    "bot/index.js",
+    "bot/bot.js",
+    "bot/connect.js",
+    "bot/knexfile.js",
+    "bot/package.json",
+    "bot/package-lock.json",
+    "bot/scripts/release-preflight.js"
+  ],
+  "source_roots": [
+    "backend/app/",
+    "backend/config/",
+    "backend/database/",
+    "backend/lang/",
+    "backend/routes/",
+    "backend/resources/views/",
+    "backend/public/",
+    "bot/assets/",
+    "bot/commands/",
+    "bot/config/",
+    "bot/handlers/",
+    "bot/images/",
+    "bot/langs/",
+    "bot/middlewares/",
+    "bot/migrations/",
+    "bot/services/",
+    "bot/utils/"
+  ],
+  "generated_roots": [
+    "backend/public/build/",
+    "backend/vendor/",
+    "bot/node_modules/"
+  ],
+  "required_files": [
+    "backend/artisan",
+    "backend/bootstrap/app.php",
+    "backend/bootstrap/providers.php",
+    "backend/public/index.php",
+    "backend/public/build/manifest.json",
+    "backend/vendor/autoload.php",
+    "backend/vendor/composer/installed.json",
+    "bot/index.js",
+    "bot/scripts/release-preflight.js",
+    "bot/node_modules/grammy/package.json",
+    "bot/node_modules/.package-lock.json"
+  ],
+  "public_certificates": [],
+  "max_files": 100000,
+  "max_file_bytes": 67108864,
+  "max_total_bytes": 1073741824,
+  "excluded_dependency_files": [
+    {
+      "path": "bot/node_modules/dotenv/README.md",
+      "sha256": "d445595efbfa0e290e495cbef75379e5cb16d881489d4873ecb0d0bd2e56227a",
+      "reason": "Non-executable package documentation/type declaration containing public private-key placeholders; runtime code retained."
+    },
+    {
+      "path": "bot/node_modules/dotenv/README-es.md",
+      "sha256": "a7021cf039feb04752c5cde82f07336dec6e17876e88677d7c5de4c2dbbbcff1",
+      "reason": "Non-executable package documentation/type declaration containing public private-key placeholders; runtime code retained."
+    },
+    {
+      "path": "bot/node_modules/gtoken/README.md",
+      "sha256": "9fa01d5857ddf1c44e258d456f8898a49262330cba90c983c07e428696f66957",
+      "reason": "Non-executable package documentation/type declaration containing public private-key placeholders; runtime code retained."
+    },
+    {
+      "path": "bot/node_modules/googleapis/build/src/apis/appengine/v1.d.ts",
+      "sha256": "c7ead1e72249f1f15bc1a79a46fcd225789808a400551650df32e9573def6a1c",
+      "reason": "Non-executable package documentation/type declaration containing public private-key placeholders; runtime code retained."
+    },
+    {
+      "path": "bot/node_modules/googleapis/build/src/apis/appengine/v1alpha.d.ts",
+      "sha256": "7979f90e6f58a3bb337f7856e739a4f682c95e501a07d577a87d289de51c7687",
+      "reason": "Non-executable package documentation/type declaration containing public private-key placeholders; runtime code retained."
+    },
+    {
+      "path": "bot/node_modules/googleapis/build/src/apis/appengine/v1beta.d.ts",
+      "sha256": "e13395eea5c2d9a14909e489ba8e7b94a35310f5759a7142fbe4068e495c3d91",
+      "reason": "Non-executable package documentation/type declaration containing public private-key placeholders; runtime code retained."
+    }
+  ]
+}
