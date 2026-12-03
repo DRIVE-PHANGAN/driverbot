@@ -61,6 +61,7 @@ class UpdatePricingPresetRequest extends FormRequest
             'version' => (int) $this->validated('version'),
             'expected_linked_vehicles_count' => (int) $this->validated('expected_linked_vehicles_count'),
             'prices' => $this->validatedMatrix(),
+            'calendar_revision' => (string) $this->validated('calendar_revision'),
         ];
         if ($this->has('calculation_settings')) {
             $data['calculation_settings'] = $this->validatedCalculationSettings();

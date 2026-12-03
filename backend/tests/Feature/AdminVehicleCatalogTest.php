@@ -18,6 +18,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class AdminVehicleCatalogTest extends TestCase
@@ -32,6 +33,7 @@ class AdminVehicleCatalogTest extends TestCase
 
         $this->seed();
         $this->admin = User::factory()->create();
+        PricingCalendarSetup::activate($this->admin);
     }
 
     public function test_catalog_routes_require_admin_authentication(): void
@@ -503,6 +505,6 @@ class AdminVehicleCatalogTest extends TestCase
             }
         }
 
-        return ['prices' => $prices, 'enabled' => $enabled];
+        return PricingCalendarSetup::payload(['prices' => $prices, 'enabled' => $enabled]);
     }
 }

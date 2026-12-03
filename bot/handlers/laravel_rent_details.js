@@ -1,5 +1,5 @@
 const {t, getCtxLang} = require("../utils/i18n");
-const {tHtml} = require("../utils/html");
+const {escapeHtml, tHtml} = require("../utils/html");
 const gateway = require("../services/laravelGateway");
 const {botScreenRenderer} = require("../services/botScreenRenderer");
 const {preview} = require("../utils/text");
@@ -10,6 +10,7 @@ const {
   localizedCategory,
   localizedStatus,
   rentalDays,
+  rentalDailyAverageLine,
   rentalVehicleName,
 } = require("../utils/rentalPresentation");
 
@@ -50,9 +51,19 @@ function buildDetailsPayload(rental, lang, {origin = "current", page = 0} = {}) 
     tHtml(lang, "rent_details_price", {
       price: rental.total_price ?? t(lang, "booking_price_tbd"),
     }),
+    escapeHtml(rentalDailyAverageLine(rental, lang)),
+    rental.price?.extension ? tHtml(lang, "rent_extension_total", {
+      previous: rental.price.extension.previous_total,
+      surcharge: rental.price.extension.surcharge,
+      total: rental.price.extension.new_total,
+      currency: rental.price.extension.currency,
+    }) : "",
     ...["prepayment", "deposit"].map((key) => {
       const payment = rental.payments?.[key];
       if (!payment) return "";
+      if (payment.amount == null) {
+        return `${escapeHtml(t(lang, `rent_payment_${key}`))}: ${escapeHtml(t(lang, "booking_price_tbd"))}`;
+      }
       return tHtml(lang, "rent_payment_line", {
         label: t(lang, `rent_payment_${key}`),
         amount: payment.amount === null ? t(lang, "booking_price_tbd") : `${payment.amount} ${payment.currency || ""}`,

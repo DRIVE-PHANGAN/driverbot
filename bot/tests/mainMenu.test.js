@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
+const {t} = require("../utils/i18n");
 const {
   detectMainMenuAction,
   getInlineMainMenuKeyboard,
@@ -10,23 +11,22 @@ const {
   showMainMenu,
 } = require("../handlers/main_menu");
 
-test("reply keyboard contains exactly booking and prices in RU/EN", () => {
-  for (const lang of ["ru", "en"]) {
+test("reply keyboard shows only Booking and still recognizes old Prices buttons in every language", () => {
+  for (const lang of ["ru", "en", "ua"]) {
     const buttons = getMainMenuKeyboard(lang).keyboard.flat();
-    assert.equal(buttons.length, 2);
+    assert.equal(buttons.length, 1);
     assert.equal(detectMainMenuAction(buttons[0].text), "book");
-    assert.equal(detectMainMenuAction(buttons[1].text), "prices");
+    assert.equal(detectMainMenuAction(t(lang, "quick_prices")), "prices");
   }
 });
 
-test("inline main menu exposes seven stable localized actions", () => {
-  for (const lang of ["ru", "en"]) {
+test("inline main menu exposes six localized actions without Prices", () => {
+  for (const lang of ["ru", "en", "ua"]) {
     const buttons = getInlineMainMenuKeyboard(lang).inline_keyboard.flat();
-    assert.equal(buttons.length, 7);
+    assert.equal(buttons.length, 6);
     assert.deepEqual(buttons.map((button) => button.callback_data), [
       "menu:book",
       "menu:bookings",
-      "menu:prices",
       "menu:conditions",
       "menu:profile",
       "menu:support",
@@ -58,6 +58,7 @@ test("the /menu command opens the menu screen without invoking /start", async ()
   const originalStartEntry = require.cache[startPath];
   let shown = 0;
   let showArgs;
+  const replies = [];
   mainMenu.showMainMenu = async (...args) => {
     shown += 1;
     showArgs = args;
@@ -72,15 +73,21 @@ test("the /menu command opens the menu screen without invoking /start", async ()
   };
 
   try {
-    await require("../commands/menu")({
-      session: {booking: {startDate: "2026-08-15"}},
-    });
+    const ctx = {
+      session: {lang: "en", booking: {startDate: "2026-08-15"}},
+      async reply(text, options) { replies.push({text, options}); },
+    };
+    const menu = require("../commands/menu");
+    await menu(ctx);
+    await menu(ctx);
   } finally {
     mainMenu.showMainMenu = originalShow;
     if (originalStartEntry) require.cache[startPath] = originalStartEntry;
     else delete require.cache[startPath];
   }
-  assert.equal(shown, 1);
+  assert.equal(shown, 2);
+  assert.equal(replies.length, 1);
+  assert.deepEqual(replies[0].options.reply_markup, getMainMenuKeyboard("en"));
   assert.deepEqual(showArgs.slice(1), [
     undefined,
     {navigationMode: "reset", forceNewMessage: true},

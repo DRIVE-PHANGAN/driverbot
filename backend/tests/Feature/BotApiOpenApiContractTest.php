@@ -40,7 +40,7 @@ class BotApiOpenApiContractTest extends TestCase
             }
         }
 
-        $this->assertCount(19, array_unique($covered));
+        $this->assertCount(21, array_unique($covered));
     }
 
     public function test_contract_does_not_expose_internal_fields_or_storage_paths(): void
@@ -104,5 +104,20 @@ class BotApiOpenApiContractTest extends TestCase
             ['connected', 'admin_name', 'telegram_id', 'username', 'generation', 'connected_at'],
             $document['components']['schemas']['AdminTelegramBindingResult']['required'] ?? null,
         );
+    }
+
+    public function test_contract_documents_final_actual_times_and_explicit_provisional_partial_day_semantics(): void
+    {
+        $document = Yaml::parseFile(base_path('openapi/bot-api.v1.yaml'));
+        $schemas = $document['components']['schemas'];
+        $this->assertSame('final', $schemas['QuoteRequest']['properties']['quote_mode']['default']);
+        $this->assertSame(['pickup_time', 'return_time'], $schemas['QuoteRequest']['allOf'][0]['then']['required']);
+        $this->assertContains('pickup_time', $schemas['CreateBookingItem']['required']);
+        $this->assertContains('return_time', $schemas['CreateBookingItem']['required']);
+        $this->assertContains('day_availability', $schemas['AvailabilityCalendar']['required']);
+        $this->assertSame(['free', 'partial', 'busy'], $schemas['DayAvailability']['properties']['state']['enum']);
+        $this->assertArrayHasKey('409', $document['paths']['/quotes']['post']['responses']);
+        $this->assertSame(['previous_total', 'surcharge', 'new_total', 'added_days', 'total_days', 'currency'],
+            array_keys($schemas['CustomerExtensionPrice']['properties']));
     }
 }

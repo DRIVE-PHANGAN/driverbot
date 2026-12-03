@@ -28,7 +28,9 @@ class AdminAccountService
                 ]);
             }
 
-            if ($activeAdministrators->count() <= 1) {
+            app(AdminCapabilityAuthorizer::class)->assert($lockedUser->id);
+
+            if ($activeAdministrators->where('role', 'full_admin')->count() <= 1) {
                 throw ValidationException::withMessages([
                     'password' => 'The last active administrator account cannot be deleted.',
                 ]);

@@ -36,6 +36,13 @@ class BookingStatusController extends Controller
         ));
     }
 
+    public function reject(BookingReasonRequest $request, Booking $booking, BookingService $bookings): RedirectResponse
+    {
+        return $this->transition($request, $booking, 'Booking rejected.', fn (BookingActor $actor) => $bookings->rejectPending(
+            $booking, $actor, (string) $request->validated('reason'), $this->requestId($request),
+        ));
+    }
+
     public function complete(Request $request, Booking $booking, BookingService $bookings): RedirectResponse
     {
         return $this->transition($request, $booking, 'Rental completed.', fn (BookingActor $actor) => $bookings->complete(
@@ -52,6 +59,15 @@ class BookingStatusController extends Controller
             $actor,
             (string) $request->validated('reason'),
             $this->requestId($request),
+        ));
+    }
+
+    public function restoreCompletion(BookingReasonRequest $request, Booking $booking, BookingService $bookings): RedirectResponse
+    {
+        $data = $request->validate(['completion_history_id' => ['required', 'integer', 'min:1']]);
+
+        return $this->transition($request, $booking, 'Rental restored to active.', fn (BookingActor $actor) => $bookings->restoreCompletion(
+            $booking, $actor, (string) $request->validated('reason'), (int) $data['completion_history_id'], $this->requestId($request),
         ));
     }
 

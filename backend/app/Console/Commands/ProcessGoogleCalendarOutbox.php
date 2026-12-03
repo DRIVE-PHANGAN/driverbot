@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Domain\Integrations\GoogleCalendar\Services\GoogleCalendarIntegrationState;
 use App\Domain\Integrations\GoogleCalendar\Services\GoogleCalendarOutboxWorker;
 use Illuminate\Console\Command;
 
@@ -13,8 +14,9 @@ class ProcessGoogleCalendarOutbox extends Command
 
     public function handle(GoogleCalendarOutboxWorker $worker): int
     {
-        if (app()->isProduction() && config('google_calendar.driver') !== 'google') {
-            $this->error('The local Google Calendar processor is disabled in production; set GOOGLE_CALENDAR_DRIVER=google.');
+        $problems = app(GoogleCalendarIntegrationState::class)->problems();
+        if ($problems !== []) {
+            $this->error('Google Calendar processing blocked: '.implode(', ', $problems).'. Durable pending work is retained.');
 
             return self::FAILURE;
         }

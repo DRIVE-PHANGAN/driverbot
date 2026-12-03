@@ -10,7 +10,9 @@ use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\GoogleCalendarEvent;
 use App\Models\Vehicle;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 class GoogleCalendarBookingSyncService
 {
@@ -27,7 +29,12 @@ class GoogleCalendarBookingSyncService
         BookingStatus::NoShow->value,
     ];
 
-    public function __construct(private readonly GoogleCalendarOutboxService $outbox) {}
+    public const CONFIGURATION_ERROR = 'configuration:calendar_id_not_configured';
+
+    public function __construct(
+        private readonly GoogleCalendarOutboxService $outbox,
+        private readonly GoogleCalendarIntegrationState $state,
+    ) {}
 
     public function recordStatusChange(
         Booking $booking,
@@ -35,10 +42,10 @@ class GoogleCalendarBookingSyncService
         BookingStatus $to,
         ?string $requestId = null,
     ): void {
-        if (! app(GoogleCalendarConfiguration::class)->ready()) {
+        if (! $this->state->enabled() || ! $this->state->includesBooking($booking)) {
             return;
         }
-        if (in_array($to, [BookingStatus::Pending, BookingStatus::Approved], true)) {
+        if (in_array($to->value, self::MAPPED_BOOKING_STATUSES, true)) {
             $this->upsertBoth($booking, $requestId);
 
             return;
@@ -70,6 +77,17 @@ class GoogleCalendarBookingSyncService
         array $newValues,
         ?string $requestId = null,
     ): void {
+        if (! $this->state->enabled() || ! $this->state->includesBooking($booking)) {
+            return;
+        }
+        if (in_array($booking->bookingStatus()->value, self::MAPPED_BOOKING_STATUSES, true)
+            && GoogleCalendarEvent::query()->where('booking_id', $booking->id)->count() < count(GoogleCalendarEventType::cases())) {
+            // An old booking's first eligible edit initializes the complete pair,
+            // even when only one side of the period changed.
+            $this->upsertBoth($booking, $requestId);
+
+            return;
+        }
         if ($oldValues['starts_on'] !== $newValues['starts_on']
             || $oldValues['pickup_time'] !== $newValues['pickup_time']) {
             $this->upsertMappedEvent($booking, GoogleCalendarEventType::Pickup, $requestId);
@@ -83,14 +101,22 @@ class GoogleCalendarBookingSyncService
 
     public function recordBookingContactNameChange(Booking $booking, ?string $requestId = null): void
     {
+        if (! $this->state->enabled() || ! $this->state->includesBooking($booking)) {
+            return;
+        }
         $this->upsertMappedEvents($booking, $requestId);
     }
 
     public function recordCustomerNameChange(Customer $customer, ?string $requestId = null): void
     {
-        $customer->bookings()
+        if (! $this->state->enabled()) {
+            return;
+        }
+        $bookings = $customer->bookings()
             ->whereIn('status', self::MAPPED_BOOKING_STATUSES)
-            ->whereHas('googleCalendarEvents', fn (Builder $query) => $query->whereNotIn('sync_status', self::TOMBSTONE_STATUSES))
+            ->whereHas('googleCalendarEvents', fn (Builder $query) => $query->whereNotIn('sync_status', self::TOMBSTONE_STATUSES));
+        $this->state->restrictBookings($bookings->getQuery());
+        $bookings
             ->orderBy('id')
             ->chunkById(100, function ($bookings) use ($requestId): void {
                 foreach ($bookings as $booking) {
@@ -101,9 +127,14 @@ class GoogleCalendarBookingSyncService
 
     public function recordVehicleNameChange(Vehicle $vehicle, ?string $requestId = null): void
     {
-        $vehicle->bookings()
+        if (! $this->state->enabled()) {
+            return;
+        }
+        $bookings = $vehicle->bookings()
             ->whereIn('status', self::MAPPED_BOOKING_STATUSES)
-            ->whereHas('googleCalendarEvents', fn (Builder $query) => $query->whereNotIn('sync_status', self::TOMBSTONE_STATUSES))
+            ->whereHas('googleCalendarEvents', fn (Builder $query) => $query->whereNotIn('sync_status', self::TOMBSTONE_STATUSES));
+        $this->state->restrictBookings($bookings->getQuery());
+        $bookings
             ->orderBy('id')
             ->chunkById(100, function ($bookings) use ($requestId): void {
                 foreach ($bookings as $booking) {
@@ -115,8 +146,16 @@ class GoogleCalendarBookingSyncService
     private function upsertBoth(Booking $booking, ?string $requestId): void
     {
         foreach (GoogleCalendarEventType::cases() as $eventType) {
+            if (! $this->historicalEventEligible($booking, $eventType)) {
+                continue;
+            }
             $mapping = $this->mapping($booking, $eventType);
-            $calendarId = $mapping === null ? $this->calendarId($eventType) : $mapping->calendar_id;
+            $calendarId = ($mapping === null ? null : $mapping->calendar_id) ?? $this->calendarId($eventType);
+            if ($calendarId === null) {
+                $this->defer($booking, $eventType);
+
+                continue;
+            }
             $this->upsert($booking, $eventType, (string) $calendarId, $requestId);
         }
     }
@@ -133,16 +172,22 @@ class GoogleCalendarBookingSyncService
         GoogleCalendarEventType $eventType,
         ?string $requestId,
     ): void {
-        if (! app(GoogleCalendarConfiguration::class)->ready()) {
+        if (! $this->historicalEventEligible($booking, $eventType)) {
             return;
         }
         $mapping = $this->mapping($booking, $eventType);
 
-        if (! $mapping instanceof GoogleCalendarEvent || in_array($mapping->sync_status, self::TOMBSTONE_STATUSES, true)) {
+        if (! in_array($booking->bookingStatus()->value, self::MAPPED_BOOKING_STATUSES, true)
+            || ($mapping instanceof GoogleCalendarEvent && in_array($mapping->sync_status, self::TOMBSTONE_STATUSES, true))) {
             return;
         }
+        $calendarId = ($mapping === null ? null : $mapping->calendar_id) ?? $this->calendarId($eventType);
+        if ($calendarId === null) {
+            $this->defer($booking, $eventType);
 
-        $this->upsert($booking, $eventType, (string) $mapping->calendar_id, $requestId);
+            return;
+        }
+        $this->upsert($booking, $eventType, $calendarId, $requestId);
     }
 
     private function upsert(
@@ -162,11 +207,40 @@ class GoogleCalendarBookingSyncService
         }
     }
 
+    /** Historical import never creates delayed pickup/past-return events. */
+    private function historicalEventEligible(Booking $booking, GoogleCalendarEventType $type): bool
+    {
+        if (! $booking->historical_entry) {
+            return true;
+        }
+        if ($type === GoogleCalendarEventType::Pickup) {
+            return false;
+        }
+        // A return mapping created while historical Active still receives its
+        // current completion status. A newly imported Completed has no mapping.
+        if ($this->mapping($booking, $type) !== null) {
+            return true;
+        }
+        if ($booking->bookingStatus() === BookingStatus::Completed) {
+            return false;
+        }
+        $date = $booking->ends_on->format('Y-m-d');
+        $time = $booking->return_time;
+        $end = CarbonImmutable::parse($date.' '.($time ?? '23:59:59'), 'Asia/Bangkok');
+
+        return $end->gte(CarbonImmutable::now('Asia/Bangkok'));
+    }
+
     private function deleteBoth(Booking $booking, ?string $requestId): void
     {
         foreach (GoogleCalendarEventType::cases() as $eventType) {
             $mapping = $this->mapping($booking, $eventType);
-            $calendarId = $mapping === null ? $this->calendarId($eventType) : $mapping->calendar_id;
+            $calendarId = ($mapping === null ? null : $mapping->calendar_id) ?? $this->calendarId($eventType);
+            if ($calendarId === null) {
+                $this->defer($booking, $eventType);
+
+                continue;
+            }
             $this->outbox->delete($booking, $eventType, (string) $calendarId, $requestId);
         }
     }
@@ -179,17 +253,36 @@ class GoogleCalendarBookingSyncService
             ->first();
     }
 
-    private function calendarId(GoogleCalendarEventType $eventType): string
+    private function calendarId(GoogleCalendarEventType $eventType): ?string
     {
         $calendarId = config("google_calendar.calendars.{$eventType->value}");
 
         if (! is_string($calendarId) || trim($calendarId) === '') {
-            throw new GoogleCalendarOutboxException(
-                'calendar_id_not_configured',
-                "The Google Calendar ID for {$eventType->value} is not configured.",
-            );
+            return null;
         }
 
         return trim($calendarId);
+    }
+
+    /** Durable never-published intent. Expected configuration failure is not a booking failure. */
+    private function defer(Booking $booking, GoogleCalendarEventType $type): void
+    {
+        DB::transaction(function () use ($booking, $type): void {
+            Booking::query()->lockForUpdate()->findOrFail($booking->getKey());
+            $mapping = GoogleCalendarEvent::query()->where('booking_id', $booking->getKey())
+                ->where('event_type', $type->value)->lockForUpdate()->first();
+            if ($mapping instanceof GoogleCalendarEvent) {
+                if ($mapping->calendar_id !== null) {
+                    throw new \LogicException('A bound calendar mapping cannot become deferred.');
+                }
+                $mapping->forceFill(['sync_status' => GoogleCalendarSyncStatus::Failed->value,
+                    'last_error' => self::CONFIGURATION_ERROR])->save();
+
+                return;
+            }
+            GoogleCalendarEvent::query()->create(['booking_id' => $booking->getKey(), 'event_type' => $type->value,
+                'calendar_id' => null, 'sync_status' => GoogleCalendarSyncStatus::Failed->value,
+                'last_error' => self::CONFIGURATION_ERROR, 'last_requested_revision' => 0, 'last_applied_revision' => 0]);
+        }, 3);
     }
 }

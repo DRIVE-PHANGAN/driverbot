@@ -23,6 +23,7 @@ use App\Models\Vehicle;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class PendingRequestPolicyTest extends TestCase
@@ -41,6 +42,7 @@ class PendingRequestPolicyTest extends TestCase
         config()->set('notifications.telegram.admin_chat_id', '-100500');
         $this->travelTo(CarbonImmutable::parse('2026-08-01 10:00', 'Asia/Bangkok'));
         $this->seed();
+        PricingCalendarSetup::activate();
         $this->vehicle = Vehicle::factory()->create(['is_active' => true, 'is_visible_for_booking' => true]);
         $this->admin = User::factory()->create();
         $this->customer = Customer::factory()->create();
@@ -194,6 +196,7 @@ class PendingRequestPolicyTest extends TestCase
         return app(BookingService::class)->create(new CreateBookingData(
             customerId: $this->customer->id, vehicleId: $this->vehicle->id,
             startsOn: $start, endsOn: $end, source: BookingSource::AdminManual,
+            rentalPolicyOverride: true, rentalPolicyOverrideReason: 'Synthetic pending expiry/legacy period fixture',
         ), BookingActor::admin($this->admin->id));
     }
 }

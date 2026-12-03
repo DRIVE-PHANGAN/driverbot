@@ -14,6 +14,9 @@ class BotQuoteRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'quote_mode' => ['sometimes', 'in:provisional,final'],
+            'pickup_time' => ['required_unless:quote_mode,provisional', 'nullable', 'date_format:H:i'],
+            'return_time' => ['required_unless:quote_mode,provisional', 'nullable', 'date_format:H:i'],
             'vehicle_id' => ['required', 'integer', 'exists:vehicles,id'],
             'starts_on' => ['required', 'date_format:Y-m-d'],
             'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],

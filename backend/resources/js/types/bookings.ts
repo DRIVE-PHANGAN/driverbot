@@ -18,11 +18,47 @@ export type BookingSource =
     | 'admin_manual'
     | 'website';
 
+export type BookingExtensionContext = {
+    base_snapshot: {
+        id: number;
+        version: number;
+        final_total: number;
+        total_days: number;
+        currency: string;
+    };
+    previous: {
+        ends_on: string;
+        return_time: string | null;
+        status: BookingStatus;
+    };
+    expected_state: string;
+};
+export type BookingExtension = {
+    id: number;
+    base_price_snapshot_id: number;
+    result_price_snapshot_id: number;
+    previous_total: number;
+    surcharge: number;
+    new_total: number;
+    added_days: number;
+    total_days: number;
+    currency: string;
+    previous_ends_on: string;
+    previous_return_time: string | null;
+    ends_on: string;
+    return_time: string | null;
+    reason: string;
+    created_at: string;
+    actor: { id: number | null; name: string };
+};
+
 export type BookingPrice = {
+    total_days?: number;
     final_total: number;
     calculated_total: string;
     currency: string;
     pricing_source: string;
+    extension?: BookingExtension | null;
 };
 
 export type BookingListItem = {
@@ -34,6 +70,13 @@ export type BookingListItem = {
         name: string;
         phone: string | null;
         telegram: string | null;
+        contacts?: Array<{
+            type: string;
+            value: string;
+            verified: boolean;
+            source?: string;
+        }>;
+        preferred_contact_channel?: string | null;
     };
     vehicle: {
         id: number;
@@ -47,10 +90,10 @@ export type BookingListItem = {
     return_time: string | null;
     total_days: number;
     price: BookingPrice | null;
-    documents_count: number;
+    documents_count?: number;
     client_comment: string | null;
-    admin_note: string | null;
-    deposit_note: string | null;
+    admin_note?: string | null;
+    deposit_note?: string | null;
     created_at: string | null;
     updated_at: string | null;
 };
@@ -80,6 +123,33 @@ export type PriceBreakdownItem = {
     anchor_days: number;
     daily_rate: string;
     subtotal: string;
+    calculation?: {
+        algorithm: 'calculator-v2' | 'calculator-v3';
+        start_date: string;
+        end_date: string;
+        months: number;
+        days: number;
+        season: string;
+        season_days: Record<string, number>;
+        tied_seasons: string[];
+        monthly_rate: number;
+        subtotal: number;
+        manual_total: boolean;
+        base_total: number;
+        total_override: number | null;
+        remainder_days?: number;
+        monthly_proration_days?: number;
+        automatic_blocks?: Array<{
+            start_date: string;
+            end_date: string;
+            months: number;
+            days: number;
+            season: string;
+            subtotal: number;
+            monthly_rate: number;
+            monthly_proration_days?: number;
+        }>;
+    };
 };
 
 export type PriceQuote = {
@@ -108,6 +178,16 @@ export type BookingPriceSnapshot = BookingPrice & {
 };
 
 export type BookingDetail = BookingListItem & {
+    passport_held_as_deposit: boolean;
+    incident_amount_thb: string | null;
+    incident_reason: string | null;
+    extension_context?: BookingExtensionContext | null;
+    extensions?: BookingExtension[];
+    vehicle_photos?: Array<{ id: number; url: string; alt: string }>;
+    completed_at?: string | null;
+    completion_history_id?: number | null;
+    completion_is_early?: boolean;
+    planned_return?: { date: string; at: string | null; timezone: string };
     vehicle_photo_url: string | null;
     details_version: number;
     payments: Record<
@@ -152,6 +232,7 @@ export type BookingDetail = BookingListItem & {
     }>;
     actions: Record<
         | 'approve'
+        | 'reject'
         | 'activate'
         | 'complete'
         | 'cancel'
@@ -161,5 +242,23 @@ export type BookingDetail = BookingListItem & {
         | 'recalculate_price'
         | 'override_price',
         boolean
-    >;
+    > & { restore_completion?: boolean; extend?: boolean };
 };
+
+export type BookingReviewDetail = BookingListItem &
+    Pick<
+        BookingDetail,
+        | 'pending_expires_at'
+        | 'options'
+        | 'cancellation_reason'
+        | 'actions'
+        | 'extension_context'
+        | 'extensions'
+    > & {
+        status_history: Array<
+            Pick<
+                BookingDetail['status_history'][number],
+                'from_status' | 'to_status' | 'reason' | 'created_at'
+            >
+        >;
+    };

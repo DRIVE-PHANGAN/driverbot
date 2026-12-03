@@ -3,8 +3,10 @@
 namespace App\Http\Requests\Settings;
 
 use App\Concerns\ProfileValidationRules;
+use App\Domain\Website\WebsitePreviewAdminProfile;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ProfileUpdateRequest extends FormRequest
 {
@@ -17,6 +19,11 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->profileRules($this->user()->id);
+        $rules = $this->profileRules($this->user()->id);
+        if (app(WebsitePreviewAdminProfile::class)->identityLocked($this->user('web'))) {
+            $rules['email'][] = Rule::in([$this->user('web')->email]);
+        }
+
+        return $rules;
     }
 }

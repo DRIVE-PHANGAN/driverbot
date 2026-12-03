@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Availability\Presenters\AdminTimelinePresenter;
+use App\Domain\Availability\Queries\AdminTimelineQuery;
 use App\Domain\Availability\Services\MaintenanceService;
 use App\Domain\Bookings\Data\BookingActor;
 use App\Domain\Bookings\Data\CreateBookingData;
@@ -24,6 +26,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class AdminTimelineTest extends TestCase
@@ -58,6 +61,7 @@ class AdminTimelineTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-08-01 10:00:00', 'Asia/Bangkok'));
 
         $this->seed();
+        PricingCalendarSetup::activate();
         $this->bookings = app(BookingService::class);
         $this->maintenance = app(MaintenanceService::class);
         $this->admin = User::factory()->create();
@@ -405,6 +409,34 @@ class AdminTimelineTest extends TestCase
         $this->assertSame($customerCount, Customer::query()->count());
     }
 
+    public function test_exact_midnight_return_is_outside_next_day_window_but_noon_is_partial_and_maintenance_full(): void
+    {
+        $actor = BookingActor::admin($this->admin->id);
+        foreach ([[$this->freeVehicle, '00:00'], [$this->car, '12:00']] as [$vehicle, $time]) {
+            $this->bookings->create(new CreateBookingData(customerId: $this->customer->id, vehicleId: $vehicle->id,
+                startsOn: '2026-08-10', endsOn: '2026-08-13', pickupTime: '12:00', returnTime: $time,
+                source: BookingSource::AdminManual, initialStatus: BookingStatus::Approved), $actor);
+        }
+        $query = app(AdminTimelineQuery::class);
+        $filters = ['starts_on' => '2026-08-13', 'ends_on' => '2026-08-13', 'vehicle_id' => $this->freeVehicle->id];
+        $midnight = $query->get([...$filters, 'available_only' => true]);
+        $this->assertSame([$this->freeVehicle->id], $midnight['vehicles']->modelKeys());
+        $this->assertCount(0, $midnight['occupancies']);
+        $this->assertCount(0, $midnight['blockingOccupancies']);
+        $partial = $query->get([...$filters, 'vehicle_id' => $this->car->id]);
+        $presenter = app(AdminTimelinePresenter::class);
+        $projection = $presenter->present($partial['vehicles'], $partial['occupancies'], $partial['blockingOccupancies'], '2026-08-13', '2026-08-13');
+        $this->assertSame([0], $projection['rows'][0]['partial_day_indices']);
+        $this->assertSame([], $projection['rows'][0]['blocked_ranges']);
+        $this->assertCount(1, $projection['rows'][0]['occupancies']);
+        $this->maintenance->create($this->maintenanceVehicle->id, '2026-08-13', '2026-08-13', 'Whole-day service', $actor);
+        $maintenance = $query->get([...$filters, 'vehicle_id' => $this->maintenanceVehicle->id]);
+        $projection = $presenter->present($maintenance['vehicles'], $maintenance['occupancies'], $maintenance['blockingOccupancies'], '2026-08-13', '2026-08-13');
+        $this->assertSame([], $projection['rows'][0]['partial_day_indices']);
+        $this->assertSame([['start_index' => 0, 'span_days' => 1]], $projection['rows'][0]['blocked_ranges']);
+        $this->assertCount(0, $query->get([...$filters, 'vehicle_id' => $this->maintenanceVehicle->id, 'available_only' => true])['vehicles']);
+    }
+
     private function createBooking(
         Vehicle $vehicle,
         string $startsOn,
@@ -419,6 +451,8 @@ class AdminTimelineTest extends TestCase
                 endsOn: $endsOn,
                 source: BookingSource::AdminManual,
                 initialStatus: $status,
+                rentalPolicyOverride: true,
+                rentalPolicyOverrideReason: 'Synthetic timeline fixture with legacy short dates',
             ),
             BookingActor::admin($this->admin->id),
         );
@@ -464,6 +498,8 @@ class AdminTimelineTest extends TestCase
             'client_comment' => '',
             'admin_note' => '',
             'deposit_note' => '',
+            'rental_policy_override' => true,
+            'rental_policy_override_reason' => 'Synthetic short-slot timeline scenario',
         ];
     }
 

@@ -1,8 +1,11 @@
 <?php
 
 return [
-    // "local" simulates success without contacting Google; "google" calls the real Calendar API.
-    'driver' => env('GOOGLE_CALENDAR_DRIVER', 'local'),
+    // Explicit opt-in. Local is a test simulator, never the default/off mode.
+    'enabled' => (bool) env('GOOGLE_CALENDAR_ENABLED', false),
+    'driver' => env('GOOGLE_CALENDAR_DRIVER', 'disabled'),
+    'first_booking_id' => env('GOOGLE_CALENDAR_FIRST_BOOKING_ID'),
+    'include_booking_ids' => env('GOOGLE_CALENDAR_INCLUDE_BOOKING_IDS'),
     'calendars' => [
         'pickup' => env('GOOGLE_CALENDAR_PICKUP_ID'),
         'return' => env('GOOGLE_CALENDAR_RETURN_ID'),

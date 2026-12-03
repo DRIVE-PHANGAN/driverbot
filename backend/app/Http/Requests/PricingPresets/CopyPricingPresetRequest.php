@@ -13,6 +13,7 @@ class CopyPricingPresetRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255', Rule::unique('pricing_presets', 'name')],
             'source_version' => ['sometimes', 'required', 'integer', 'min:1'],
+            'calendar_revision' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
         ];
     }
 

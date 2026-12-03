@@ -27,9 +27,20 @@ defineOptions({
     },
 });
 
+const props = withDefaults(defineProps<{ previewIdentityLocked?: boolean }>(), {
+    previewIdentityLocked: false,
+});
 const page = usePage();
 const user = computed(() => page.props.auth.user);
-const { t } = useLocale();
+const { t, locale } = useLocale();
+const previewIdentityDescription = computed(() =>
+    locale.value === 'ru' ? 'Измените имя' : 'Update your name',
+);
+const previewIdentityNotice = computed(() =>
+    locale.value === 'ru'
+        ? 'У тестовых аккаунтов фиксированный email, удалить их нельзя. Имя и пароль можно изменить.'
+        : 'Test accounts keep a fixed email and cannot be deleted. You can change your name and password.',
+);
 </script>
 
 <template>
@@ -41,8 +52,21 @@ const { t } = useLocale();
         <Heading
             variant="small"
             title="Profile"
-            description="Update your name and email address"
+            :description="
+                props.previewIdentityLocked
+                    ? previewIdentityDescription
+                    : 'Update your name and email address'
+            "
         />
+
+        <p
+            v-if="props.previewIdentityLocked"
+            id="preview-identity-note"
+            class="text-sm text-muted-foreground"
+            data-preview-identity-notice
+        >
+            {{ previewIdentityNotice }}
+        </p>
 
         <Form
             v-bind="ProfileController.update.form()"
@@ -71,6 +95,12 @@ const { t } = useLocale();
                     class="mt-1 block w-full"
                     name="email"
                     :default-value="user.email"
+                    :readonly="props.previewIdentityLocked"
+                    :aria-describedby="
+                        props.previewIdentityLocked
+                            ? 'preview-identity-note'
+                            : undefined
+                    "
                     required
                     autocomplete="username"
                     :placeholder="t('Email address')"

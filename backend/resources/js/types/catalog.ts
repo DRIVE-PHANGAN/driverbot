@@ -1,3 +1,4 @@
+import type { VehicleSpecifications } from '@/lib/vehicleSpecifications';
 import type { PaginationLink } from './bookings';
 
 export type VehiclePhoto = {
@@ -68,12 +69,22 @@ export type PricingPresetSummary = {
     version: number;
 };
 
+export type PricingCalendarState = {
+    months: ('high' | 'middle' | 'low')[];
+    revision: string | null;
+    active: boolean;
+    error?: string | null;
+    message?: string;
+};
+
 export type PricingPreset = PricingPresetSummary & {
     sort_order?: number;
     linked_vehicles_count: number;
     linked_vehicle_ids: number[];
     prices: PricingPresetPrices;
     calculation_settings?: PricingCalculationSettings | null;
+    stored_season_calendar?: unknown;
+    calendar_revision?: string | null;
     created_at: string | null;
     updated_at: string | null;
 };
@@ -118,18 +129,19 @@ export type PricingFleetVehicle = {
     >;
 };
 
-export type VehicleDetail = VehicleListItem & {
-    description: string | null;
-    description_ru: string | null;
-    description_ua: string | null;
-    characteristics_text: string | null;
-    emoji: string | null;
-    pricing_profile: string | null;
-    pricing_preset: PricingPresetSummary | null;
-    pricing_revision: number;
-    photos: VehiclePhoto[];
-    pricing: Record<string, Record<string, VehiclePriceCell>>;
-};
+export type VehicleDetail = VehicleListItem &
+    Partial<VehicleSpecifications> & {
+        description: string | null;
+        description_ru: string | null;
+        description_ua: string | null;
+        characteristics_text: string | null;
+        emoji: string | null;
+        pricing_profile: string | null;
+        pricing_preset: PricingPresetSummary | null;
+        pricing_revision: number;
+        photos: VehiclePhoto[];
+        pricing: Record<string, Record<string, VehiclePriceCell>>;
+    };
 
 export type CategoryItem = {
     id: number;

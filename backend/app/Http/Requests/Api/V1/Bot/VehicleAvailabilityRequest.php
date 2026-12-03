@@ -11,8 +11,12 @@ class VehicleAvailabilityRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'quote_mode' => ['sometimes', 'in:provisional,final'],
+            'pickup_time' => ['required_unless:quote_mode,provisional', 'nullable', 'date_format:H:i'],
+            'return_time' => ['required_unless:quote_mode,provisional', 'nullable', 'date_format:H:i'],
             'start_date' => ['required', 'date_format:Y-m-d'],
             'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            'selected_starts_on' => ['nullable', 'date_format:Y-m-d'],
         ];
     }
 

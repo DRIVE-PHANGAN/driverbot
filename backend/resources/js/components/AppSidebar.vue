@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import {
     Bike,
+    Bot,
     CalendarRange,
     ClipboardList,
     Coins,
     LayoutDashboard,
     Users,
+    Globe,
 } from '@lucide/vue';
+import { computed, watch } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -19,9 +22,13 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    SidebarTrigger,
 } from '@/components/ui/sidebar';
+import { useSidebar } from '@/components/ui/sidebar/utils';
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
+import { useWebsiteCms } from '@/composables/useWebsiteCms';
+import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 
 const mainNavItems: NavItem[] = [
     {
@@ -54,7 +61,41 @@ const mainNavItems: NavItem[] = [
         href: '/customers',
         icon: Users,
     },
+    {
+        title: 'Bot texts',
+        href: '/settings/bot-texts',
+        icon: Bot,
+    },
 ];
+const page = usePage();
+const { isMobile, setOpenMobile } = useSidebar();
+watch(
+    () => page.url,
+    () => setOpenMobile(false),
+);
+watch(isMobile, (mobile) => {
+    if (!mobile) {
+        setOpenMobile(false);
+    }
+});
+const { canManage, canReviewBookings } = useAdminCapabilities();
+const visibleNavItems = computed(() =>
+    mainNavItems.filter(
+        (item) =>
+            canManage.value ||
+            (canReviewBookings.value && item.href === '/bookings'),
+    ),
+);
+const homeHref = computed(() => (canManage.value ? dashboard() : '/bookings'));
+const { ct } = useWebsiteCms();
+const websiteCms = computed(
+    () =>
+        (page.props.websiteCms as { can_manage?: boolean } | undefined)
+            ?.can_manage === true,
+);
+const websiteNav = computed<NavItem[]>(() => [
+    { title: ct('Website'), href: '/website/cards', icon: Globe },
+]);
 </script>
 
 <template>
@@ -63,16 +104,22 @@ const mainNavItems: NavItem[] = [
             <SidebarMenu>
                 <SidebarMenuItem>
                     <SidebarMenuButton size="lg" as-child>
-                        <Link :href="dashboard()">
+                        <Link :href="homeHref">
                             <AppLogo />
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>
+            <SidebarTrigger v-if="isMobile" class="justify-start" />
         </SidebarHeader>
 
-        <SidebarContent>
-            <NavMain :items="mainNavItems" />
+        <SidebarContent id="app-sidebar-navigation">
+            <NavMain :items="visibleNavItems" />
+            <NavMain
+                v-if="canManage && websiteCms"
+                :items="websiteNav"
+                :label="ct('Website')"
+            />
         </SidebarContent>
 
         <SidebarFooter>

@@ -1,6 +1,7 @@
 const {t, getCtxLang} = require("../utils/i18n");
 const {getInlineMainMenuKeyboard} = require("../utils/mainMenu");
 const {botScreenRenderer} = require("../services/botScreenRenderer");
+const {getBotText} = require("../services/botTexts");
 
 async function showMainMenu(ctx, langOverride, options = {}) {
   const lang = langOverride || getCtxLang(ctx);
@@ -11,7 +12,7 @@ async function showMainMenu(ctx, langOverride, options = {}) {
 
   return (options.renderer || botScreenRenderer).renderText(ctx, {
     screen: "main_menu",
-    text: t(lang, "menu_title"),
+    text: await getBotText(lang, "menu_title"),
     parseMode: "HTML",
     replyMarkup: getInlineMainMenuKeyboard(lang),
     returnContext: null,
@@ -72,7 +73,7 @@ async function handleMainMenuAction(ctx, action) {
   if (action === "about") {
     return botScreenRenderer.renderText(ctx, {
       screen: "about",
-      text: t(lang, "about_info"),
+      text: await getBotText(lang, "about_info"),
       parseMode: "HTML",
       replyMarkup: {
         inline_keyboard: [

@@ -10,12 +10,14 @@ use App\Domain\Pricing\Services\VehiclePricingService;
 use App\Domain\Pricing\ValueObjects\RentalPeriod;
 use App\Models\Category;
 use App\Models\PricingPreset;
+use App\Models\RentalPolicy;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehiclePriceTier;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class VehicleQuoteReadSnapshotTest extends TestCase
@@ -35,6 +37,7 @@ class VehicleQuoteReadSnapshotTest extends TestCase
             $this->assertSame(0, Artisan::call('migrate:fresh'));
         }
         $this->seed();
+        PricingCalendarSetup::activate();
         $this->admin = User::factory()->create();
         $this->category = Category::factory()->create();
         $this->preset = app(PricingPresetService::class)->create($this->data(100), $this->admin->id);
@@ -109,6 +112,7 @@ class VehicleQuoteReadSnapshotTest extends TestCase
 
     public function test_detached_manual_matrix_save_keeps_rules_and_is_used_by_a_stale_vehicle_quote(): void
     {
+        RentalPolicy::query()->updateOrCreate(['id' => 1], ['minimum_days' => 1]);
         app(PricingPresetService::class)->detach($this->vehicle, 1, $this->preset->id, 2, 'en');
         $updated = $this->data(700);
         app(VehiclePricingService::class)->replaceMatrix($this->vehicle, $updated['prices'], $this->enabled(), 3);

@@ -12,6 +12,7 @@ use App\Models\Vehicle;
 use App\Models\VehiclePriceTier;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class PostgresPricingPresetConcurrencyTest extends TestCase
@@ -103,6 +104,7 @@ class PostgresPricingPresetConcurrencyTest extends TestCase
     private function fixture(int $base): array
     {
         $this->seed();
+        PricingCalendarSetup::activate();
         $admin = User::factory()->create();
         $category = Category::factory()->create();
         $vehicle = Vehicle::factory()->create(['category_id' => $category->id]);

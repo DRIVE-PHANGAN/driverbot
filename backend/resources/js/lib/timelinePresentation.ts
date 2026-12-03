@@ -184,12 +184,18 @@ export function timelineMonthBands(
 }
 
 export function occupancyLanes<
-    T extends { id: number; start_index: number; span_days: number },
+    T extends { id: number | string; start_index: number; span_days: number },
 >(items: T[]): Array<T & { lane: number }> {
     const ends: number[] = [];
 
     return [...items]
-        .sort((a, b) => a.start_index - b.start_index || a.id - b.id)
+        .sort(
+            (a, b) =>
+                a.start_index - b.start_index ||
+                (typeof a.id === 'number' && typeof b.id === 'number'
+                    ? a.id - b.id
+                    : String(a.id).localeCompare(String(b.id))),
+        )
         .map((item) => {
             let lane = ends.findIndex((end) => end <= item.start_index);
 

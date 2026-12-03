@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\PricingPresets;
 
+use App\Domain\Pricing\Exceptions\PricingCalendarException;
 use App\Domain\Pricing\Exceptions\PricingPresetConflictException;
 use App\Domain\Pricing\Presenters\PricingPresetPresenter;
+use App\Domain\Pricing\Services\PricingCalendarAuthority;
 use App\Domain\Pricing\Services\PricingPresetService;
 use App\Domain\Pricing\Services\PricingSeasonCalendarService;
 use App\Domain\Shared\Services\AdminAuditService;
@@ -27,22 +29,28 @@ class PricingPresetController extends Controller
 
     public function index(Request $request, PricingPresetPresenter $presenter, PricingSeasonCalendarService $calendar): Response|JsonResponse
     {
-        $presets = PricingPreset::query()
-            ->with(['prices.season', 'vehicles:id,pricing_preset_id'])
-            ->orderBy('sort_order')->orderBy('name')
-            ->get()
-            ->map(fn (PricingPreset $preset): array => $presenter->present($preset))
-            ->values()
-            ->all();
+        try {
+            [$presets, $state] = DB::transaction(function () use ($presenter): array {
+                $models = PricingPreset::query()->orderBy('id')->sharedLock()->get();
+                $authority = app(PricingCalendarAuthority::class);
+                $state = $authority->snapshot(false);
 
-        if ($request->expectsJson()) {
-            return response()->json(['data' => $presets]);
+                return [$models->sortBy(fn ($preset) => sprintf('%010d:%s', $preset->sort_order, $preset->name))->map(fn ($preset) => $presenter->present($preset))->values()->all(), $authority->publicState($state)];
+            });
+        } catch (PricingCalendarException $exception) {
+            if ($request->expectsJson()) {
+                return $this->conflict($exception);
+            }
+
+            return Inertia::render('pricing-presets/Index', ['presets' => [], 'seasonCalendar' => [],
+                'calendarState' => ['months' => [], 'revision' => null, 'active' => false, 'error' => $exception->errorCode, 'message' => $exception->getMessage()]]);
         }
 
-        return Inertia::render('pricing-presets/Index', [
-            'presets' => $presets,
-            'seasonCalendar' => $calendar->current(),
-        ]);
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $presets, 'calendar' => $state]);
+        }
+
+        return Inertia::render('pricing-presets/Index', ['presets' => $presets, 'seasonCalendar' => $state['months'], 'calendarState' => $state]);
     }
 
     public function store(
@@ -67,6 +75,8 @@ class PricingPresetController extends Controller
 
                 return $preset;
             });
+        } catch (PricingCalendarException $exception) {
+            return $this->conflict($exception);
         } catch (UniqueConstraintViolationException) {
             $this->throwNameConflict($request);
         }
@@ -89,6 +99,7 @@ class PricingPresetController extends Controller
                     (int) $this->admin($request)->id,
                     $request->has('source_version') ? (int) $request->validated('source_version') : null,
                     $this->locale($request),
+                    (string) $request->validated('calendar_revision'),
                 );
                 $audit->record(
                     $this->admin($request),
@@ -103,7 +114,7 @@ class PricingPresetController extends Controller
 
                 return $preset;
             });
-        } catch (PricingPresetConflictException $exception) {
+        } catch (PricingPresetConflictException|PricingCalendarException $exception) {
             return $this->conflict($exception);
         } catch (UniqueConstraintViolationException) {
             $this->throwNameConflict($request);
@@ -145,7 +156,7 @@ class PricingPresetController extends Controller
 
                 return $preset;
             });
-        } catch (PricingPresetConflictException $exception) {
+        } catch (PricingPresetConflictException|PricingCalendarException $exception) {
             return $this->conflict($exception);
         } catch (UniqueConstraintViolationException) {
             $this->throwNameConflict($request);
@@ -154,10 +165,12 @@ class PricingPresetController extends Controller
         return response()->json(['data' => $presenter->present($preset)]);
     }
 
-    private function conflict(PricingPresetConflictException $exception): JsonResponse
+    private function conflict(PricingPresetConflictException|PricingCalendarException $exception): JsonResponse
     {
         return response()->json([
-            'error' => $exception->errorCode,
+            'error' => $exception instanceof PricingCalendarException
+                ? ['code' => $exception->errorCode, 'message' => $exception->getMessage()]
+                : $exception->errorCode,
             'message' => $exception->getMessage(),
             ...$exception->context,
         ], 409);

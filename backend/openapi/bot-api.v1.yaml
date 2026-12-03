@@ -20,6 +20,81 @@ tags:
   - name: Bookings
   - name: Documents
 paths:
+  /customer-auth/inspect:
+    post:
+      tags: [Customers]
+      operationId: inspectCustomerBrowserChallenge
+      description: Requires bot:write. Records the trusted Telegram actor for a browser challenge; does not sign in the browser or consume the challenge.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge, telegram_id]
+              properties:
+                challenge: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+                telegram_id: {type: string, pattern: '^[1-9][0-9]{0,19}$'}
+      responses:
+        '200':
+          description: The original browser origin and explicit confirmation details for the trusted private bot interaction.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [origin, confirmation_code, locale, expires_in]
+                    properties:
+                      origin: {type: string, format: uri}
+                      confirmation_code: {type: string, pattern: '^[A-F0-9]{6}$'}
+                      locale: {type: string, enum: [en, ru, uk]}
+                      expires_in: {type: integer, minimum: 0, maximum: 300}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {description: Customer bot sign-in is unavailable.}
+  /customer-auth/confirm:
+    post:
+      tags: [Customers]
+      operationId: confirmCustomerBrowserChallenge
+      description: Requires bot:write and the same trusted Telegram actor recorded by inspect. Confirmation alone does not create a browser session; the original browser must consume its own challenge.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge, telegram_id, confirmation_code]
+              properties:
+                challenge: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+                telegram_id: {type: string, pattern: '^[1-9][0-9]{0,19}$'}
+                confirmation_code: {type: string, pattern: '^[A-F0-9]{6}$'}
+      responses:
+        '200':
+          description: The challenge is confirmed for the original browser.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [origin, confirmed]
+                    properties:
+                      origin: {type: string, format: uri}
+                      confirmed: {type: boolean, const: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {description: Customer bot sign-in is unavailable.}
   /customers/me/terms:
     post:
       tags: [Customers]
@@ -238,10 +313,13 @@ paths:
     get:
       tags: [Catalog]
       operationId: listAvailableVehicles
-      description: Rental dates use the same rules as quote and booking creation; start cannot be in the past and the period is limited to 366 days by default.
+      description: Tomorrow or later in Asia/Bangkok; editable minimum (default 5 days) or category override. Final mode requires both actual times. Explicit provisional mode retains potential boundary-day candidates; no final availability promise.
       parameters:
         - $ref: '#/components/parameters/StartDate'
         - $ref: '#/components/parameters/EndDate'
+        - $ref: '#/components/parameters/QuoteMode'
+        - $ref: '#/components/parameters/PickupTime'
+        - $ref: '#/components/parameters/ReturnTime'
         - $ref: '#/components/parameters/VehicleType'
         - $ref: '#/components/parameters/CategoryId'
       responses:
@@ -278,6 +356,12 @@ paths:
         - $ref: '#/components/parameters/VehicleId'
         - $ref: '#/components/parameters/StartDate'
         - $ref: '#/components/parameters/EndDate'
+        - $ref: '#/components/parameters/QuoteMode'
+        - $ref: '#/components/parameters/PickupTime'
+        - $ref: '#/components/parameters/ReturnTime'
+        - in: query
+          name: selected_starts_on
+          schema: {type: string, format: date}
       responses:
         '200':
           description: Date-level availability over a maximum 93-day range.
@@ -297,7 +381,7 @@ paths:
     post:
       tags: [Pricing]
       operationId: quoteBooking
-      description: Calculates the authoritative price and returns current availability.
+      description: Calculates rental price. Default final mode requires both actual times; provisional mode is an explicitly labelled noon preview. Returns 409 when the global pricing calendar is not activated or inconsistent.
       requestBody:
         required: true
         content:
@@ -317,6 +401,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
         '429': {$ref: '#/components/responses/RateLimited'}
   /bookings:
@@ -440,6 +525,21 @@ components:
       bearerFormat: opaque
       description: Hashed, rotatable service token with route abilities.
   parameters:
+    QuoteMode:
+      in: query
+      name: quote_mode
+      schema: {type: string, enum: [provisional, final], default: final}
+      description: Before time selection explicitly request provisional. Final requires both actual times.
+    PickupTime:
+      in: query
+      name: pickup_time
+      schema: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+      description: Required in final mode, including when quote_mode is omitted.
+    ReturnTime:
+      in: query
+      name: return_time
+      schema: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+      description: Required in final mode, including when quote_mode is omitted.
     TelegramUserId:
       name: X-Telegram-User-ID
       in: header
@@ -591,9 +691,24 @@ components:
       properties:
         timezone: {type: string, example: Asia/Bangkok}
         currency: {type: string, example: THB}
-        terms_version: {type: string}
+        terms_version:
+          type: string
+          maxLength: 64
+          description: Version of the rental terms shown by the bot, including any published conditions overrides.
         pending_ttl_hours: {type: integer, minimum: 1}
         manager_telegram: {type: [string, 'null']}
+        bot_texts:
+          type: object
+          description: Published overrides by locale and message. Missing entries use the bot's bundled translations.
+          propertyNames: {enum: [ru, en, ua]}
+          additionalProperties:
+            type: object
+            propertyNames:
+              enum: [welcome_new, welcome_back, menu_title, conditions_info, about_info, support_info, support_call_text, support_faq_text, support_find_text]
+            additionalProperties:
+              type: string
+              maxLength: 4096
+              description: Plain text. Greetings may include the {name} variable.
     CustomerSyncRequest:
       type: object
       required: [telegram_id]
@@ -726,20 +841,53 @@ components:
         photos: {type: array, items: {$ref: '#/components/schemas/Photo'}}
     AvailabilityCalendar:
       type: object
-      required: [vehicle_id, start_date, end_date, available, unavailable_dates]
+      required: [vehicle_id, start_date, end_date, available, unavailable_dates, provisional_times, pickup_time, return_time, interval_semantics, day_availability, selected_starts_on]
       properties:
         vehicle_id: {type: integer}
         start_date: {type: string, format: date}
         end_date: {type: string, format: date}
         available: {type: boolean}
-        unavailable_dates: {type: array, uniqueItems: true, items: {type: string, format: date}}
+        unavailable_dates: {type: array, uniqueItems: true, description: Fully blocked physical dates only; partial boundary days are not wholly blocked., items: {type: string, format: date}}
+        selected_starts_on: {type: [string, 'null'], format: date}
+        provisional_times: {type: boolean}
+        pickup_time: {type: string}
+        return_time: {type: string}
+        interval_semantics: {type: string, const: half_open}
+        day_availability:
+          type: array
+          items: {$ref: '#/components/schemas/DayAvailability'}
+    DayAvailability:
+      type: object
+      required: [date, state, can_start, can_end, start_unavailable_reason, end_unavailable_reason]
+      properties:
+        date: {type: string, format: date}
+        state: {type: string, enum: [free, partial, busy]}
+        can_start: {type: boolean}
+        can_end: {type: [boolean, 'null']}
+        start_unavailable_reason: {type: [string, 'null']}
+        end_unavailable_reason: {type: [string, 'null']}
+
     QuoteRequest:
       type: object
       required: [vehicle_id, starts_on, ends_on]
+      allOf:
+        - if:
+            not:
+              required: [quote_mode]
+              properties:
+                quote_mode: {const: provisional}
+          then:
+            required: [pickup_time, return_time]
+            properties:
+              pickup_time: {type: string}
+              return_time: {type: string}
       properties:
+        quote_mode: {type: string, enum: [provisional, final], default: final}
+        pickup_time: {type: [string, 'null'], pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+        return_time: {type: [string, 'null'], pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         vehicle_id: {type: integer, minimum: 1}
-        starts_on: {type: string, format: date, description: Must not be before the current business date.}
-        ends_on: {type: string, format: date, description: Inclusive period; maximum 366 days by default.}
+        starts_on: {type: string, format: date, description: Must be tomorrow or later in Asia/Bangkok.}
+        ends_on: {type: string, format: date, description: 'Half-open physical period; public editable minimum (default 5 days) or category override, maximum 366 days by default.'}
     PriceBreakdown:
       type: object
       properties:
@@ -766,7 +914,11 @@ components:
         currency: {type: string}
         breakdown: {type: array, items: {$ref: '#/components/schemas/PriceBreakdown'}}
         missing_prices: {type: array, items: {type: object}}
-        available: {type: boolean}
+        available: {type: boolean, description: Availability at the returned basis times; provisional is not a final promise.}
+        provisional_times: {type: boolean}
+        pickup_time: {type: string}
+        return_time: {type: string}
+        interval_semantics: {type: string, const: half_open}
     CreateBookingsRequest:
       type: object
       required: [terms_accepted, terms_version, items]
@@ -781,7 +933,7 @@ components:
           items: {$ref: '#/components/schemas/CreateBookingItem'}
     CreateBookingItem:
       type: object
-      required: [client_reference, vehicle_id, starts_on, ends_on, helmets_quantity, delivery_required]
+      required: [client_reference, vehicle_id, starts_on, ends_on, pickup_time, return_time, helmets_quantity, delivery_required]
       allOf:
         - if:
             properties:
@@ -793,13 +945,13 @@ components:
       properties:
         client_reference: {type: string, maxLength: 100}
         vehicle_id: {type: integer, minimum: 1}
-        starts_on: {type: string, format: date, description: Must not be before the current business date.}
-        ends_on: {type: string, format: date, description: Inclusive period; maximum 366 days by default.}
-        pickup_time: {type: [string, 'null'], pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+        starts_on: {type: string, format: date, description: Must be tomorrow or later in Asia/Bangkok.}
+        ends_on: {type: string, format: date, description: 'Half-open physical period; public editable minimum (default 5 days) or category override, maximum 366 days by default.'}
+        pickup_time: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
         return_time:
-          type: [string, 'null']
+          type: string
           pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
-          description: When both times are provided, return must be at least one hour after pickup across the selected dates.
+          description: Actual times are required. The persisted global or category minimum applies; its default is 5 full days.
         helmets_quantity: {type: integer, minimum: 0, maximum: 4}
         delivery_required: {type: boolean}
         delivery_address: {type: [string, 'null'], maxLength: 2000, description: Required and non-blank when delivery is requested.}
@@ -835,6 +987,7 @@ components:
             calculated_total: {type: string}
             final_total: {type: integer}
             currency: {type: string}
+            extension: {$ref: '#/components/schemas/CustomerExtensionPrice'}
         options:
           type: object
           properties:
@@ -860,6 +1013,16 @@ components:
         pending_expires_at: {type: [string, 'null'], format: date-time}
         created_at: {type: [string, 'null'], format: date-time}
         updated_at: {type: [string, 'null'], format: date-time}
+    CustomerExtensionPrice:
+      type: [object, 'null']
+      description: Current agreement arithmetic only; no private administrator details.
+      properties:
+        previous_total: {type: integer}
+        surcharge: {type: integer, minimum: 0}
+        new_total: {type: integer}
+        added_days: {type: integer, minimum: 0}
+        total_days: {type: integer, minimum: 1}
+        currency: {type: string}
     BookingPayment:
       type: object
       required: [amount, currency, received, received_at]

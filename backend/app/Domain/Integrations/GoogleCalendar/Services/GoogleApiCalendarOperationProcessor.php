@@ -26,6 +26,10 @@ class GoogleApiCalendarOperationProcessor implements GoogleCalendarOperationProc
 
     public function process(GoogleCalendarOperationRequest $request, GoogleCalendarOperationContext $context): GoogleCalendarOperationResult
     {
+        if (! app(GoogleCalendarIntegrationState::class)->canProcess() || config('google_calendar.driver') !== 'google') {
+            throw GoogleCalendarProcessingException::permanent('Google Calendar API processing is not enabled/configured.');
+        }
+
         return $request->operation === GoogleCalendarOperation::Delete
             ? $this->delete($request, $context)
             : $this->upsert($request, $context);

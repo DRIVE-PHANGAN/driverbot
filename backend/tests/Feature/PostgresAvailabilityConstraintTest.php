@@ -50,6 +50,15 @@ class PostgresAvailabilityConstraintTest extends TestCase
         $this->assertSame(3, VehicleOccupancy::query()->where('vehicle_id', $vehicle->id)->count());
     }
 
+    public function test_overlapping_maintenance_intervals_remain_allowed(): void
+    {
+        $vehicle = Vehicle::factory()->create();
+        $this->occupy($vehicle, '2026-08-01', '2026-08-05', type: OccupancyType::Maintenance);
+        $this->occupy($vehicle, '2026-08-03', '2026-08-07', type: OccupancyType::Maintenance);
+
+        $this->assertSame(2, VehicleOccupancy::query()->where('vehicle_id', $vehicle->id)->count());
+    }
+
     public function test_booking_time_constraint_rejects_a_rental_shorter_than_one_hour(): void
     {
         try {
@@ -94,11 +103,15 @@ class PostgresAvailabilityConstraintTest extends TestCase
         }
     }
 
-    private function occupy(Vehicle $vehicle, string $startsOn, string $endsOn, bool $blocks = true): void
+    private function occupy(Vehicle $vehicle, string $startsOn, string $endsOn, bool $blocks = true, OccupancyType $type = OccupancyType::Booking): void
     {
+        $booking = $type === OccupancyType::Booking
+            ? Booking::factory()->create(['vehicle_id' => $vehicle->id, 'starts_on' => $startsOn, 'ends_on' => $endsOn])
+            : null;
         VehicleOccupancy::query()->create([
             'vehicle_id' => $vehicle->id,
-            'type' => OccupancyType::Maintenance,
+            'booking_id' => $booking?->id,
+            'type' => $type,
             'starts_on' => $startsOn,
             'ends_on' => $endsOn,
             'blocks_availability' => $blocks,

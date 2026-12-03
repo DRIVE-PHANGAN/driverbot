@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 
 @import 'tw-animate-css';
+@import './approved-runtime-utilities.css';
 
 /* Customer Timeline typography, served with the application (SIL OFL). */
 @font-face {
@@ -12,9 +13,22 @@
 }
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
 
 @custom-variant dark (&:is(.dark *));
+
+/* Preserve the public theme variables present in the accepted runtime CSS. */
+@layer theme {
+    :root,
+    :host {
+        --font-sans:
+            Instrument Sans, ui-sans-serif, system-ui, sans-serif,
+            'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+            'Noto Color Emoji';
+        --radius-md: calc(var(--radius) - 2px);
+        --radius-lg: var(--radius);
+        --blur-md: 12px;
+    }
+}
 
 @theme inline {
     --font-sans:
@@ -79,6 +93,18 @@
   color utility to any element that depends on these defaults.
 */
 @layer base {
+    /* Keep native numeric validation and keyboard stepping; hide only the browser chrome. */
+    input[type='number'] {
+        -moz-appearance: textfield;
+        appearance: textfield;
+    }
+
+    input[type='number']::-webkit-inner-spin-button,
+    input[type='number']::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
     *,
     ::after,
     ::before,

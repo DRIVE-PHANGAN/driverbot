@@ -72,7 +72,7 @@ test('scroll gestures cannot masquerade as ordinary taps', () => {
 test('mobile controls remain explicit, keyboard accessible and motion aware', async () => {
     const page = await readFile(new URL('../../resources/js/pages/timeline/Index.vue', import.meta.url), 'utf8');
     const info = await readFile(new URL('../../resources/js/components/timeline/TimelineVehicleInfo.vue', import.meta.url), 'utf8');
-    assert.match(page, /vehicleInfoOpen.value \|\| event.defaultPrevented/);
+    assert.match(page, /vehicleInfoOpen.value\s*\|\|\s*maintenanceSheetOpen.value\s*\|\|\s*event.defaultPrevented/);
     assert.match(page, /@pointercancel.capture="endPointerGesture"/);
     assert.match(page, /handleDateClick\(\s*\$event,\s*row,\s*date.date,\s*index,?\s*\)/);
     assert.match(page, /'Timeline zoom'/);

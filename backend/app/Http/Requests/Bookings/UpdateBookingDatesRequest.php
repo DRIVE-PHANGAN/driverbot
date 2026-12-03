@@ -18,6 +18,8 @@ class UpdateBookingDatesRequest extends FormRequest
             'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
             'pickup_time' => ['nullable', 'date_format:H:i'],
             'return_time' => ['nullable', 'date_format:H:i'],
+            'rental_policy_override' => ['sometimes', 'boolean'],
+            'rental_policy_override_reason' => ['nullable', 'required_if:rental_policy_override,true', 'string', 'max:1000'],
         ];
     }
 

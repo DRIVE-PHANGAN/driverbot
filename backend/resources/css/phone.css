@@ -1,0 +1,199 @@
+.booking-contacts {
+    display: grid;
+    gap: 24px;
+    min-width: 0;
+}
+.phone-entry {
+    display: grid;
+    grid-template-columns: minmax(130px, 0.45fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: end;
+    min-width: 0;
+}
+.phone-country {
+    position: relative;
+    min-width: 0;
+}
+.phone-country-label,
+.phone-search-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 500;
+}
+.phone-country-trigger {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line, #343538);
+    border-radius: 8px;
+    background: var(--control, #232427);
+    color: var(--text, #f4f3ef);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.phone-country-trigger [data-phone-country-selected] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.phone-entry > input {
+    min-width: 0;
+    width: 100%;
+    font-size: 16px;
+}
+.phone-country-panel {
+    position: fixed;
+    left: var(--phone-popover-left, 16px);
+    top: var(--phone-popover-top, 16px);
+    z-index: 25;
+    width: var(--phone-popover-width, min(340px, calc(100vw - 32px)));
+    padding: 12px;
+    border: 1px solid var(--line, #343538);
+    border-radius: 12px;
+    background: var(--panel, #141517);
+    color: var(--text, #f4f3ef);
+    box-shadow: 0 12px 36px #0006;
+    opacity: 0;
+    transform: translateY(-5px);
+    transition:
+        opacity 350ms var(--ease, ease),
+        transform 350ms var(--ease, ease);
+}
+.phone-country-panel[data-open] {
+    opacity: 1;
+    transform: translateY(0);
+}
+.phone-country-panel[hidden] {
+    display: none;
+}
+.phone-country-panel input[type='search'] {
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 8px;
+    font-size: 16px;
+}
+.phone-country-list {
+    max-height: min(270px, var(--phone-list-height, 270px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.phone-country-list button {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding: 10px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.phone-country-list button > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.phone-country-list button[hidden] {
+    display: none;
+}
+.phone-country-list button[aria-selected='true'] {
+    border-color: var(--orange, #ff6b0b);
+}
+.phone-country-list button[data-active],
+.phone-country-list button:hover {
+    background: var(--control, #232427);
+    color: var(--text, #f4f3ef);
+}
+.phone-country-code {
+    flex-shrink: 0;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+.phone-country-trigger:focus-visible,
+.phone-country-list button:focus-visible {
+    outline: 2px solid var(--orange, #ff6b0b);
+    outline-offset: 3px;
+}
+.phone-country-trigger,
+.phone-country-list button,
+.contact-channel-options label {
+    transition:
+        background-color 350ms ease,
+        color 350ms ease,
+        border-color 350ms ease,
+        box-shadow 350ms ease;
+}
+.contact-optional-fields,
+.contact-preferred {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.contact-optional-fields legend,
+.contact-preferred legend {
+    margin-bottom: 10px;
+    padding: 0;
+    font-size: 17px;
+    font-weight: 600;
+}
+.contact-channel-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.contact-channel-options label {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--line, #d5d9da);
+    border-radius: 8px;
+    cursor: pointer;
+}
+.contact-channel-options label:has(input:checked) {
+    border-color: var(--orange, #ff6b0b);
+    background: var(--control, #232427);
+    color: var(--text, #f4f3ef);
+}
+.contact-channel-options label:has(input:disabled) {
+    opacity: 0.5;
+    cursor: default;
+}
+.contact-channel-options input {
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    margin: 0;
+    accent-color: var(--orange, #ff6b0b);
+}
+@media (max-width: 360px) {
+    .phone-entry {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+    .phone-country-trigger {
+        max-width: 168px;
+        padding-inline: 8px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .phone-country-panel,
+    .phone-country-trigger,
+    .phone-country-list button,
+    .contact-channel-options label {
+        transition: none;
+    }
+}

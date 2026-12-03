@@ -12,6 +12,7 @@ use App\Models\Vehicle;
 use App\Models\VehiclePriceTier;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 abstract class BotApiTestCase extends TestCase
@@ -28,6 +29,7 @@ abstract class BotApiTestCase extends TestCase
 
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-08-09 11:00:00', 'Asia/Bangkok'));
         $this->seed();
+        PricingCalendarSetup::activate();
         $this->serviceClient = ServiceApiClient::query()->create([
             'name' => 'Feature test bot',
             'token_hash' => hash('sha256', $this->serviceToken),

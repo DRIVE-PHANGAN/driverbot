@@ -1,4 +1,5 @@
 const dayjs = require("dayjs");
+const {earliestPickupDate, earliestReturnDate} = require("../utils/customerRentalPolicy");
 const {createEmptyBooking, ensureBooking} = require("../services/bookingService");
 const {
   generateCalendarKeyboard,
@@ -11,7 +12,7 @@ const {getCtxLang, getCalendarLabels, getWeekdays, t} = require("../utils/i18n")
 const {botScreenRenderer} = require("../services/botScreenRenderer");
 
 async function showStartDateCalendar(ctx, booking, lang, options = {}) {
-  const displayDate = booking.startDate ? dayjs(booking.startDate) : dayjs();
+  const displayDate = booking.startDate ? dayjs(booking.startDate) : dayjs(earliestPickupDate());
   booking.startDate = null;
   booking.startTime = null;
   booking.endDate = null;
@@ -28,7 +29,7 @@ async function showStartDateCalendar(ctx, booking, lang, options = {}) {
         booking.selectedBikeId,
         db,
         getCalendarDisplayRange(booking.calendarYear, booking.calendarMonth)
-      )
+      , booking)
     : [];
   const keyboard = generateCalendarKeyboard(
     booking.calendarYear,
@@ -39,7 +40,8 @@ async function showStartDateCalendar(ctx, booking, lang, options = {}) {
       labels: getCalendarLabels(lang),
       weekdays: getWeekdays(lang),
       disablePast: true,
-      backAction: getCalendarBackAction(booking),
+      dateRole: booking.step === "select_end_date" ? "end" : "start",
+        backAction: getCalendarBackAction(booking),
     }
   );
 
@@ -78,7 +80,7 @@ async function showEndDateCalendar(ctx, booking, lang, options = {}) {
         booking.selectedBikeId,
         db,
         getCalendarDisplayRange(booking.calendarYear, booking.calendarMonth)
-      )
+      , booking)
     : [];
   const keyboard = generateCalendarKeyboard(
     booking.calendarYear,
@@ -88,9 +90,10 @@ async function showEndDateCalendar(ctx, booking, lang, options = {}) {
       lang,
       labels: getCalendarLabels(lang),
       weekdays: getWeekdays(lang),
-      minDate: booking.startDate,
+      minDate: earliestReturnDate(booking.startDate, booking.minimumRentalDays),
       selectedDate: booking.startDate,
-      backAction: getCalendarBackAction(booking),
+      dateRole: booking.step === "select_end_date" ? "end" : "start",
+        backAction: getCalendarBackAction(booking),
     }
   );
 
@@ -149,7 +152,7 @@ module.exports = async (ctx) => {
         booking.selectedBikeId,
         db,
         getCalendarDisplayRange(booking.calendarYear, booking.calendarMonth)
-      );
+      , booking);
     }
 
     const keyboard = generateCalendarKeyboard(
@@ -160,10 +163,11 @@ module.exports = async (ctx) => {
         lang,
         labels: getCalendarLabels(lang),
         weekdays: getWeekdays(lang),
-        minDate: booking.step === "select_end_date" ? booking.startDate : null,
+        minDate: booking.step === "select_end_date" ? earliestReturnDate(booking.startDate, booking.minimumRentalDays) : null,
         disablePast: booking.step !== "select_end_date",
         selectedDate:
           booking.step === "select_end_date" ? booking.startDate : null,
+        dateRole: booking.step === "select_end_date" ? "end" : "start",
         backAction: getCalendarBackAction(booking),
       }
     );

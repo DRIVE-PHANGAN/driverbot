@@ -1,0 +1,190 @@
+# Manual validation only. Artifact publication and deployment remain blocked.
+name: reconciled-release-candidate
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Reviewed immutable tag (release-YYYYMMDD.N)
+        required: true
+        type: string
+      reviewed_manifest_sha256:
+        description: SHA256 of the separately reviewed Vite manifest for this tag
+        required: true
+        type: string
+      reviewed_commit:
+        description: Exact reviewed 40-character commit for the release tag
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: release-candidate-${{ inputs.release_tag }}
+  cancel-in-progress: false
+jobs:
+  eligibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require accepted reconciled source
+        env:
+          SOURCE_READY: ${{ vars.RECONCILED_RELEASE_SOURCE_READY }}
+          APPROVED_REPOSITORY: ${{ vars.APPROVED_RELEASE_REPOSITORY }}
+          ACTUAL_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$SOURCE_READY" = true
+          test -n "$APPROVED_REPOSITORY"
+          test "$ACTUAL_REPOSITORY" = "$APPROVED_REPOSITORY"
+  compatibility:
+    needs: eligibility
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            php: '8.3'
+            node: '22'
+            postgres: '17'
+          - runner: ubuntu-26.04-arm
+            php: '8.5'
+            node: '24'
+            postgres: '18'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}-alpine
+        env:
+          POSTGRES_DB: drive_phangan_gcal_test
+          POSTGRES_USER: gcal_test
+          POSTGRES_PASSWORD: phangan_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U gcal_test -d drive_phangan_gcal_test"
+          --health-interval 10s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: ${{ inputs.release_tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Assert immutable reviewed source
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          REVIEWED_MANIFEST: ${{ inputs.reviewed_manifest_sha256 }}
+          REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          RELEASE_BRANCH: ${{ vars.RELEASE_BRANCH }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^release-[0-9]{8}\.[0-9]+$ ]]
+          [[ "$REVIEWED_MANIFEST" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$REVIEWED_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$REVIEWED_COMMIT"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
+          test -n "$RELEASE_BRANCH"
+          git merge-base --is-ancestor HEAD "refs/remotes/origin/$RELEASE_BRANCH"
+          git status --porcelain --untracked-files=all > "$RUNNER_TEMP/release-status" 2> "$RUNNER_TEMP/release-status-errors"
+          test ! -s "$RUNNER_TEMP/release-status"
+          test ! -s "$RUNNER_TEMP/release-status-errors"
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: gd, exif, fileinfo, pdo_pgsql, redis, mbstring, zip, intl, bcmath, pcntl, curl
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # existing repository pin
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Secret and history boundary
+        run: |
+          node --test scripts/check-secrets.test.js
+          node scripts/check-secrets.js
+          node scripts/check-sensitive-history.js
+          bash -n deploy/scripts/*.sh deploy/tests/*.sh
+          bash deploy/tests/release-hardening.test.sh
+      - name: Backend checks and frontend build
+        working-directory: backend
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          composer audit --locked --no-interaction
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npm run build
+          node ../scripts/check-build-graph.cjs > "$RUNNER_TEMP/build-graph.json"
+          composer ci:check
+      - name: Preserve Linux CMS image and shared-root boundary checks
+        working-directory: backend
+        run: |
+          php -r 'if (PHP_OS_FAMILY !== "Linux") { exit(1); } foreach (["gd", "exif", "fileinfo", "pdo_pgsql"] as $extension) { if (!extension_loaded($extension)) { exit(1); } } $gd = gd_info(); foreach (["JPEG Support", "PNG Support", "WebP Support"] as $feature) { if (empty($gd[$feature])) { exit(1); } }'
+          php artisan test --filter='WebsitePresentationFoundationTest::test_trusted_shared_storage_symlink_is_allowed_but_child_symlink_is_rejected' --fail-on-skipped
+      - name: Isolated PostgreSQL constraints, process races, and time zones
+        working-directory: backend
+        run: bash ../scripts/ci-postgres.sh '${{ job.services.postgres.id }}'
+      - name: Native auth and independent PostgreSQL process races
+        working-directory: backend
+        env:
+          APP_ENV: testing
+          DB_URL: ''
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: '5432'
+          DB_DATABASE: phangan_auth_native_race_test
+          DB_USERNAME: phangan_auth_native_race_test
+          DB_PASSWORD: isolated_auth_ci_only
+          DB_SSLMODE: disable
+          CUSTOMER_AUTH_PG_RACE: isolated-native-auth
+          GOOGLE_CALENDAR_ENABLED: 'false'
+          WEBSITE_BLOCK_OUTBOUND: 'true'
+          MAIL_MAILER: array
+          QUEUE_CONNECTION: sync
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+        run: bash ../scripts/ci-native-auth.sh '${{ job.services.postgres.id }}'
+
+      - name: Bot offline checks (no Telegram polling or provider calls)
+        working-directory: bot
+        env:
+          REDIS_URL: redis://127.0.0.1:6379/1
+        run: |
+          npm ci
+          npm audit --omit=dev
+          npm run check:syntax
+          npm test
+          npm run check:translations
+          npm run check:laravel-mode
+          npm run check:redis-session
+      - name: Preserve locked Linux production bot dependency proof
+        working-directory: backend
+        run: |
+          npm_home="$(mktemp -d)"
+          : > "$npm_home/user.npmrc"
+          : > "$npm_home/global.npmrc"
+          run_npm() {
+            env -i PATH="$PATH" HOME="$npm_home" NODE_ENV=production npm --prefix ../bot \
+              --cache "$npm_home/cache" --userconfig="$npm_home/user.npmrc" --globalconfig="$npm_home/global.npmrc" \
+              --registry=https://registry.npmjs.org --fund=false --update-notifier=false "$@"
+          }
+          run_npm ci --omit=dev --ignore-scripts --no-audit
+          run_npm audit --omit=dev
+          run_npm ls --omit=dev --all
+          php ../ops/pricing-20261031/check-bot-runtime.php
+      - name: ARM release build boundary
+        if: matrix.postgres == '18'
+        env:
+          EXPECTED_MANIFEST: ${{ inputs.reviewed_manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          test "$(sha256sum backend/public/build/manifest.json | cut -d' ' -f1)" = "$EXPECTED_MANIFEST"
+          echo 'Compatibility/build checks complete. Runtime artifact assembly and target promotion remain intentionally separate.'
+# No SSH credentials or deploy step. See CI-AND-ARTIFACT-CONTRACT.md before
+# enabling packaging, staging or production promotion. A successful check job
+# is NOT proof of a staged or deployed release.

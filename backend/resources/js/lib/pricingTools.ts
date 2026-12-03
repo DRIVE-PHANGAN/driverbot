@@ -14,6 +14,28 @@ export const pricingSeasonLabels = {
     middle: 'Middle season',
     low: 'Low season',
 } as const;
+// PHP serializes an empty associative map as []. Normalize before cloning:
+// string-key overrides on an Array are neither deep-watched nor JSON serialized.
+export function clonePricingSettings(
+    settings: PricingCalculationSettings,
+): PricingCalculationSettings;
+export function clonePricingSettings(
+    settings: PricingCalculationSettings | null | undefined,
+): PricingCalculationSettings | null;
+export function clonePricingSettings(
+    settings: PricingCalculationSettings | null | undefined,
+): PricingCalculationSettings | null {
+    if (settings === null || settings === undefined) {
+        return null;
+    }
+
+    return JSON.parse(
+        JSON.stringify({
+            ...settings,
+            dayOverrides: { ...settings.dayOverrides },
+        }),
+    ) as PricingCalculationSettings;
+}
 export function defaultPricingSettings(): PricingCalculationSettings {
     return {
         algorithm: 'calculator-v1',
@@ -99,13 +121,33 @@ export function pricingCsrfHeaders(): Record<string, string> {
           ? { 'X-XSRF-TOKEN': decodeURIComponent(cookie) }
           : {};
 }
+export class PricingRequestError extends Error {
+    readonly status: number;
+    readonly fields: Record<string, string[]>;
+    readonly details: Record<string, unknown>;
+    constructor(
+        message: string,
+        status: number,
+        fields: Record<string, string[]>,
+        details: Record<string, unknown>,
+    ) {
+        super(message);
+        this.name = 'PricingRequestError';
+        this.status = status;
+        this.fields = fields;
+        this.details = details;
+    }
+}
+
 export async function pricingRequest(
     url: string,
     method = 'GET',
     data?: unknown,
+    signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
     const response = await fetch(url, {
         method,
+        signal,
         credentials: 'same-origin',
         headers: {
             Accept: 'application/json',
@@ -121,10 +163,13 @@ export async function pricingRequest(
             .flat()
             .join(' ');
 
-        throw new Error(
+        throw new PricingRequestError(
             details ||
                 result.message ||
                 'Could not complete pricing operation.',
+            response.status,
+            result.errors ?? {},
+            result,
         );
     }
 

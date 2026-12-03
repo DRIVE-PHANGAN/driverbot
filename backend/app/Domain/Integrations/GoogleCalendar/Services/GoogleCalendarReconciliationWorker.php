@@ -41,7 +41,7 @@ class GoogleCalendarReconciliationWorker
 
     public function claimNext(): ?GoogleCalendarReconciliationClaim
     {
-        if (! app(GoogleCalendarConfiguration::class)->ready()) {
+        if (! app(GoogleCalendarIntegrationState::class)->canProcess()) {
             return null;
         }
         $driver = DB::getDriverName();
@@ -49,6 +49,12 @@ class GoogleCalendarReconciliationWorker
         return DB::transaction(function () use ($driver): ?GoogleCalendarReconciliationClaim {
             $now = now();
             $query = GoogleCalendarReconciliation::query()
+                ->whereNotExists(function ($query): void {
+                    $query->selectRaw('1')->from('google_calendar_events as unbound_calendar')
+                        ->whereColumn('unbound_calendar.booking_id', 'google_calendar_reconciliations.booking_id')
+                        ->whereColumn('unbound_calendar.event_type', 'google_calendar_reconciliations.event_type')
+                        ->whereNull('unbound_calendar.calendar_id');
+                })
                 ->whereColumn('requested_generation', '>', 'completed_generation')
                 ->where('available_at', '<=', $now)
                 ->where(function (Builder $lease): void {
@@ -79,7 +85,7 @@ class GoogleCalendarReconciliationWorker
                 $mappingQuery->lockForUpdate();
             }
             $mapping = $mappingQuery->first();
-            if (! $mapping instanceof GoogleCalendarEvent
+            if (! $mapping instanceof GoogleCalendarEvent || ! is_string($mapping->calendar_id) || trim($mapping->calendar_id) === ''
                 || ($mapping->sync_lease_token !== null && $mapping->sync_locked_until?->isFuture())) {
                 return null;
             }
@@ -144,7 +150,7 @@ class GoogleCalendarReconciliationWorker
 
     public function processClaim(GoogleCalendarReconciliationClaim $claim): bool
     {
-        if (! app(GoogleCalendarConfiguration::class)->ready()) {
+        if (! app(GoogleCalendarIntegrationState::class)->canProcess()) {
             return false;
         }
         $request = DB::transaction(function () use ($claim): GoogleCalendarOperationRequest|string|null {
@@ -152,6 +158,9 @@ class GoogleCalendarReconciliationWorker
             $mapping = GoogleCalendarEvent::query()->where('booking_id', $claim->bookingId)->where('event_type', $claim->eventType)->lockForUpdate()->first();
             $row = GoogleCalendarReconciliation::query()->lockForUpdate()->find($claim->reconciliationId);
             if (! $this->owns($row, $mapping, $claim)) {
+                return null;
+            }
+            if (! is_string($mapping->calendar_id) || trim($mapping->calendar_id) === '') {
                 return null;
             }
             if (! $booking instanceof Booking) {

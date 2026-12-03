@@ -15,6 +15,8 @@ const bot = new Bot(process.env.BOT_TOKEN);
 
 if (isLaravelMode()) {
   bot.use(require("./middlewares/redisSessionStorage"));
+  // Website login must bypass customer sync and ordinary booking/registration resets.
+  bot.use(require("./middlewares/customerWebLogin"));
   bot.use(require("./middlewares/backendContext"));
 } else {
   bot.use(attachDb);
@@ -69,6 +71,10 @@ bot.callbackQuery(
     "book:options:helmets:+",
     "book:options:helmets:-",
     "book:options:delivery",
+    "book:options:delivery:pickup",
+    "book:options:delivery:required",
+    "book:options:delivery:back",
+    "book:options:continue",
     "book:options:address",
     "book:options:notes",
     "book:options:time_start",
@@ -107,14 +113,16 @@ bot.callbackQuery(
   /^support:(call|faq|find|back.*)$/,
   require("./handlers/support").handleSupportAction
 );
+const conditions = require("./handlers/conditions");
 bot.callbackQuery(
   [
     "conditions:open",
     "conditions:accept",
+    conditions.VERSIONED_ACCEPT_ACTION,
     "conditions:accept_toggle",
     "conditions:back",
   ],
-  require("./handlers/conditions").handleConditionsAction
+  conditions.handleConditionsAction
 );
 bot.callbackQuery(
   [

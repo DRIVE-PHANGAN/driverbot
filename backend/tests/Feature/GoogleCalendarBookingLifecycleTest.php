@@ -28,6 +28,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class GoogleCalendarBookingLifecycleTest extends TestCase
@@ -45,6 +46,7 @@ class GoogleCalendarBookingLifecycleTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['google_calendar.enabled' => true, 'google_calendar.driver' => 'local']);
         config()->set('google_calendar.calendars.pickup', 'test-pickup-calendar');
         config()->set('google_calendar.calendars.return', 'test-return-calendar');
         $this->travelTo(CarbonImmutable::parse('2026-08-01 10:00:00', 'Asia/Bangkok'));
@@ -53,6 +55,7 @@ class GoogleCalendarBookingLifecycleTest extends TestCase
         $this->customer = Customer::factory()->create();
         $this->vehicle = $this->makeVehicle();
         $this->admin = User::factory()->create();
+        PricingCalendarSetup::activate($this->admin);
         $this->addOneDayPrice($this->vehicle);
     }
 
@@ -71,7 +74,8 @@ class GoogleCalendarBookingLifecycleTest extends TestCase
         $booking = $this->createBooking();
 
         $this->assertSame(BookingStatus::Pending, $booking->bookingStatus());
-        $this->assertDatabaseCount('google_calendar_events', 0);
+        $this->assertDatabaseCount('google_calendar_events', 2);
+        $this->assertSame(2, GoogleCalendarEvent::query()->whereNull('calendar_id')->count());
         $this->assertDatabaseCount('google_calendar_outbox', 0);
     }
 
@@ -92,14 +96,14 @@ class GoogleCalendarBookingLifecycleTest extends TestCase
         $this->assertQueuedEvent($booking, GoogleCalendarEventType::ReturnEvent, GoogleCalendarOperation::Upsert, 2);
     }
 
-    public function test_approved_to_active_does_not_queue_calendar_operations(): void
+    public function test_approved_to_active_updates_actual_calendar_status(): void
     {
         $booking = $this->createBooking(BookingStatus::Approved);
         $this->bookings->activate($booking, BookingActor::admin($this->admin->id), 'activate-request');
 
-        $this->assertSame(2, GoogleCalendarOutbox::query()->count());
-        $this->assertSame(1, (int) $this->revision($booking, GoogleCalendarEventType::Pickup));
-        $this->assertSame(1, (int) $this->revision($booking, GoogleCalendarEventType::ReturnEvent));
+        $this->assertSame(4, GoogleCalendarOutbox::query()->count());
+        $this->assertSame(2, (int) $this->revision($booking, GoogleCalendarEventType::Pickup));
+        $this->assertSame(2, (int) $this->revision($booking, GoogleCalendarEventType::ReturnEvent));
     }
 
     #[DataProvider('dateChangeCases')]
@@ -267,7 +271,7 @@ class GoogleCalendarBookingLifecycleTest extends TestCase
         $this->bookings->complete($active, BookingActor::admin($this->admin->id));
 
         $this->assertSame(BookingStatus::Completed, $booking->fresh()->bookingStatus());
-        $this->assertSame(2, GoogleCalendarOutbox::query()->where('booking_id', $booking->id)->count());
+        $this->assertSame(6, GoogleCalendarOutbox::query()->where('booking_id', $booking->id)->count());
         $this->assertDatabaseMissing('google_calendar_outbox', [
             'booking_id' => $booking->id,
             'operation' => GoogleCalendarOperation::Delete->value,

@@ -19,6 +19,15 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
+            adminCapabilities?: {
+                manage: boolean;
+                create_bookings?: boolean;
+                quote_for_admin?: boolean;
+                manual_price_on_create?: boolean;
+                extend_bookings?: boolean;
+                review_bookings: boolean;
+                override_rental_policy: boolean;
+            };
             [key: string]: unknown;
         };
     }

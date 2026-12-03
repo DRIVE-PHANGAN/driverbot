@@ -102,6 +102,7 @@ module.exports = async (ctx) => {
   }
 
   if (step === "waiting_for_delivery_address") {
+    if (!ctx.message?.text?.trim()) return;
     const booking = ctx.session.booking || {};
     booking.deliveryAddress = ctx.message?.text || "";
     ctx.session.booking = booking;
@@ -112,8 +113,8 @@ module.exports = async (ctx) => {
     ctx.session.step = null;
     ctx.session.scenario = null;
     const lang = getCtxLang(ctx);
-    const {sendOptions} = require("./book_options");
-    return sendOptions(ctx, lang, {
+    const {sendDeliveryOptions} = require("./book_options");
+    return sendDeliveryOptions(ctx, lang, {
       notice: t(lang, "booking_options_address_saved"),
       navigationMode: "back",
     });

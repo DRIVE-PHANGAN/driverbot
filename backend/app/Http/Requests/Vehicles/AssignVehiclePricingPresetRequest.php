@@ -10,6 +10,7 @@ class AssignVehiclePricingPresetRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'calendar_revision' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
             'preset_id' => ['required', 'integer', 'exists:pricing_presets,id'],
             'preset_version' => ['required', 'integer', 'min:1'],
             'expected_pricing_preset_id' => ['nullable', 'integer', 'exists:pricing_presets,id'],

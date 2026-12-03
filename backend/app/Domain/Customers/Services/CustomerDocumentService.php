@@ -2,6 +2,7 @@
 
 namespace App\Domain\Customers\Services;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\CustomerDocument;
@@ -21,6 +22,8 @@ class CustomerDocumentService
         User $admin,
         ?Booking $booking = null,
     ): CustomerDocument {
+        app(AdminCapabilityAuthorizer::class)->assert($admin->id);
+
         return $this->storeDocument($customer, $file, $type, 'admin', $admin->id, $booking);
     }
 

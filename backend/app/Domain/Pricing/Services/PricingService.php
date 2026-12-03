@@ -2,12 +2,13 @@
 
 namespace App\Domain\Pricing\Services;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
+use App\Domain\Bookings\Services\CustomerRentalPolicy;
 use App\Domain\Pricing\Data\PriceBreakdownItem;
 use App\Domain\Pricing\Data\PriceQuote;
 use App\Domain\Pricing\Enums\PricingTier;
 use App\Domain\Pricing\Exceptions\PricingException;
 use App\Domain\Pricing\ValueObjects\RentalPeriod;
-use App\Models\PricingSeasonMonth;
 use App\Models\RentalPolicy;
 use App\Models\Vehicle;
 use App\Models\VehiclePriceTier;
@@ -15,8 +16,17 @@ use Brick\Math\BigRational;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\DB;
 
+/** @phpstan-import-type CalendarState from PricingCalendarAuthority */
 class PricingService
 {
+    public function quoteCustomer(Vehicle $vehicle, RentalPeriod $period, ?string $pickupTime = null, ?string $returnTime = null): PriceQuote
+    {
+        app(CustomerRentalPolicy::class)->assertAllowed($vehicle, $period, $pickupTime, $returnTime);
+
+        return $this->quote($vehicle, $period);
+    }
+
+    /** Price calculation is also used for historical records; admission is quoteCustomer(). */
     public function quote(Vehicle $vehicle, RentalPeriod $period, bool $requireBookable = true): PriceQuote
     {
         return DB::transaction(function () use ($vehicle, $period, $requireBookable): PriceQuote {
@@ -25,11 +35,22 @@ class PricingService
             // so acquiring one after this vehicle would invert their order.
             $snapshot = Vehicle::query()->whereKey($vehicle->getKey())->sharedLock()->firstOrFail();
 
-            return $this->quoteSnapshot($snapshot, $period, $requireBookable);
+            return $this->quoteSnapshot($snapshot, $period, $requireBookable, true);
         });
     }
 
-    private function quoteSnapshot(Vehicle $vehicle, RentalPeriod $period, bool $requireBookable): PriceQuote
+    /** Full-admin calculations may describe an exception or an existing historical period. */
+    public function quoteForPolicyOverride(Vehicle $vehicle, RentalPeriod $period, int $adminId): PriceQuote
+    {
+        return DB::transaction(function () use ($vehicle, $period, $adminId): PriceQuote {
+            app(AdminCapabilityAuthorizer::class)->assert($adminId, 'quote_for_admin');
+            $snapshot = Vehicle::query()->whereKey($vehicle->getKey())->sharedLock()->firstOrFail();
+
+            return $this->quoteSnapshot($snapshot, $period, false, false);
+        });
+    }
+
+    private function quoteSnapshot(Vehicle $vehicle, RentalPeriod $period, bool $requireBookable, bool $enforceMinimum): PriceQuote
     {
         if ($vehicle->archived_at !== null || ! $vehicle->is_active || ($requireBookable && ! $vehicle->is_visible_for_booking)) {
             throw new PricingException('vehicle_hidden', 'Vehicle is not available for booking.', [
@@ -39,19 +60,21 @@ class PricingService
 
         $policy = RentalPolicy::query()->find(1);
         $minimumDays = $policy?->minimumFor($vehicle->category_id === null ? null : (int) $vehicle->category_id) ?? 1;
-        if ($period->totalDays() < $minimumDays) {
+        if ($enforceMinimum && $period->totalDays() < $minimumDays) {
             throw new PricingException('minimum_rental_days', "Minimum rental duration is {$minimumDays} days.", [
                 'minimum_days' => $minimumDays,
                 'total_days' => $period->totalDays(),
             ]);
         }
 
+        $authority = app(PricingCalendarAuthority::class);
+        $calendar = $authority->snapshot();
         if ($vehicle->calculation_settings !== null) {
-            return $this->calculatorQuote($vehicle, $period);
+            return $this->calculatorQuote($vehicle, $period, $calendar);
         }
 
         $tier = PricingTier::forDuration($period->totalDays());
-        $seasonByMonth = $this->seasonByMonth();
+        $seasonByMonth = array_combine(range(1, 12), $calendar['months']);
         $daysBySeason = [];
 
         foreach ($period->dates() as $date) {
@@ -130,10 +153,12 @@ class PricingService
             finalTotal: $roundedTotal,
             currency: $currency ?? config('business.currency'),
             breakdown: $breakdown,
+            calendarRevision: $calendar['revision'],
         );
     }
 
-    private function calculatorQuote(Vehicle $vehicle, RentalPeriod $period): PriceQuote
+    /** @param CalendarState $calendar */
+    private function calculatorQuote(Vehicle $vehicle, RentalPeriod $period, array $calendar): PriceQuote
     {
         $rows = $vehicle->priceTiers()->where('is_active', true)->with('season')->get();
         $prices = [];
@@ -152,9 +177,52 @@ class PricingService
                 }
             }
         }
-        $calculation = app(PricingCalculator::class)->quote($prices, $vehicle->calculation_settings, $period);
+        $settings = app(PricingCalendarAuthority::class)->effectiveSettings($vehicle->calculation_settings, $calendar);
+        $calculation = app(PricingCalculator::class)->quote($prices, $settings, $period);
         $total = $calculation['total'];
         $tier = PricingTier::forDuration($period->totalDays());
+        $breakdown = isset($calculation['blocks']) ? array_map(function (array $block) use ($prices, $calculation): PriceBreakdownItem {
+            $prorationDays = $block['monthly_proration_days'] ?? null;
+            $monthly = $block['months'] === 1 || $prorationDays !== null;
+            $blockTier = $monthly ? PricingTier::Month : PricingTier::forDuration($block['days']);
+
+            return new PriceBreakdownItem(
+                season: $block['season'], days: $block['days'], tier: $blockTier,
+                packageTotal: $monthly ? $block['monthly_rate'] : $prices[$block['season']][$blockTier->value],
+                anchorDays: $prorationDays ?? $blockTier->anchorDays(),
+                dailyRate: number_format($block['subtotal'] / $block['days'], 6, '.', ''),
+                subtotal: number_format($block['subtotal'], 6, '.', ''),
+                calculation: ['algorithm' => $calculation['algorithm'], ...$block,
+                    'base_total' => $calculation['base_total'], 'total_override' => $calculation['total_override']],
+            );
+        }, array_values($calculation['blocks'])) : [new PriceBreakdownItem(
+            // During an in-place TEST installation, the compatible service may
+            // briefly run alongside the previous calculator-v1 implementation.
+            season: $calculation['season'], days: $period->totalDays(), tier: $tier,
+            packageTotal: $prices[$calculation['season']][$tier->value], anchorDays: $tier->anchorDays(),
+            dailyRate: number_format($total / $period->totalDays(), 6, '.', ''), subtotal: number_format($total, 6, '.', ''),
+        )];
+        if (($calculation['total_override'] ?? null) !== null) {
+            // A whole-period override is one agreed total. Retain its automatic basis
+            // without inventing an allocation across the calendar months.
+            $breakdown = [new PriceBreakdownItem(
+                season: $calculation['season'], days: $period->totalDays(), tier: $tier,
+                packageTotal: $prices[$calculation['season']][$tier->value], anchorDays: $tier->anchorDays(),
+                dailyRate: number_format($total / $period->totalDays(), 6, '.', ''),
+                subtotal: number_format($total, 6, '.', ''),
+                calculation: [
+                    'algorithm' => $calculation['algorithm'],
+                    'start_date' => $period->startsOn->format('Y-m-d'), 'end_date' => $period->endsOn->format('Y-m-d'),
+                    'months' => $calculation['completed_months'], 'days' => $period->totalDays(),
+                    'remainder_days' => $calculation['remainder_days'],
+                    'season' => $calculation['season'], 'season_days' => $calculation['season_days'],
+                    'tied_seasons' => $calculation['tied_seasons'], 'monthly_rate' => $calculation['monthly_rate'],
+                    'subtotal' => $total, 'manual_total' => true,
+                    'base_total' => $calculation['base_total'], 'total_override' => $total,
+                    'automatic_blocks' => $calculation['blocks'],
+                ],
+            )];
+        }
 
         return new PriceQuote(
             vehicleId: (int) $vehicle->id,
@@ -166,28 +234,9 @@ class PricingService
             roundedTotal: $total,
             finalTotal: $total,
             currency: $currency,
-            breakdown: [new PriceBreakdownItem(
-                season: $calculation['season'], days: $period->totalDays(), tier: $tier,
-                packageTotal: $prices[$calculation['season']][$tier->value], anchorDays: $tier->anchorDays(),
-                dailyRate: number_format($total / $period->totalDays(), 6, '.', ''), subtotal: number_format($total, 6, '.', ''),
-            )],
+            breakdown: $breakdown,
             calculation: $calculation,
+            calendarRevision: $calendar['revision'],
         );
-    }
-
-    /** @return array<int, string> */
-    private function seasonByMonth(): array
-    {
-        $months = PricingSeasonMonth::query()
-            ->whereHas('season', fn ($query) => $query->where('is_active', true))
-            ->with('season')
-            ->get();
-        $result = [];
-
-        foreach ($months as $month) {
-            $result[(int) $month->month] = $month->season->seasonKey()->value;
-        }
-
-        return $result;
     }
 }

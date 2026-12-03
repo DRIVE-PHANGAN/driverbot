@@ -2,6 +2,7 @@
 
 namespace App\Domain\Availability\Services;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Domain\Availability\Enums\OccupancyType;
 use App\Domain\Bookings\Data\BookingActor;
 use App\Domain\Bookings\Exceptions\BookingException;
@@ -35,8 +36,10 @@ class MaintenanceService
 
         try {
             return DB::transaction(function () use ($vehicleId, $startsOn, $endsOn, $label, $actor, $requestId): VehicleOccupancy {
+                $this->assertAdmin($actor);
                 $vehicle = $this->availability->lockVehicle($vehicleId);
-                $this->availability->assertAvailable($vehicle, $startsOn, $endsOn);
+                // An operational block may be recorded over an existing rental.
+                // It still prevents subsequent reservations through availability checks.
 
                 $occupancy = VehicleOccupancy::query()->create([
                     'vehicle_id' => $vehicle->id,
@@ -71,13 +74,17 @@ class MaintenanceService
         $this->assertAdmin($actor);
 
         DB::transaction(function () use ($occupancy, $actor, $requestId): void {
+            $this->assertAdmin($actor);
+            $this->availability->lockVehicle((int) $occupancy->vehicle_id);
             $locked = VehicleOccupancy::query()->lockForUpdate()->find($occupancy->id);
 
             if (! $locked instanceof VehicleOccupancy || $locked->occupancyType() !== OccupancyType::Maintenance) {
                 throw new BookingException('maintenance_not_found', 'Maintenance occupancy was not found.', 404);
             }
 
-            $this->availability->lockVehicle((int) $locked->vehicle_id);
+            if ($locked->vehicle_id !== $occupancy->vehicle_id) {
+                throw new BookingException('maintenance_changed', 'Maintenance changed. Refresh before removing it.', 409);
+            }
             $oldValues = $this->values($locked);
             $subjectId = (string) $locked->id;
             $locked->delete();
@@ -99,6 +106,7 @@ class MaintenanceService
         if ($actor->type !== ActorType::Admin || $actor->adminId === null) {
             throw new BookingException('booking_actor_forbidden', 'Only an admin can manage maintenance.', 403);
         }
+        app(AdminCapabilityAuthorizer::class)->assert($actor->adminId);
     }
 
     private function assertPeriod(string $startsOn, string $endsOn): void

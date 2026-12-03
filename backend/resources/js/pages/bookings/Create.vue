@@ -14,7 +14,10 @@ import {
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AdminSelect from '@/components/AdminSelect.vue';
+import AdminBookingEntry from '@/components/bookings/AdminBookingEntry.vue';
+import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import PriceBreakdown from '@/components/bookings/PriceBreakdown.vue';
+import BookingDailyAverage from '@/components/bookings/BookingDailyAverage.vue';
 import AdminDateInput from '@/components/AdminDateInput.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -22,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useLocale } from '@/composables/useLocale';
 import { formatMoney } from '@/lib/bookings';
+import { rentalPreviewTotal } from '@/lib/rentalAverage';
 import type { PriceQuote } from '@/types';
 
 type CustomerOption = { id: number; name: string; contacts: string[] };
@@ -67,11 +71,16 @@ const form = useForm({
     return_time: '',
     source: 'admin_phone',
     initial_status: 'approved',
+    entry_mode: 'standard' as 'standard' | 'historical',
+    historical_reason: '',
+    historical_confirmed: false,
     client_comment: '',
     admin_note: '',
     deposit_note: '',
     manual_total: '',
     override_reason: '',
+    rental_policy_override: false,
+    rental_policy_override_reason: '',
 });
 
 const quote = ref<PriceQuote | null>(null);
@@ -79,12 +88,20 @@ const quoteAvailable = ref<boolean | null>(null);
 const quoteError = ref('');
 const quoteLoading = ref(false);
 const manualPrice = ref(false);
+const previewTotal = computed(() =>
+    rentalPreviewTotal(
+        quote.value?.final_total,
+        manualPrice.value,
+        form.manual_total,
+    ),
+);
 const customerSearch = ref('');
 const customerResults = ref<CustomerOption[]>([]);
 const selectedCustomer = ref<CustomerOption | null>(props.default_customer);
 const customerSearchError = ref('');
 const customerSearchLoading = ref(false);
 const { t } = useLocale();
+const { canManage } = useAdminCapabilities();
 let quoteTimer: ReturnType<typeof setTimeout> | undefined;
 let quoteRequest: AbortController | undefined;
 let customerTimer: ReturnType<typeof setTimeout> | undefined;
@@ -96,7 +113,13 @@ const selectedVehicle = computed(() =>
 const backHref = computed(() => props.return_to ?? '/bookings');
 
 watch(
-    () => [form.vehicle_id, form.starts_on, form.ends_on],
+    () => [
+        form.vehicle_id,
+        form.starts_on,
+        form.ends_on,
+        form.pickup_time,
+        form.return_time,
+    ],
     () => {
         clearTimeout(quoteTimer);
         quoteRequest?.abort();
@@ -163,6 +186,8 @@ async function loadQuote(): Promise<void> {
             vehicle_id: String(form.vehicle_id),
             starts_on: form.starts_on,
             ends_on: form.ends_on,
+            pickup_time: form.pickup_time,
+            return_time: form.return_time,
         });
         const response = await fetch(`/bookings/quote?${params}`, {
             headers: { Accept: 'application/json' },
@@ -175,6 +200,10 @@ async function loadQuote(): Promise<void> {
                 payload.error?.message || 'Price could not be calculated.',
             );
 
+            return;
+        }
+
+        if (quoteRequest !== request || request.signal.aborted) {
             return;
         }
 
@@ -245,7 +274,20 @@ function clearCustomer(): void {
 }
 
 function submit(): void {
-    form.post(withReturnTo('/bookings'), { preserveScroll: true });
+    form.historical_reason = form.historical_reason.trim();
+    form.rental_policy_override_reason =
+        form.rental_policy_override_reason.trim();
+    form.transform((data) => {
+        if (canManage.value) {
+            return data;
+        }
+
+        const allowed: Partial<typeof data> = { ...data };
+        delete allowed.admin_note;
+        delete allowed.deposit_note;
+
+        return allowed;
+    }).post(withReturnTo('/bookings'), { preserveScroll: true });
 }
 
 function withReturnTo(path: string): string {
@@ -599,24 +641,14 @@ function domainError(key: string): string | undefined {
                                 ]"
                             />
                         </div>
-                        <div>
-                            <Label for="initial_status">{{
-                                t('Initial status')
-                            }}</Label>
-                            <AdminSelect
-                                id="initial_status"
-                                v-model="form.initial_status"
-                                class="mt-2"
-                                :options="[
-                                    {
-                                        value: 'approved',
-                                        label: t('Approved'),
-                                    },
-                                    {
-                                        value: 'pending',
-                                        label: t('Pending review'),
-                                    },
-                                ]"
+                        <div class="sm:col-span-2">
+                            <AdminBookingEntry
+                                id="create-entry"
+                                v-model:mode="form.entry_mode"
+                                v-model:status="form.initial_status"
+                                v-model:reason="form.historical_reason"
+                                v-model:confirmed="form.historical_confirmed"
+                                :errors="form.errors"
                             />
                         </div>
                     </div>
@@ -641,7 +673,7 @@ function domainError(key: string): string | undefined {
                                 rows="4"
                             />
                         </div>
-                        <div>
+                        <div v-if="canManage">
                             <Label for="admin_note">{{
                                 t('Internal note')
                             }}</Label>
@@ -652,7 +684,7 @@ function domainError(key: string): string | undefined {
                                 rows="4"
                             />
                         </div>
-                        <div class="sm:col-span-2">
+                        <div v-if="canManage" class="sm:col-span-2">
                             <Label for="deposit_note">{{
                                 t('Payment / deposit note')
                             }}</Label>
@@ -717,11 +749,38 @@ function domainError(key: string): string | undefined {
                         >
                             <div>
                                 <p class="text-xs text-muted-foreground">
-                                    {{ t('Automatic total') }}
+                                    {{
+                                        t(
+                                            manualPrice
+                                                ? 'Final total'
+                                                : 'Automatic total',
+                                        )
+                                    }}
                                 </p>
                                 <p
                                     class="mt-1 text-2xl font-semibold tabular-nums"
+                                    data-preview-total
+                                    :data-total="previewTotal"
+                                    :data-mode="
+                                        manualPrice ? 'manual' : 'automatic'
+                                    "
                                 >
+                                    {{
+                                        previewTotal === null
+                                            ? t('Not set')
+                                            : formatMoney(
+                                                  previewTotal,
+                                                  quote.currency,
+                                              )
+                                    }}
+                                </p>
+                                <p
+                                    v-if="manualPrice"
+                                    class="mt-1 text-xs text-muted-foreground"
+                                    data-preview-automatic-total
+                                    :data-total="quote.final_total"
+                                >
+                                    {{ t('Automatic total') }}:
                                     {{
                                         formatMoney(
                                             quote.final_total,
@@ -730,12 +789,6 @@ function domainError(key: string): string | undefined {
                                     }}
                                 </p>
                             </div>
-                            <span class="text-sm text-muted-foreground"
-                                >{{
-                                    t('Days count', { count: quote.total_days })
-                                }}
-                                · {{ t(quote.tier_key) }}</span
-                            >
                         </div>
                         <div
                             class="flex items-center gap-2 text-sm"
@@ -756,6 +809,11 @@ function domainError(key: string): string | undefined {
                                     : t('Dates are already occupied')
                             }}
                         </div>
+                        <BookingDailyAverage
+                            :total="previewTotal"
+                            :days="quote.total_days"
+                            :currency="quote.currency"
+                        />
                         <PriceBreakdown
                             :items="quote.breakdown"
                             :currency="quote.currency"
@@ -788,6 +846,7 @@ function domainError(key: string): string | undefined {
                                     type="number"
                                     min="0"
                                     step="1"
+                                    required
                                 />
                                 <InputError
                                     class="mt-1"
@@ -823,7 +882,11 @@ function domainError(key: string): string | undefined {
                         type="submit"
                         class="mt-6 w-full"
                         size="lg"
-                        :disabled="form.processing || quoteAvailable === false"
+                        :disabled="
+                            form.processing ||
+                            quoteAvailable === false ||
+                            (manualPrice && previewTotal === null)
+                        "
                     >
                         <Save />
                         {{ t(form.processing ? 'Saving…' : 'Create booking') }}

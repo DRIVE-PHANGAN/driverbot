@@ -10,10 +10,23 @@ import {
     Save,
     TriangleAlert,
 } from '@lucide/vue';
-import { computed, nextTick, onMounted, ref } from 'vue';
+import {
+    computed,
+    nextTick,
+    onMounted,
+    onBeforeUnmount,
+    ref,
+    watch,
+} from 'vue';
 import PricingRulesEditor from '@/components/pricing/PricingRulesEditor.vue';
 import PricingWorkbench from '@/components/pricing/PricingWorkbench.vue';
-import { defaultPricingSettings, linkedPricing } from '@/lib/pricingTools';
+import {
+    clonePricingSettings,
+    defaultPricingSettings,
+    linkedPricing,
+    pricingRequest,
+    PricingRequestError,
+} from '@/lib/pricingTools';
 import AdminSelect from '@/components/AdminSelect.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -33,18 +46,14 @@ import type {
     PricingPresetPrices,
     PricingPresetVehicleType,
     PricingCalculationSettings,
+    PricingCalendarState,
 } from '@/types';
 
-type SeasonKey = 'high' | 'middle' | 'low';
 const props = defineProps<{
     presets: PricingPreset[];
-    seasonCalendar?: SeasonKey[];
+    seasonCalendar?: Array<'high' | 'middle' | 'low'>;
+    calendarState?: PricingCalendarState;
 }>();
-const seasonCalendar = ref<SeasonKey[]>(
-    props.seasonCalendar?.length === 12
-        ? [...props.seasonCalendar]
-        : [...defaultPricingSettings().prefs.seasonCalendar],
-);
 
 defineOptions({
     layout: {
@@ -78,6 +87,14 @@ type PresetDraft = {
     calculation_settings: PricingCalculationSettings | null;
 };
 
+const calendarState = ref<PricingCalendarState>(
+    props.calendarState ?? {
+        months: props.seasonCalendar ?? [],
+        revision: null,
+        active: false,
+    },
+);
+const effectiveSeasonCalendar = computed(() => calendarState.value.months);
 const items = ref<PricingPreset[]>(props.presets.map(clonePreset));
 const editorOpen = ref(false);
 const confirmOpen = ref(false);
@@ -95,6 +112,139 @@ const conflict = ref<{
 } | null>(null);
 const latestPreset = ref<PricingPreset | null>(null);
 const editorForm = ref<HTMLFormElement | null>(null);
+const autoMatrix = ref<Record<string, number[]> | null>(null);
+const autoLongTotal = ref<number | null>(null);
+const longPreview = ref({
+    days: 32,
+    season: 'high' as 'high' | 'middle' | 'low',
+});
+const previewPending = ref(false);
+const previewErrors = ref<Record<string, string>>({});
+const previewMessage = ref('');
+let previewGeneration = 0;
+let previewController: AbortController | undefined;
+async function previewDraft(): Promise<void> {
+    const generation = ++previewGeneration;
+    previewController?.abort();
+    autoMatrix.value = null;
+    autoLongTotal.value = null;
+    previewErrors.value = {};
+    previewMessage.value = '';
+    previewPending.value = false;
+
+    if (
+        !editorOpen.value ||
+        mode.value === 'copy' ||
+        !draft.value.calculation_settings ||
+        !calendarState.value.active ||
+        !calendarState.value.revision
+    ) {
+        return;
+    }
+
+    const prices = normalizedPrices();
+
+    if (
+        Object.values(prices).some((row) =>
+            Object.values(row).some(
+                (value) => !Number.isInteger(value) || value <= 0,
+            ),
+        )
+    ) {
+        return;
+    }
+
+    const revision = calendarState.value.revision;
+    const controller = new AbortController();
+    previewController = controller;
+    previewPending.value = true;
+
+    try {
+        const result = await pricingRequest(
+            '/pricing-presets/draft-preview',
+            'POST',
+            {
+                prices,
+                calculation_settings: clonePricingSettings(
+                    draft.value.calculation_settings,
+                ),
+                calendar_revision: revision,
+                ...(Number.isInteger(longPreview.value.days) &&
+                longPreview.value.days >= 1 &&
+                longPreview.value.days <= 365
+                    ? {
+                          days: longPreview.value.days,
+                          season: longPreview.value.season,
+                      }
+                    : {}),
+                ...(source.value
+                    ? {
+                          preset_id: source.value.id,
+                          preset_version: source.value.version,
+                      }
+                    : {}),
+            },
+            controller.signal,
+        );
+
+        if (
+            generation !== previewGeneration ||
+            revision !== calendarState.value.revision ||
+            !editorOpen.value
+        ) {
+            return;
+        }
+
+        autoMatrix.value = result.auto_matrix as Record<string, number[]>;
+        autoLongTotal.value =
+            typeof (result.auto_data as { total?: unknown } | null)?.total ===
+            'number'
+                ? (result.auto_data as { total: number }).total
+                : null;
+    } catch (error) {
+        if (generation !== previewGeneration || controller.signal.aborted) {
+            return;
+        }
+
+        if (error instanceof PricingRequestError) {
+            previewErrors.value = Object.fromEntries(
+                Object.entries(error.fields).map(([field, values]) => [
+                    field,
+                    t(values[0] ?? ''),
+                ]),
+            );
+        }
+
+        previewMessage.value =
+            error instanceof Error
+                ? t(error.message)
+                : t('Could not calculate draft prices.');
+    } finally {
+        if (generation === previewGeneration) {
+            previewPending.value = false;
+        }
+    }
+}
+watch(
+    [draft, editorOpen, calendarState, longPreview],
+    () => {
+        void previewDraft();
+    },
+    { deep: true },
+);
+onBeforeUnmount(() => {
+    previewGeneration++;
+    previewController?.abort();
+});
+function calendarSaved(state: PricingCalendarState): void {
+    calendarState.value = state;
+
+    if (draft.value.calculation_settings) {
+        draft.value.calculation_settings.prefs.seasonCalendar = [
+            ...state.months,
+        ];
+    }
+}
 
 const dialogTitle = computed(() => {
     if (mode.value === 'edit') {
@@ -121,16 +271,19 @@ function blankPrices(): DraftPrices {
     };
 }
 
-function blankDraft(): PresetDraft {
-    const settings = defaultPricingSettings();
-    // New presets start from the global season calendar.
-    settings.prefs.seasonCalendar = [...seasonCalendar.value];
+function globalPricingSettings() {
+    const settings = clonePricingSettings(defaultPricingSettings());
+    settings.prefs.seasonCalendar = [...effectiveSeasonCalendar.value];
 
+    return settings;
+}
+
+function blankDraft(): PresetDraft {
     return {
         name: '',
         vehicle_type: null,
         prices: blankPrices(),
-        calculation_settings: settings,
+        calculation_settings: globalPricingSettings(),
     };
 }
 
@@ -148,6 +301,7 @@ function clonePrices(prices: PricingPresetPrices): DraftPrices {
 function clonePreset(preset: PricingPreset): PricingPreset {
     return {
         ...preset,
+        calculation_settings: clonePricingSettings(preset.calculation_settings),
         linked_vehicle_ids: [...preset.linked_vehicle_ids],
         prices: clonePrices(preset.prices) as PricingPresetPrices,
     };
@@ -172,9 +326,7 @@ function openEdit(preset: PricingPreset): void {
         name: preset.name,
         vehicle_type: preset.vehicle_type,
         prices: clonePrices(preset.prices),
-        calculation_settings: preset.calculation_settings
-            ? JSON.parse(JSON.stringify(preset.calculation_settings))
-            : null,
+        calculation_settings: clonePricingSettings(preset.calculation_settings),
     };
     resetFeedback();
     editorOpen.value = true;
@@ -187,9 +339,7 @@ function openCopy(preset: PricingPreset): void {
         name: t(':name copy', { name: preset.name }),
         vehicle_type: preset.vehicle_type,
         prices: clonePrices(preset.prices),
-        calculation_settings: preset.calculation_settings
-            ? JSON.parse(JSON.stringify(preset.calculation_settings))
-            : null,
+        calculation_settings: clonePricingSettings(preset.calculation_settings),
     };
     resetFeedback();
     editorOpen.value = true;
@@ -253,6 +403,14 @@ function validateDraft(): boolean {
 }
 
 function submit(): void {
+    if (!calendarState.value.active || !calendarState.value.revision) {
+        requestError.value = t(
+            'Activate the global calendar before saving rates.',
+        );
+
+        return;
+    }
+
     if (!validateDraft()) {
         return;
     }
@@ -324,6 +482,7 @@ async function persist(): Promise<void> {
         vehicle_type: draft.value.vehicle_type,
         prices: normalizedPrices(),
         calculation_settings: draft.value.calculation_settings,
+        calendar_revision: calendarState.value.revision,
     };
 
     if (mode.value === 'copy' && current) {
@@ -331,6 +490,7 @@ async function persist(): Promise<void> {
         payload = {
             name: draft.value.name.trim(),
             source_version: current.version,
+            calendar_revision: calendarState.value.revision,
         };
     } else if (mode.value === 'edit' && current) {
         url = `/pricing-presets/${current.id}`;
@@ -357,7 +517,11 @@ async function persist(): Promise<void> {
 
         if (response.status === 409) {
             conflict.value = {
-                code: body.error ?? 'pricing_preset_version_conflict',
+                code:
+                    typeof body.error === 'string'
+                        ? body.error
+                        : (body.error?.code ??
+                          'pricing_preset_version_conflict'),
                 currentVersion: body.current_version,
                 currentLinkedCount: body.current_linked_vehicles_count,
             };
@@ -406,13 +570,13 @@ async function persist(): Promise<void> {
 }
 
 async function refreshPresetState(): Promise<void> {
-    if (!source.value) {
-        return;
-    }
-
     processing.value = true;
 
     try {
+        const latestCalendar = await pricingRequest(
+            '/pricing-presets/season-calendar',
+        );
+        calendarSaved(latestCalendar.calendar as PricingCalendarState);
         const response = await fetch('/pricing-presets', {
             headers: { Accept: 'application/json' },
             credentials: 'same-origin',
@@ -454,11 +618,9 @@ function loadLatestPreset(): void {
                 : latestPreset.value.name,
         vehicle_type: latestPreset.value.vehicle_type,
         prices: clonePrices(latestPreset.value.prices),
-        calculation_settings: latestPreset.value.calculation_settings
-            ? JSON.parse(
-                  JSON.stringify(latestPreset.value.calculation_settings),
-              )
-            : null,
+        calculation_settings: clonePricingSettings(
+            latestPreset.value.calculation_settings,
+        ),
     };
     conflict.value = null;
     latestPreset.value = null;
@@ -540,7 +702,11 @@ onMounted(() => {
                     }}
                 </p>
             </div>
-            <Button type="button" @click="openCreate">
+            <Button
+                type="button"
+                :disabled="!calendarState.revision"
+                @click="openCreate"
+            >
                 <Plus />{{ t('Create preset') }}
             </Button>
         </header>
@@ -572,11 +738,24 @@ onMounted(() => {
             </div>
         </div>
 
+        <p
+            v-if="calendarState.error"
+            role="alert"
+            class="rounded-lg border border-destructive p-4 text-sm"
+        >
+            {{
+                t(
+                    calendarState.message ??
+                        'The global calendar is incomplete or invalid. New quotes and rate changes are blocked until it is repaired.',
+                )
+            }}
+        </p>
         <PricingWorkbench
             :presets="items"
-            :season-calendar="seasonCalendar"
+            :season-calendar="effectiveSeasonCalendar"
+            :calendar-state="calendarState"
+            @calendar-saved="calendarSaved"
             @saved="mergeSaved"
-            @calendar-saved="seasonCalendar = $event"
             @edit="openEdit"
             @copy="openCopy"
             @removed="items = items.filter((p) => p.id !== $event)"
@@ -735,7 +914,12 @@ onMounted(() => {
                         )
                     }}
                 </p>
-                <Button class="mt-5" type="button" @click="openCreate">
+                <Button
+                    class="mt-5"
+                    type="button"
+                    :disabled="!calendarState.revision"
+                    @click="openCreate"
+                >
                     <Plus />{{ t('Create preset') }}
                 </Button>
             </section>
@@ -769,7 +953,7 @@ onMounted(() => {
                             v-model="draft.name"
                             class="mt-2"
                             maxlength="255"
-                            :disabled="processing"
+                            :disabled="processing || !calendarState.revision"
                             :aria-invalid="Boolean(fieldErrors.name)"
                             aria-describedby="preset_name_error"
                         />
@@ -788,7 +972,7 @@ onMounted(() => {
                             id="preset_vehicle_type"
                             v-model="draft.vehicle_type"
                             class="mt-2"
-                            :disabled="processing"
+                            :disabled="processing || !calendarState.revision"
                             :aria-invalid="Boolean(fieldErrors.vehicle_type)"
                             aria-describedby="preset_vehicle_type_error"
                             :options="[
@@ -819,7 +1003,7 @@ onMounted(() => {
                 <div
                     class="max-w-full min-w-0 overflow-x-auto rounded-lg border"
                 >
-                    <table class="w-full min-w-[820px] table-fixed text-sm">
+                    <table class="w-full min-w-[1000px] table-fixed text-sm">
                         <thead
                             class="border-b bg-muted/35 text-left text-xs text-muted-foreground"
                         >
@@ -860,7 +1044,7 @@ onMounted(() => {
                                         max="100000000"
                                         step="1"
                                         inputmode="numeric"
-                                        class="tabular-nums"
+                                        class="text-base tabular-nums md:text-base"
                                         :disabled="
                                             processing ||
                                             mode === 'copy' ||
@@ -913,12 +1097,12 @@ onMounted(() => {
                         ><input
                             type="checkbox"
                             :checked="draft.calculation_settings !== null"
-                            :disabled="processing"
+                            :disabled="processing || !calendarState.revision"
                             @change="
                                 draft.calculation_settings = (
                                     $event.target as HTMLInputElement
                                 ).checked
-                                    ? defaultPricingSettings()
+                                    ? globalPricingSettings()
                                     : null
                             "
                         />{{
@@ -938,9 +1122,21 @@ onMounted(() => {
                     <PricingRulesEditor
                         v-if="draft.calculation_settings"
                         v-model="draft.calculation_settings"
-                        :disabled="processing"
+                        :disabled="processing || !calendarState.revision"
+                        :errors="{ ...fieldErrors, ...previewErrors }"
+                        :auto-matrix="autoMatrix"
+                        :auto-long-total="autoLongTotal"
+                        @preview-period="longPreview = $event"
+                        :preview-pending="previewPending"
                         @recalculate="recalculateLinked"
                     />
+                    <p
+                        v-if="previewMessage"
+                        role="status"
+                        class="text-sm text-destructive"
+                    >
+                        {{ previewMessage }}
+                    </p>
                 </div>
 
                 <div
@@ -955,7 +1151,7 @@ onMounted(() => {
                         type="button"
                         variant="outline"
                         size="sm"
-                        :disabled="processing"
+                        :disabled="processing || !calendarState.revision"
                         @click="refreshPresetState"
                     >
                         <RefreshCw />{{ t('Refresh preset state') }}
@@ -966,7 +1162,7 @@ onMounted(() => {
                         type="button"
                         variant="destructive"
                         size="sm"
-                        :disabled="processing"
+                        :disabled="processing || !calendarState.revision"
                         @click="loadLatestPreset"
                     >
                         {{ t('Load latest and discard my draft') }}
@@ -977,12 +1173,15 @@ onMounted(() => {
                     <Button
                         type="button"
                         variant="outline"
-                        :disabled="processing"
+                        :disabled="processing || !calendarState.revision"
                         @click="editorOpen = false"
                     >
                         {{ t('Cancel') }}
                     </Button>
-                    <Button type="submit" :disabled="processing">
+                    <Button
+                        type="submit"
+                        :disabled="processing || !calendarState.active"
+                    >
                         <Copy v-if="mode === 'copy'" />
                         <Save v-else />
                         {{ t(mode === 'copy' ? 'Create copy' : 'Save preset') }}
@@ -1024,7 +1223,11 @@ onMounted(() => {
                 >
                     {{ t('Review') }}
                 </Button>
-                <Button type="button" :disabled="processing" @click="persist">
+                <Button
+                    type="button"
+                    :disabled="processing || !calendarState.revision"
+                    @click="persist"
+                >
                     <Save />{{
                         t('Update :count vehicles', {
                             count: source?.linked_vehicles_count ?? 0,

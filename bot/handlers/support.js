@@ -1,5 +1,5 @@
 const {t, getCtxLang} = require("../utils/i18n");
-const {getConfiguration} = require("../services/laravelGateway");
+const {getBotText, loadBotTextConfiguration, renderBotText} = require("../services/botTexts");
 const {telegramUsernameUrl} = require("../utils/constants");
 const {botScreenRenderer} = require("../services/botScreenRenderer");
 
@@ -27,25 +27,16 @@ function supportKeyboard(lang, backTarget = "menu", managerTelegram = null) {
   };
 }
 
-async function configuredSupportKeyboard(lang, backTarget) {
-  let managerTelegram = null;
-  try {
-    managerTelegram = (await getConfiguration()).manager_telegram;
-  } catch (error) {
-    console.warn("[support] Manager Telegram contact is temporarily unavailable.");
-  }
-  return supportKeyboard(lang, backTarget, managerTelegram);
-}
-
 async function sendSupportMenu(ctx, langOverride, options = {}) {
   const lang = langOverride || getCtxLang(ctx);
   const backTarget = options.backTarget ||
     (options.origin === "rent_menu" ? "rent_menu" : "main_menu");
+  const configuration = await loadBotTextConfiguration();
   return (options.renderer || botScreenRenderer).renderText(ctx, {
     screen: "support",
-    text: t(lang, "support_info"),
+    text: renderBotText(lang, "support_info", {configuration}).text,
     parseMode: "HTML",
-    replyMarkup: await configuredSupportKeyboard(lang, backTarget),
+    replyMarkup: supportKeyboard(lang, backTarget, configuration?.manager_telegram),
     returnContext: {origin: options.origin || "main_menu"},
     navigationMode: options.navigationMode || "push",
   });
@@ -72,7 +63,7 @@ async function handleSupportAction(ctx) {
   if (action === "support:call") {
     return botScreenRenderer.renderText(ctx, {
       screen: "support_call",
-      text: t(lang, "support_call_text"),
+      text: await getBotText(lang, "support_call_text"),
       parseMode: "HTML",
       replyMarkup: {
         inline_keyboard: [
@@ -88,21 +79,14 @@ async function handleSupportAction(ctx) {
     });
   }
 
-  if (action === "support:faq") {
+  if (action === "support:faq" || action === "support:find") {
+    const screen = action.replace(":", "_");
+    const configuration = await loadBotTextConfiguration();
     return botScreenRenderer.renderText(ctx, {
-      screen: "support_faq",
-      text: t(lang, "support_faq_text"),
+      screen,
+      text: renderBotText(lang, screen + "_text", {configuration}).text,
       parseMode: "HTML",
-      replyMarkup: await configuredSupportKeyboard(lang, "menu"),
-    });
-  }
-
-  if (action === "support:find") {
-    return botScreenRenderer.renderText(ctx, {
-      screen: "support_find",
-      text: t(lang, "support_find_text"),
-      parseMode: "HTML",
-      replyMarkup: await configuredSupportKeyboard(lang, "menu"),
+      replyMarkup: supportKeyboard(lang, "menu", configuration?.manager_telegram),
     });
   }
 }

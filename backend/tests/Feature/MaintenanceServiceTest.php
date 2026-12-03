@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Availability\Services\BookingAvailabilityService;
 use App\Domain\Availability\Services\MaintenanceService;
 use App\Domain\Bookings\Data\BookingActor;
-use App\Domain\Bookings\Exceptions\BookingException;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,14 +23,11 @@ class MaintenanceServiceTest extends TestCase
 
         $maintenance = $service->create($vehicle->id, '2026-08-01', '2026-08-05', 'Scheduled service', $actor);
 
-        try {
-            $service->create($vehicle->id, '2026-08-05', '2026-08-06', 'Overlapping service', $actor);
-            $this->fail('Overlapping maintenance was accepted.');
-        } catch (BookingException $exception) {
-            $this->assertSame('vehicle_unavailable', $exception->errorCode);
-        }
+        $overlap = $service->create($vehicle->id, '2026-08-05', '2026-08-06', 'Overlapping service', $actor);
+        $this->assertFalse(app(BookingAvailabilityService::class)->isAvailable($vehicle, '2026-08-05', '2026-08-06'));
 
         $service->remove($maintenance, $actor);
+        $service->remove($overlap, $actor);
 
         $this->assertDatabaseMissing('vehicle_occupancies', ['id' => $maintenance->id]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'maintenance.created']);

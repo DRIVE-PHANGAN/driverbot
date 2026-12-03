@@ -2,14 +2,16 @@
 
 namespace App\Domain\Bookings\Presenters;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Domain\Bookings\Enums\BookingStatus;
+use App\Domain\Bookings\Services\BookingExtensionService;
 use App\Domain\Customers\Enums\ContactType;
 use App\Domain\Vehicles\Services\VehiclePhotoService;
 use App\Models\Booking;
+use App\Models\BookingExtension;
 use App\Models\BookingPriceSnapshot;
 use App\Models\BookingStatusHistory;
 use App\Models\Customer;
-use App\Models\CustomerContact;
 use App\Models\ServiceApiClient;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -17,6 +19,38 @@ use DateTimeInterface;
 
 class AdminBookingPresenter
 {
+    /** @return array<string, mixed> */
+    public function reviewerListItem(Booking $booking): array
+    {
+        $item = $this->listItem($booking);
+        unset($item['admin_note'], $item['deposit_note'], $item['payments'], $item['documents_count'], $item['details_version']);
+
+        return $item;
+    }
+
+    /** @return array<string, mixed> */
+    public function reviewerDetail(Booking $booking): array
+    {
+        $pending = $booking->bookingStatus() === BookingStatus::Pending;
+        $open = $booking->pendingExpiresAt() === null || $booking->pendingExpiresAt()->isFuture();
+
+        return [
+            ...$this->reviewerListItem($booking),
+            'pending_expires_at' => $this->dateTime($booking->pending_expires_at),
+            'options' => $booking->only(['helmets_quantity', 'delivery_required', 'delivery_address']),
+            'cancellation_reason' => $this->nullableString($booking->cancellation_reason),
+            'status_history' => $booking->statusHistory->map(fn (BookingStatusHistory $history): array => [
+                'from_status' => $history->getRawOriginal('from_status'),
+                'to_status' => $history->getRawOriginal('to_status'),
+                'reason' => $this->nullableString($history->reason), 'created_at' => $this->dateTime($history->created_at),
+            ])->values()->all(),
+            'actions' => array_fill_keys(['activate', 'complete', 'cancel', 'no_show', 'change_dates', 'edit_note', 'recalculate_price', 'override_price'], false)
+                + ['approve' => $pending && $open, 'reject' => $pending && $open, 'extend' => $this->canExtend($booking)],
+            'extension_context' => app(BookingExtensionService::class)->context($booking),
+            'extensions' => $booking->extensions->map(fn (BookingExtension $extension): array => $this->extension($extension))->all(),
+        ];
+    }
+
     /** @return array<string, mixed> */
     public function listItem(Booking $booking): array
     {
@@ -26,11 +60,15 @@ class AdminBookingPresenter
             'public_id' => (string) $booking->public_id,
             'status' => $booking->bookingStatus()->value,
             'source' => (string) $booking->getRawOriginal('source'),
+            'historical_entry' => (bool) $booking->historical_entry,
+            'historical_recorded_at' => $this->dateTime($booking->historical_recorded_at),
             'customer' => [
                 'id' => (int) $booking->customer->id,
-                'name' => (string) ($booking->contact_name ?? $booking->customer->name),
-                'phone' => $booking->contact_phone ?? $this->contact($booking, ContactType::Phone),
-                'telegram' => $booking->contact_telegram ?? $this->contact($booking, ContactType::TelegramUsername),
+                'name' => app(BookingContactPresenter::class)->name($booking),
+                'phone' => app(BookingContactPresenter::class)->value($booking, ContactType::Phone),
+                'telegram' => app(BookingContactPresenter::class)->value($booking, ContactType::TelegramUsername),
+                'contacts' => app(BookingContactPresenter::class)->contacts($booking),
+                'preferred_contact_channel' => app(BookingContactPresenter::class)->preferred($booking),
             ],
             'vehicle' => [
                 'id' => (int) $booking->vehicle->id,
@@ -97,9 +135,9 @@ class AdminBookingPresenter
             (string) $booking->public_id,
             $booking->bookingStatus()->value,
             (string) $booking->getRawOriginal('source'),
-            (string) ($booking->contact_name ?? $booking->customer->name),
-            $booking->contact_phone ?? $this->contact($booking, ContactType::Phone),
-            $booking->contact_telegram ?? $this->contact($booking, ContactType::TelegramUsername),
+            app(BookingContactPresenter::class)->name($booking),
+            app(BookingContactPresenter::class)->value($booking, ContactType::Phone),
+            app(BookingContactPresenter::class)->value($booking, ContactType::TelegramUsername),
             (string) $booking->vehicle->name,
             (string) $booking->vehicle->getRawOriginal('type'),
             $this->date($booking, 'starts_on'),
@@ -127,10 +165,30 @@ class AdminBookingPresenter
     public function detail(Booking $booking): array
     {
         $photo = $booking->vehicle->photos->firstWhere('is_primary', true) ?? $booking->vehicle->photos->first();
+        $timezone = $this->timezone();
+        $returnDate = $this->date($booking, 'ends_on');
+        $returnTime = $this->nullableString($booking->getRawOriginal('return_time'));
+        $scheduledReturn = CarbonImmutable::parse($returnDate.' '.($returnTime ?? '00:00:00'), $timezone);
 
         return [
             ...$this->listItem($booking),
+            'passport_held_as_deposit' => (bool) $booking->passport_held_as_deposit,
+            'incident_amount_thb' => $booking->incident_amount_thb,
+            'incident_reason' => $this->nullableString($booking->incident_reason),
             'vehicle_photo_url' => $photo === null ? null : app(VehiclePhotoService::class)->url($photo),
+            'vehicle_photos' => $booking->vehicle->photos->sortBy(fn ($photo): array => [! $photo->is_primary, (int) $photo->sort_order, (int) $photo->id])->take(3)->map(fn ($photo): array => [
+                'id' => (int) $photo->id,
+                'url' => app(VehiclePhotoService::class)->url($photo),
+                'alt' => $this->nullableString($photo->alt_text) ?? (string) $booking->vehicle->name,
+            ])->values()->all(),
+            'completed_at' => $this->dateTime($booking->completed_at),
+            'completion_history_id' => $booking->statusHistory->sortByDesc('id')->first()?->id,
+            'completion_is_early' => now($timezone)->isBefore($scheduledReturn),
+            'planned_return' => [
+                'date' => $returnDate,
+                'at' => $returnTime === null ? null : $scheduledReturn->toIso8601String(),
+                'timezone' => $timezone,
+            ],
             'cancellation_reason' => $this->nullableString($booking->cancellation_reason),
             'no_show_reason' => $this->nullableString($booking->no_show_reason),
             'options' => [
@@ -189,6 +247,8 @@ class AdminBookingPresenter
                 'created_at' => $this->dateTime($document->created_at),
             ])->values()->all(),
             'actions' => $this->actions($booking),
+            'extension_context' => app(BookingExtensionService::class)->context($booking),
+            'extensions' => $booking->extensions->map(fn (BookingExtension $extension): array => $this->extension($extension))->all(),
         ];
     }
 
@@ -196,26 +256,27 @@ class AdminBookingPresenter
     private function actions(Booking $booking): array
     {
         $status = $booking->bookingStatus();
+        $completion = $booking->statusHistory->sortByDesc('id')->first();
 
         return [
             'approve' => $status === BookingStatus::Pending && (bool) $booking->pendingExpiresAt()?->isFuture(),
+            'reject' => $status === BookingStatus::Pending && ($booking->pendingExpiresAt() === null || $booking->pendingExpiresAt()->isFuture()),
             'activate' => $status === BookingStatus::Approved,
             'complete' => $status === BookingStatus::Active,
+            'restore_completion' => $status === BookingStatus::Completed && $booking->completed_at !== null
+                && $completion instanceof BookingStatusHistory
+                && $completion->getRawOriginal('from_status') === BookingStatus::Active->value
+                && $completion->getRawOriginal('to_status') === BookingStatus::Completed->value
+                && $completion->getRawOriginal('actor_type') === 'admin' && $completion->actor_admin_id !== null
+                && app(AdminCapabilityAuthorizer::class)->allows($this->authenticatedAdminId(), 'manage'),
             'cancel' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
             'no_show' => $status === BookingStatus::Approved && ! now($this->timezone())->isBefore($this->startsAt($booking)),
             'change_dates' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
             'edit_note' => true,
             'recalculate_price' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
             'override_price' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
+            'extend' => $this->canExtend($booking),
         ];
-    }
-
-    private function contact(Booking $booking, ContactType $type): ?string
-    {
-        $contact = $booking->customer->contacts
-            ->first(fn (CustomerContact $contact): bool => $contact->getRawOriginal('type') === $type->value);
-
-        return $contact instanceof CustomerContact ? (string) $contact->value : null;
     }
 
     /** @return array{final_total: int, calculated_total: string, currency: string, pricing_source: string} */
@@ -226,7 +287,40 @@ class AdminBookingPresenter
             'calculated_total' => (string) $snapshot->calculated_total,
             'currency' => (string) $snapshot->currency,
             'pricing_source' => $snapshot->pricingSource()->value,
+            'total_days' => (int) $snapshot->total_days,
+            'extension' => ($extension = BookingExtension::query()->where('result_price_snapshot_id', $snapshot->id)->first()) === null ? null : $this->extension($extension),
         ];
+    }
+
+    /** @return array{id: int, base_price_snapshot_id: int, result_price_snapshot_id: int, previous_total: int, surcharge: int, new_total: int, added_days: int, total_days: int, currency: string, previous_ends_on: string, previous_return_time: string|null, ends_on: string, return_time: string|null, reason: string, created_at: string|null, actor: array{id: int|null, name: string}} */
+    public function extension(BookingExtension $extension): array
+    {
+        $base = $extension->baseSnapshot;
+        $result = $extension->resultSnapshot;
+
+        return ['id' => (int) $extension->id, 'base_price_snapshot_id' => (int) $base->id,
+            'result_price_snapshot_id' => (int) $result->id, 'previous_total' => (int) $base->final_total,
+            'surcharge' => (int) $extension->surcharge, 'new_total' => (int) $result->final_total,
+            'added_days' => max(0, (int) $result->total_days - (int) $base->total_days), 'total_days' => (int) $result->total_days,
+            'currency' => $result->currency, 'previous_ends_on' => $extension->previous_ends_on->format('Y-m-d'),
+            'previous_return_time' => $extension->previous_return_time === null ? null : substr($extension->previous_return_time, 0, 5),
+            'ends_on' => $extension->ends_on->format('Y-m-d'), 'return_time' => $extension->return_time === null ? null : substr($extension->return_time, 0, 5),
+            'reason' => $extension->reason, 'created_at' => $this->dateTime($extension->created_at),
+            'actor' => ['id' => $extension->actor_admin_id, 'name' => $extension->actor_name]];
+    }
+
+    private function authenticatedAdminId(): ?int
+    {
+        $user = auth()->user();
+
+        return $user instanceof User ? $user->id : null;
+    }
+
+    private function canExtend(Booking $booking): bool
+    {
+        return in_array($booking->bookingStatus(), [BookingStatus::Approved, BookingStatus::Active], true)
+            && app(AdminCapabilityAuthorizer::class)->allows($this->authenticatedAdminId(), 'extend_bookings')
+            && $booking->priceSnapshots()->exists();
     }
 
     private function totalDays(Booking $booking): int

@@ -53,6 +53,7 @@ class TimelineRequest extends FormRequest
                 BookingStatus::Pending->value,
                 BookingStatus::Approved->value,
                 BookingStatus::Active->value,
+                BookingStatus::Completed->value,
                 'maintenance',
             ])],
             'available_only' => ['nullable', 'boolean'],

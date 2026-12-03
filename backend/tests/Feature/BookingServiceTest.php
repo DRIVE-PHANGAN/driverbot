@@ -21,6 +21,7 @@ use App\Models\Customer;
 use App\Models\CustomerIdentity;
 use App\Models\NotificationOutbox;
 use App\Models\PricingSeason;
+use App\Models\RentalPolicy;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleOccupancy;
@@ -30,6 +31,7 @@ use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use LogicException;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class BookingServiceTest extends TestCase
@@ -51,6 +53,9 @@ class BookingServiceTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-08-01 10:00:00', 'Asia/Bangkok'));
 
         $this->seed();
+        // Preserve the existing lifecycle/price fixtures under an owner-configured minimum.
+        RentalPolicy::query()->updateOrCreate(['id' => 1], ['minimum_days' => 3]);
+        PricingCalendarSetup::activate();
         $this->bookings = app(BookingService::class);
         $this->customer = Customer::factory()->create();
         $this->vehicle = Vehicle::factory()->create([
@@ -72,10 +77,10 @@ class BookingServiceTest extends TestCase
 
         $this->assertSame(BookingStatus::Pending, $booking->bookingStatus());
         $this->assertNotNull($booking->pendingExpiresAt());
-        $this->assertSame(600, $booking->priceSnapshots()->firstOrFail()->final_total);
+        $this->assertSame(900, $booking->priceSnapshots()->firstOrFail()->final_total);
         $occupancy = VehicleOccupancy::query()->where('booking_id', $booking->id)->firstOrFail();
         $this->assertSame('2026-08-10', $occupancy->starts_on->format('Y-m-d'));
-        $this->assertSame('2026-08-12', $occupancy->ends_on->format('Y-m-d'));
+        $this->assertSame('2026-08-13', $occupancy->ends_on->format('Y-m-d'));
         $this->assertFalse($occupancy->blocks_availability);
         $this->assertSame(1, BookingStatusHistory::query()->where('booking_id', $booking->id)->count());
         $this->assertSame(2, AuditLog::query()->where('subject_id', $booking->public_id)->count());
@@ -231,7 +236,7 @@ class BookingServiceTest extends TestCase
 
     public function test_client_cancellation_enforces_the_24_hour_boundary(): void
     {
-        $booking = $this->createApproved('2026-08-20', '2026-08-20', '10:00');
+        $booking = $this->createApproved('2026-08-20', '2026-08-23', '10:00');
 
         try {
             $this->bookings->cancelByClient(
@@ -261,7 +266,7 @@ class BookingServiceTest extends TestCase
 
     public function test_no_show_is_only_available_for_approved_bookings_after_start(): void
     {
-        $booking = $this->createApproved('2026-08-20', '2026-08-20', '10:00');
+        $booking = $this->createApproved('2026-08-20', '2026-08-23', '10:00');
 
         try {
             $this->bookings->markNoShow(
@@ -313,7 +318,7 @@ class BookingServiceTest extends TestCase
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-07-22 12:00:00', 'Asia/Bangkok'));
 
         try {
-            $booking = $this->createApproved('2026-08-20', '2026-08-22', '10:00');
+            $booking = $this->createApproved('2026-08-20', '2026-08-23', '10:00');
             $this->assertSame(1, $booking->reminder_version);
             $this->assertSame(2, NotificationOutbox::query()
                 ->where('deduplication_key', 'like', "booking:{$booking->public_id}:reminder:v1:%")
@@ -336,7 +341,7 @@ class BookingServiceTest extends TestCase
 
             $changed = $this->bookings->changeDates(
                 $booking,
-                new ChangeBookingDatesData('2026-08-25', '2026-08-27', '11:00'),
+                new ChangeBookingDatesData('2026-08-25', '2026-08-28', '11:00'),
                 BookingActor::admin($this->admin->id),
             );
             $this->assertSame(2, $changed->reminder_version);
@@ -365,7 +370,7 @@ class BookingServiceTest extends TestCase
             'customer_id' => $this->customer->id,
             'vehicle_id' => $this->vehicle->id,
             'starts_on' => '2026-08-10',
-            'ends_on' => '2026-08-12',
+            'ends_on' => '2026-08-13',
         ]);
 
         $pending = $this->bookings->submitProcess($process, BookingActor::customer($this->customer->id));
@@ -437,7 +442,7 @@ class BookingServiceTest extends TestCase
                 customerId: $customer->id,
                 vehicleId: $this->vehicle->id,
                 startsOn: '2026-08-10',
-                endsOn: '2026-08-12',
+                endsOn: '2026-08-13',
                 source: $source,
                 termsAcceptedAt: $source === BookingSource::Telegram ? now() : null,
                 termsVersion: $source === BookingSource::Telegram ? (string) config('business.terms_version') : null,

@@ -44,7 +44,7 @@ class GoogleCalendarOutboxWorker
     /** Claims one eligible operation; exposing this boundary also makes lease contention testable. */
     public function claimNext(): ?GoogleCalendarOutboxClaim
     {
-        if (! app(GoogleCalendarConfiguration::class)->ready()) {
+        if (! app(GoogleCalendarIntegrationState::class)->canProcess()) {
             return null;
         }
         $driver = DB::getDriverName();
@@ -54,6 +54,12 @@ class GoogleCalendarOutboxWorker
         for ($scan = 0; $scan < 1000; $scan++) {
             $result = DB::transaction(function () use ($driver, $now, $maxAttempts) {
                 $candidateQuery = GoogleCalendarOutbox::query()
+                    ->whereNotExists(function ($query): void {
+                        $query->selectRaw('1')->from('google_calendar_events as unbound_calendar')
+                            ->whereColumn('unbound_calendar.booking_id', 'google_calendar_outbox.booking_id')
+                            ->whereColumn('unbound_calendar.event_type', 'google_calendar_outbox.event_type')
+                            ->whereNull('unbound_calendar.calendar_id');
+                    })
                     ->where('status', GoogleCalendarOutbox::STATUS_PENDING)
                     ->where('available_at', '<=', $now)
                     ->whereNotExists(function ($query) use ($now): void {
@@ -155,7 +161,7 @@ class GoogleCalendarOutboxWorker
     /** @return array{claimed: int, processed: int, failed: int} */
     public function processBatch(?int $limit = null): array
     {
-        if (! app(GoogleCalendarConfiguration::class)->ready()) {
+        if (! app(GoogleCalendarIntegrationState::class)->canProcess()) {
             return ['claimed' => 0, 'processed' => 0, 'failed' => 0];
         }
         $limit = min(1000, max(1, $limit ?? (int) config('google_calendar.outbox.batch_size', 50)));
@@ -180,7 +186,7 @@ class GoogleCalendarOutboxWorker
 
     public function processClaim(GoogleCalendarOutboxClaim $claim): bool
     {
-        if (! app(GoogleCalendarConfiguration::class)->ready()) {
+        if (! app(GoogleCalendarIntegrationState::class)->canProcess()) {
             return false;
         }
         $operationRequest = DB::transaction(function () use ($claim): GoogleCalendarOperationRequest|string|bool|null {
@@ -198,6 +204,9 @@ class GoogleCalendarOutboxWorker
             $mapping = $mappingQuery->first();
             if (! $mapping instanceof GoogleCalendarEvent) {
                 return 'The event mapping no longer exists.';
+            }
+            if (! is_string($mapping->calendar_id) || trim($mapping->calendar_id) === '') {
+                return null; // Durable configuration intent is healed explicitly, never sent remotely.
             }
             if ((string) $mapping->sync_lease_token !== $claim->leaseToken
                 || ! $mapping->sync_locked_until?->isFuture()) {

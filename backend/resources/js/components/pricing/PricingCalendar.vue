@@ -141,6 +141,16 @@ async function key(event: KeyboardEvent, value: string): Promise<void> {
             ?.focus();
     }
 }
+
+function closeOnFocusOutside(event: FocusEvent): void {
+    const target = event.relatedTarget;
+
+    // Pointer activation can blur a day without moving focus to another button.
+    if (target instanceof Node && !root.value?.contains(target)) {
+        opened.value = false;
+    }
+}
+
 useEventListener(document, 'pointerdown', (event: PointerEvent) => {
     if (opened.value && !root.value?.contains(event.target as Node)) {
         opened.value = false;
@@ -156,9 +166,7 @@ useEventListener(document, 'pointerdown', (event: PointerEvent) => {
             opened = false;
             trigger?.focus();
         "
-        @focusout="
-            !root?.contains($event.relatedTarget as Node) && (opened = false)
-        "
+        @focusout="closeOnFocusOutside"
     >
         <button
             ref="trigger"

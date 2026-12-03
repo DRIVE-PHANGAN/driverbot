@@ -22,6 +22,7 @@ final readonly class PriceQuote
         public string $currency,
         public array $breakdown,
         public ?array $calculation = null,
+        public ?string $calendarRevision = null,
     ) {}
 
     /** @return array<string, mixed> */
@@ -43,6 +44,7 @@ final readonly class PriceQuote
             ),
             'missing_prices' => [],
             ...($this->calculation === null ? [] : ['calculation' => $this->calculation]),
+            ...($this->calendarRevision === null ? [] : ['calendar_revision' => $this->calendarRevision]),
         ];
     }
 }

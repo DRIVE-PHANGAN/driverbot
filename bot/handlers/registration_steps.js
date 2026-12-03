@@ -7,7 +7,7 @@ const {
   getUserByTelegramId,
 } = require("../services/userService");
 const {isLaravelMode} = require("../config/runtime");
-const {isValidName, isValidPhone} = require("../utils/validators");
+const {isValidName, isValidPhone, normalizePhone} = require("../utils/validators");
 const {t, getCtxLang} = require("../utils/i18n");
 
 async function finishProfileUpdate(ctx, lang) {
@@ -65,18 +65,17 @@ async function handleNameStep(ctx) {
 }
 
 async function handlePhoneStep(ctx) {
-  const phone =
-    ctx.message?.contact?.phone_number || ctx.message?.text?.trim() || "";
+  const contact = Boolean(ctx.message?.contact);
+  const phone = normalizePhone(
+    contact ? ctx.message.contact.phone_number : ctx.message?.text,
+    {contact}
+  );
   const fromId = ctx.from.id;
   const lang = getCtxLang(ctx);
 
-  if (ctx.message?.contact) {
-    // accept contact without regex validation
-  } else {
-    if (!isValidPhone(phone)) {
-      await ctx.reply(t(lang, "phone_invalid"));
-      return true;
-    }
+  if (!isValidPhone(phone)) {
+    await ctx.reply(t(lang, "phone_invalid"));
+    return true;
   }
 
   const success = await updateUserPhone(fromId, phone);

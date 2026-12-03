@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\NotificationOutbox;
 use App\Models\PricingSeason;
+use App\Models\RentalPolicy;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleOccupancy;
@@ -18,6 +19,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class PostgresBookingConcurrencyTest extends TestCase
@@ -34,6 +36,9 @@ class PostgresBookingConcurrencyTest extends TestCase
     public function test_parallel_pending_requests_are_allowed_but_parallel_approval_has_one_winner(): void
     {
         $this->seed();
+        // This concurrency schedule deliberately uses three-day customer rentals.
+        RentalPolicy::query()->updateOrCreate(['id' => 1], ['minimum_days' => 3]);
+        PricingCalendarSetup::activate();
         $category = Category::factory()->create();
         $vehicle = Vehicle::factory()->create([
             'category_id' => $category->id,
@@ -112,7 +117,7 @@ class PostgresBookingConcurrencyTest extends TestCase
             (string) $customerId,
             (string) $vehicleId,
             '2026-08-10',
-            '2026-08-12',
+            '2026-08-13',
             $barrier,
             $action,
         ], base_path(), $environment, timeout: 20);

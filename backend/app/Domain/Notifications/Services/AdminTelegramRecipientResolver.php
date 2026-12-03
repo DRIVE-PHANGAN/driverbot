@@ -102,7 +102,7 @@ class AdminTelegramRecipientResolver
             ->whereNotNull('connected_at')
             ->whereNull('disconnected_at')
             ->whereHas('admin', function (Builder $query): void {
-                $query->where('is_active', true)->whereNotNull('email_verified_at');
+                $query->where('is_active', true)->whereNotNull('email_verified_at')->whereIn('role', ['full_admin', 'booking_reviewer']);
             });
     }
 

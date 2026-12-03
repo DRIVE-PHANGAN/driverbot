@@ -17,7 +17,7 @@ module.exports = async (ctx) => {
     !booking.startDate ||
     !booking.endDate ||
     !booking.selectedBikeId ||
-    (!booking.priceUnknown && booking.totalPrice == null)
+    (!isLaravelMode() && !booking.priceUnknown && booking.totalPrice == null)
   ) {
     return ctx.answerCallbackQuery(t(lang, "booking_not_enough_data"));
   }
@@ -35,9 +35,11 @@ module.exports = async (ctx) => {
     }
 
     if (isLaravelMode()) {
+      booking.startTime ||= "12:00";
+      booking.endTime ||= "12:00";
       const [vehicle, quote] = await Promise.all([
         gateway.getVehicle(booking.selectedBikeId),
-        gateway.quote(booking.selectedBikeId, booking.startDate, booking.endDate),
+        gateway.quote(booking.selectedBikeId, booking.startDate, booking.endDate, {pickupTime: booking.startTime, returnTime: booking.endTime, mode: "final"}),
       ]);
       if (!quote.available) {
         const error = new Error("overlap_conflict");
@@ -65,16 +67,17 @@ module.exports = async (ctx) => {
         navigationMode: "replace",
       });
     }
-    if (error.code === "overlap_conflict") {
+    if (["overlap_conflict", "VEHICLE_UNAVAILABLE"].includes(error.code)) {
       return botScreenRenderer.renderText(ctx, {
         screen: "booking_bike_unavailable",
         text: t(lang, "booking_bike_busy", {
           name: booking.selectedBikeId || "",
         }),
-        replyMarkup: {inline_keyboard: [[{
-          text: t(lang, "btn_back"),
-          callback_data: "book:back_to_bikes",
-        }]]},
+        replyMarkup: {inline_keyboard: [
+          [{text: t(lang, "booking_choose_times_btn"), callback_data: "book:options"}],
+          [{text: t(lang, "booking_change_dates_btn"), callback_data: "book:calendar_back_start"}],
+          [{text: t(lang, "booking_choose_bike_btn"), callback_data: "book:back_to_bikes"}],
+        ]},
         navigationMode: "replace",
       });
     }

@@ -6,6 +6,244 @@ const STORAGE_KEY = 'admin_locale';
 const COOKIE_KEY = 'admin_locale';
 
 const russianMessages: Record<string, string> = {
+    'Passport held as deposit': 'Паспорт оставлен в залог',
+    'Incident amount, THB (optional)': 'Сумма инцидента, THB (необязательно)',
+    'Saved separately. The rental total does not change.':
+        'Сохраняется отдельно. Итоговая стоимость аренды не меняется.',
+    'Save incident amount': 'Сохранить сумму инцидента',
+    'Visible only to administrators with full access. Up to 2000 characters.':
+        'Видна только администраторам с полным доступом. До 2000 символов.',
+    'Save incident details': 'Сохранить данные инцидента',
+    'Mark maintenance or breakdown': 'Отметить обслуживание или поломку',
+    'Remove maintenance block': 'Удалить отметку обслуживания',
+    'Save maintenance block': 'Сохранить отметку обслуживания',
+    'Maintenance or breakdown note': 'Обслуживание или поломка: описание',
+    'Both dates are included. Existing bookings stay visible; new conflicting bookings are blocked.':
+        'Обе даты включены. Существующие брони остаются видны; новые брони на эти даты будут недоступны.',
+    'Select the first and last day in the vehicle row, including occupied days. For one day, select it twice.':
+        'Выберите первый и последний день в строке техники, в том числе занятые дни. Для одного дня нажмите на него дважды.',
+    'Select :date for maintenance on :vehicle':
+        'Выбрать :date для обслуживания :vehicle',
+    'Choose the maintenance end date in the same row.':
+        'Выберите последний день обслуживания в той же строке.',
+    'Each rental month starts on the pickup day of the month, or the last day of a shorter month. Each month and the remaining days use their majority season. A tie uses the cheaper monthly price. The return day is excluded.':
+        'Месяцы считаются от даты выдачи до того же числа следующего месяца; если его нет, до последнего дня месяца. Для каждого месяца и остатка дней выбирается сезон с наибольшим числом дней. При равенстве выбирается более дешёвый месячный тариф. День возврата не считается.',
+    '1 month': '1 месяц',
+    ':count months': ':count мес.',
+    'Additional days': 'Дополнительные дни',
+    '31-day periods': 'периодов по 31 дню',
+    'Automatic calculation before override':
+        'Автоматический расчёт до изменения цены',
+    'Completed history': 'Завершённые (история)',
+    'Completed rentals': 'Завершённые аренды',
+    'Completed rentals are saved in the archive.':
+        'Завершённые аренды сохраняются в архиве.',
+    'Completed rentals stay in history and do not block new bookings.':
+        'Завершённые аренды остаются в истории и не мешают новым бронированиям.',
+    'To book dates under a completed rental, select the free cells below its bar.':
+        'Чтобы создать бронь на даты под завершённой арендой, выберите свободные ячейки под её полосой.',
+    'Open menu': 'Открыть меню',
+    'Close menu': 'Закрыть меню',
+    'Collapse sidebar': 'Свернуть меню',
+    'Expand sidebar': 'Развернуть меню',
+    Navigation: 'Меню',
+    'Admin navigation': 'Навигация по админке',
+    'Bot texts': 'Тексты бота',
+    'Timeline colors': 'Цвета таймлайна',
+    'Choose the status colors shown to everyone who uses the timeline.':
+        'Эти цвета статусов увидят все, у кого есть доступ к таймлайну.',
+    'Choose a color for :status': 'Выбрать цвет для статуса «:status»',
+    'Use color :color': 'Выбрать цвет :color',
+    'Use six hexadecimal digits after #.':
+        'Введите # и шесть символов от 0 до 9 или от A до F.',
+    'Timeline colors changed. Load the current colors before saving.':
+        'Цвета таймлайна изменились. Загрузите сохранённые цвета перед сохранением.',
+    'Load current colors': 'Загрузить сохранённые цвета',
+    'Save colors': 'Сохранить цвета',
+    'Reset colors': 'Цвета по умолчанию',
+    'Timeline colors saved.': 'Цвета таймлайна сохранены.',
+    'Checking planned return…': 'Проверяем дату возврата…',
+    'Could not check the planned return.':
+        'Не удалось проверить дату возврата.',
+    'Planned return': 'Плановый возврат',
+    'Return time not set': 'Время возврата не указано',
+    'The planned return date has not arrived. Confirm that this is an early return.':
+        'Дата возврата ещё не наступила. Подтвердите досрочный возврат.',
+    'History only. New rentals can use free dates.':
+        'Запись из истории. Свободные даты доступны для новых аренд.',
+    'Completed at': 'Завершено',
+    'Exact rental times are incomplete. Booking dates are shown.':
+        'Точное время аренды указано не полностью. Показаны даты из брони.',
+    'Shown period is the planned rental.': 'Показан плановый период аренды.',
+    'Planned rental': 'Плановый период аренды',
+    'Bookings and availability': 'Брони и доступность',
+    'All bookings and blocks': 'Все брони и блокировки',
+    'Rental completed. This booking no longer reserves the vehicle.':
+        'Аренда завершена. Эта бронь больше не занимает технику.',
+    'This booking is saved in history. Dates, payments and the saved price stay unchanged.':
+        'Бронь сохранена в истории. Даты, оплаты и сохранённая цена не изменились.',
+    'Completed by mistake? Restore the active rental using the button above.':
+        'Завершили по ошибке? Верните аренду в активные кнопкой выше.',
+    'Confirm that the vehicle has been returned. It will be free for new bookings immediately. This booking will stay in history; dates, payments and the saved price stay unchanged.':
+        'Подтвердите возврат техники. Техника сразу освободится для новых бронирований. Эта бронь останется в истории; даты, оплаты и сохранённая цена не изменятся.',
+    'The rental will become active and reserve the vehicle for its original dates again. Availability will be checked first. Dates, payments and the saved price stay unchanged. A reason is required and saved in history.':
+        'Аренда станет активной и снова займёт технику на исходные даты. Сначала будет проверена доступность. Даты, оплаты и сохранённая цена не изменятся. Укажите причину: она сохранится в истории.',
+    'Choose a later return date or time to preview the extension.':
+        'Выберите более позднюю дату или время возврата для расчёта продления.',
+    'Loading current global calendar…': 'Загружается общий календарь…',
+    'The global calendar changed. Your month edits are retained. Review them against the current state before applying.':
+        'Общий календарь изменился. Ваши правки месяцев сохранены. Перед применением проверьте их с учётом текущего состояния.',
+    'Review retained month edits': 'Проверить сохранённые правки месяцев',
+    'Load current months and discard these edits':
+        'Загрузить текущие месяцы и отменить эти правки',
+    'Partly occupied. Select actual times to check availability.':
+        'Часть дня занята. Выберите время, чтобы проверить доступность.',
+
+    'Booking entry': 'Внесение брони',
+    'Entry type': 'Тип записи',
+    'New reservation': 'Новое бронирование',
+    'Already issued or completed rental': 'Уже выданная или завершённая аренда',
+    'Reason for historical entry': 'Причина внесения прошедшей аренды',
+    'Record what actually happened. This entry does not mark a payment as received or send past reminders.':
+        'Укажите фактическое состояние аренды. Эта запись не отмечает получение денег и не отправляет прошедшие напоминания.',
+    'I confirm the vehicle was actually returned and this rental is finished.':
+        'Подтверждаю: техника фактически возвращена, аренда завершена.',
+    'I confirm the vehicle was already handed over to the customer.':
+        'Подтверждаю: техника уже выдана клиенту.',
+    'Extend rental': 'Продлить аренду',
+    'Keep the agreed rental price and add a separate surcharge. Payments are not changed.':
+        'Сохраните согласованную цену аренды и укажите отдельную доплату. Отметки об оплате не меняются.',
+    'New return date': 'Новая дата возврата',
+    'Agreed surcharge, THB': 'Согласованная доплата, THB',
+    'Agreed surcharge': 'Согласованная доплата',
+    'Previously agreed total': 'Ранее согласованный итог',
+    'New rental total': 'Новый итог аренды',
+    'Use suggested surcharge: :amount':
+        'Использовать подсказку доплаты: :amount',
+    'Enter the agreed surcharge. No automatic amount is selected.':
+        'Введите согласованную доплату. Автоматическая сумма не выбрана.',
+    'Added rental days: :count': 'Дополнительных дней аренды: :count',
+    'Vehicle is unavailable for this extension.':
+        'Техника недоступна на период продления.',
+    'Extension could not be calculated.': 'Не удалось рассчитать продление.',
+    'Extension preview is unavailable. Your entered values are retained.':
+        'Расчёт продления недоступен. Введённые значения сохранены.',
+    'The booking changed. Refresh and review the extension before saving.':
+        'Бронь изменилась. Обновите данные и проверьте продление перед сохранением.',
+    'Refresh and review current booking': 'Обновить и проверить текущую бронь',
+    'Save extension': 'Сохранить продление',
+    'Rental extensions': 'Продления аренды',
+    'Previously agreed total + agreed surcharge = new rental total':
+        'Ранее согласованный итог + согласованная доплата = новый итог аренды',
+    'Original automatic calculation (before extensions)':
+        'Исходный автоматический расчёт (до продлений)',
+    'This retained calculation describes the original rental, not the extended period or new final total.':
+        'В сохранённом расчёте показана исходная аренда. Продлённый период и новый итог указаны отдельно.',
+    'The global calendar is incomplete or invalid. New quotes and rate changes are blocked until it is repaired.':
+        'Общий календарь заполнен не полностью или содержит ошибку. Новые расчёты и изменения тарифов заблокированы до исправления.',
+    'Global season calendar': 'Общий календарь сезонов',
+    'Months and seasons are shared by the entire fleet. Edit them in the global calendar, not in an individual preset.':
+        'Месяцы и сезоны едины для всего парка. Изменяйте их в общем календаре.',
+    'Auto: not available': 'Авто: нет расчёта',
+    'Auto: :total THB total': 'Авто: :total THB за весь срок',
+    'Could not calculate draft prices.':
+        'Не удалось рассчитать цены черновика.',
+    'Activate the global calendar before saving rates.':
+        'Перед сохранением тарифов активируйте общий календарь.',
+    'Choose a season for each month. This one calendar applies to the entire fleet. Existing booking prices stay unchanged.':
+        'Выберите сезон для каждого месяца. Один календарь применяется ко всему парку. Цены существующих броней не меняются.',
+    'Review and activate this global calendar before creating new quotes or saving rates. Previous individual calendars will be retained in history.':
+        'Проверьте и активируйте общий календарь перед новыми расчётами и сохранением тарифов. Прежние индивидуальные календари сохранятся в истории.',
+    'Review and activate global calendar':
+        'Проверить и активировать общий календарь',
+    'Activate global calendar': 'Активировать общий календарь',
+    'The same month calendar will apply to every preset and vehicle. Previous individual calendars are retained in history. Existing booking prices remain unchanged.':
+        'Общий календарь месяцев будет действовать для каждого пресета и единицы техники. Прежние индивидуальные календари сохранятся в истории. Цены существующих броней не меняются.',
+    'Previous individual calendars retained in history':
+        'Прежние индивидуальные календари, сохраняемые в истории',
+    'Choose a season for all twelve months.':
+        'Выберите сезон для каждого из двенадцати месяцев.',
+    'Pricing seasons are not configured.': 'Сезоны цен не настроены.',
+    'The booking changed. Review its status before trying again.':
+        'Бронь изменилась. Проверьте её статус перед повторной попыткой.',
+    'Restore active rental': 'Вернуть в активную аренду',
+    'Complete rental?': 'Завершить аренду?',
+    'Complete only after the vehicle has been returned. Availability will be released; dates, payments and the saved price stay unchanged.':
+        'Завершайте аренду после возврата техники. Техника освободится в календаре; даты, оплаты и сохранённая цена не изменятся.',
+    'The planned return time has not arrived. Confirm that this is an early return.':
+        'Плановое время возврата ещё не наступило. Подтвердите досрочный возврат техники.',
+    'Keep rental active': 'Оставить аренду активной',
+    'Confirm completion': 'Подтвердить завершение',
+    'Availability will be checked again. Dates, payments and the saved price stay unchanged. A reason is required and saved in history.':
+        'Доступность техники будет проверена повторно. Даты, оплаты и сохранённая цена не изменятся. Укажите причину: она сохранится в истории.',
+    'Full screen': 'Во весь экран',
+    'Exit full screen': 'Выйти из полноэкранного режима',
+    'Season calendar: months and seasons': 'Календарь сезонов: месяцы и сезоны',
+    'Choose a season, then assign it to months. Individual calendars are preserved unless you include them below. Existing bookings are not recalculated.':
+        'Выберите сезон и отметьте нужные месяцы. Индивидуальные календари сохранятся, если не включить их изменение ниже. Существующие бронирования не пересчитываются.',
+    'Include individual preset and vehicle calendars':
+        'Изменить также индивидуальные календари пресетов и техники',
+    'Off by default. Enabling replaces individual calendars with this calendar.':
+        'По умолчанию выключено. Если включить, индивидуальные календари будут заменены этим календарём.',
+    'Review season changes': 'Проверить изменения сезонов',
+    'Apply season calendar?': 'Применить календарь сезонов?',
+    'The global calendar affects future legacy quotes. Existing booking prices remain unchanged.':
+        'Общий календарь влияет на будущие расчёты по прежним тарифам. Цены существующих броней не изменятся.',
+    'Presets to update': 'Будет обновлено пресетов',
+    'Vehicles to update': 'Будет обновлено единиц техники',
+    'Individual presets preserved': 'Сохранятся индивидуальные пресеты',
+    'Individual vehicles preserved':
+        'Сохранятся индивидуальные календари техники',
+    'Legacy vehicles included': 'Включено техники с прежним расчётом',
+    'Individual calendars will be replaced.':
+        'Индивидуальные календари будут заменены.',
+    'Individual calendars will be preserved.':
+        'Индивидуальные календари сохранятся.',
+    'Apply season calendar': 'Применить календарь сезонов',
+    'Season calendar saved.': 'Календарь сезонов сохранён.',
+    'Pricing changed. Review the season calendar again before applying.':
+        'Цены или календари изменились. Повторно проверьте изменения перед применением.',
+    'Finish or discard table edits before changing seasons.':
+        'Сохраните или отмените правки таблицы перед изменением сезонов.',
+    'Reset changes': 'Сбросить изменения',
+    Changed: 'Изменён',
+    'Rental days': 'Дней аренды',
+    'Average per rental day': 'В среднем за сутки аренды',
+    'Vehicle photo unavailable': 'Фото техники недоступно',
+    'No vehicle photos added': 'Фото техники не добавлены',
+    'Preferred contact channel': 'Предпочтительный канал связи',
+    'Verified contact': 'Контакт подтверждён',
+    'Contact not verified': 'Контакт не подтверждён',
+    'Booking correction': 'Правка в брони',
+    'Submitted with request': 'Указан в заявке',
+    'Customer profile': 'Профиль клиента',
+    'Contact source not recorded': 'Источник контакта не записан',
+    'Change the filters.': 'Измените фильтры.',
+    'Owner exception to rental rules':
+        'Исключение из правил аренды для владельца',
+    'Allow an earlier start or a shorter rental. The reason is saved in audit history.':
+        'Разрешить более раннее начало или короткую аренду. Причина сохранится в истории действий.',
+    'Exception reason': 'Причина исключения',
+    'Reject booking': 'Отклонить заявку',
+    'The pending request will be rejected. A reason is required.':
+        'Заявка будет отклонена. Укажите причину.',
+    'Website card saved.': 'Карточка сайта сохранена.',
+    'Website page saved.': 'Страница сайта сохранена.',
+    'Website settings saved.': 'Настройки сайта сохранены.',
+    'Vehicle specifications': 'Характеристики техники',
+    'Used in website filters. Leave unknown details empty.':
+        'Используются в фильтрах сайта. Неизвестные данные оставьте пустыми.',
+    Brand: 'Марка',
+    Colour: 'Цвет',
+    'Engine capacity (cc)': 'Объём двигателя (куб. см)',
+    'Not specified': 'Не указано',
+    Yes: 'Да',
+    No: 'Нет',
+    Seats: 'Количество мест',
+    Transmission: 'Коробка передач',
+    'Automatic transmission': 'Автоматическая',
+    'Manual transmission': 'Механическая',
+    'Semi-automatic transmission': 'Полуавтоматическая',
     'Compact vehicle column': 'Узкая колонка техники',
     'Restore vehicle column width': 'Обычная ширина колонки',
     'All models': 'Все модели',
@@ -424,22 +662,6 @@ const russianMessages: Record<string, string> = {
         'Предпросмотр действует 20 минут. При обновлении существующего пресета сохраняется ограничение типа техники и обновляются все связанные машины. Проверьте каждое сопоставление.',
     'Confirm import': 'Подтвердить импорт',
     'Daily prices and rental period calculator': 'Цены по дням и расчёт аренды',
-    'Season calendar — months and seasons':
-        'Календарь сезонов: месяцы и сезоны',
-    'Full screen': 'Во весь экран',
-    'Exit full screen': 'Выйти из полноэкранного режима',
-    'Choose which season applies to each month. Pick a season, then click months to assign it (right-click cycles). Applying updates every preset, every linked vehicle and legacy quotes. Existing bookings are not recalculated.':
-        'Выберите сезон для каждого месяца: отметьте сезон, затем кликайте по месяцам (правый клик переключает по кругу). Применение обновит все пресеты, все связанные машины и прежний расчёт. Существующие бронирования не пересчитываются.',
-    'Apply season calendar to all prices':
-        'Применить календарь сезонов ко всем ценам',
-    'Reset changes': 'Сбросить изменения',
-    'Unsaved season changes': 'Есть несохранённые изменения сезонов',
-    'Finish or discard table edits before changing seasons.':
-        'Сохраните или отмените правки таблицы перед изменением сезонов.',
-    'Apply the new season calendar to all presets, linked vehicles and legacy quotes? Existing bookings are not recalculated.':
-        'Применить новый календарь сезонов ко всем пресетам, связанным машинам и прежнему расчёту? Существующие бронирования не пересчитываются.',
-    'Season calendar saved: :presets presets and :vehicles vehicles updated.':
-        'Календарь сезонов сохранён: обновлено пресетов: :presets, машин: :vehicles.',
     'Price preset': 'Пресет цен',
     'This preset uses legacy calculation. Enable calculator rules in Edit to use the matrix and preview. Existing vehicles are not switched automatically.':
         'Этот пресет использует прежний расчёт. Включите правила калькулятора в редакторе для матрицы и предпросмотра. Автоматического переключения машин нет.',
@@ -964,7 +1186,9 @@ export function useLocale() {
         const translated =
             locale.value === 'ru'
                 ? (russianMessages[message] ?? message)
-                : message;
+                : message === 'Days count'
+                  ? ':count rental days'
+                  : message;
 
         return Object.entries(replacements).reduce(
             (result, [key, value]) =>

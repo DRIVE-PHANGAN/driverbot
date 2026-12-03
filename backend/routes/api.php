@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Bot\BookingController;
 use App\Http\Controllers\Api\V1\Bot\CatalogController;
 use App\Http\Controllers\Api\V1\Bot\ConfigurationController;
 use App\Http\Controllers\Api\V1\Bot\CustomerController;
+use App\Http\Controllers\Api\V1\Bot\CustomerWebAuthController;
 use App\Http\Controllers\Api\V1\Bot\DocumentController;
 use App\Http\Controllers\Api\V1\Bot\QuoteController;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +28,8 @@ Route::prefix('v1/bot')->group(function (): void {
     });
 
     Route::middleware(['service.api:bot:write', 'throttle:bot-api'])->group(function (): void {
+        Route::post('customer-auth/inspect', [CustomerWebAuthController::class, 'inspect'])->middleware('throttle:customer-bot-auth');
+        Route::post('customer-auth/confirm', [CustomerWebAuthController::class, 'confirm'])->middleware('throttle:customer-bot-auth');
         Route::post('admin-telegram-bindings', [AdminTelegramBindingController::class, 'store'])
             ->middleware('throttle:admin-telegram-binding');
         Route::post('customers/sync', [CustomerController::class, 'sync']);

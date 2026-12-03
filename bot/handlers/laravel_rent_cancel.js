@@ -75,6 +75,26 @@ async function handleLaravelRentCancelWithDeps(ctx, dependencies = {}) {
   }
 
   if (action === "cancel_confirm") {
+    // The confirmation screen may have stayed open across expiry or the 24h cutoff.
+    // Recheck the fresh server projection; the mutation endpoint enforces it again.
+    if (booking.cancellation?.requires_manager) {
+      return renderer.renderText(ctx, {
+        screen: "rent_cancel_manager",
+        text: managerMessage(lang, booking),
+        replyMarkup: backKeyboard,
+        returnContext: {backAction},
+        navigationMode: "replace",
+      });
+    }
+    if (!booking.can_cancel && booking.status !== "cancelled_by_client") {
+      return renderer.renderText(ctx, {
+        screen: "rent_cancel_unavailable",
+        text: t(lang, "rent_cannot_cancel"),
+        replyMarkup: backKeyboard,
+        returnContext: {backAction},
+        navigationMode: "replace",
+      });
+    }
     try {
       await requestCancellation(ctx, publicId);
     } catch (error) {

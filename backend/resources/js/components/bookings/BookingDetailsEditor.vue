@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,7 @@ const labels = { prepayment: 'Prepayment', deposit: 'Security deposit' };
 function defaults() {
     return {
         expected_details_version: props.booking.details_version,
+        passport_held_as_deposit: props.booking.passport_held_as_deposit,
         contact_name: props.booking.customer.name,
         contact_phone: props.booking.customer.phone ?? '',
         contact_telegram: props.booking.customer.telegram ?? '',
@@ -40,6 +41,15 @@ function defaults() {
 }
 const form = useForm(defaults());
 const saved = ref(false);
+watch(
+    () => props.booking.details_version,
+    () => {
+        if (!form.isDirty) {
+            form.defaults(defaults());
+            form.reset();
+        }
+    },
+);
 function submit(): void {
     saved.value = false;
     const query = props.returnTo
@@ -171,6 +181,14 @@ function submit(): void {
                     >
                 </fieldset>
             </div>
+            <label class="flex items-center gap-2 text-sm">
+                <input
+                    v-model="form.passport_held_as_deposit"
+                    type="checkbox"
+                    :disabled="form.processing"
+                />
+                {{ t('Passport held as deposit') }}
+            </label>
             <p class="text-xs text-muted-foreground">
                 {{
                     t(

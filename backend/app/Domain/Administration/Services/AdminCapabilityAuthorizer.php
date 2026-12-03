@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Domain\Administration\Services;
+
+use App\Domain\Bookings\Exceptions\BookingException;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+class AdminCapabilityAuthorizer
+{
+    /** Always resolve current authority; actor IDs and stale User instances carry no role. */
+    public function allows(?int $adminId, string $capability): bool
+    {
+        $query = User::query();
+        if (DB::transactionLevel() > 0) {
+            $query->sharedLock();
+        }
+        $admin = $adminId === null ? null : $query->find($adminId);
+        if ($admin === null || ! $admin->is_active || ! in_array($admin->role, ['full_admin', 'booking_reviewer'], true)) {
+            return false;
+        }
+        if ($capability === 'self_security') {
+            return true;
+        }
+        if ($admin->email_verified_at === null) {
+            return false;
+        }
+
+        return $admin->role === 'full_admin' || in_array($capability, [
+            'review_bookings', 'create_bookings', 'quote_for_admin',
+            'manual_price_on_create', 'extend_bookings',
+        ], true);
+    }
+
+    public function assert(?int $adminId, string $capability = 'manage'): void
+    {
+        if (! $this->allows($adminId, $capability)) {
+            throw new BookingException('admin_capability_forbidden', 'This administrator cannot perform this action.', 403);
+        }
+    }
+}

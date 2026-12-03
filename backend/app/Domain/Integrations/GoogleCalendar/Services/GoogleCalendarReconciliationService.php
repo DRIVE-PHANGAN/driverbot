@@ -16,6 +16,10 @@ class GoogleCalendarReconciliationService
         GoogleCalendarEventType $eventType,
         bool $remoteOutcomeUnknown = false,
     ): ?GoogleCalendarReconciliation {
+        if (! app(GoogleCalendarIntegrationState::class)->enabled()) {
+            return null;
+        }
+
         return DB::transaction(function () use ($booking, $eventType, $remoteOutcomeUnknown): ?GoogleCalendarReconciliation {
             $lockedBooking = Booking::query()->lockForUpdate()->find($booking->getKey());
             if (! $lockedBooking instanceof Booking) {

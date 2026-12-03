@@ -7,6 +7,7 @@ const {getUserByTelegramId} = require("../services/userService");
 const {getCart, restoreTermsAcceptance} = require("../services/sessionCartService");
 const {preview} = require("../utils/text");
 const {vehicleEmoji} = require("../utils/vehicle");
+const {rentalDailyAverageLine} = require("../utils/rentalPresentation");
 
 async function buildDraftMenuPayload(ctx, options = {}) {
   const lang = options.lang || getCtxLang(ctx);
@@ -85,6 +86,8 @@ async function buildDraftMenuPayload(ctx, options = {}) {
       price: rental.total_price || t(lang, "booking_price_tbd"),
       currency: rental.currency || "THB",
     });
+    const dailyLine = rentalDailyAverageLine(rental, lang);
+    if (dailyLine) text += `${escapeHtml(dailyLine)}\n\n`;
   }
 
   const rentalOptions = rentals[0];

@@ -43,6 +43,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class GoogleCalendarOutboxWorkerTest extends TestCase
@@ -60,6 +61,7 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['google_calendar.enabled' => true, 'google_calendar.driver' => 'local']);
         config()->set('google_calendar.calendars.pickup', 'test-pickup-calendar');
         config()->set('google_calendar.calendars.return', 'test-return-calendar');
         config()->set('notifications.telegram.admin_chat_id', '123456789');
@@ -72,6 +74,7 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
         $this->customer = Customer::factory()->create(['name' => 'Customer Name']);
         $this->vehicle = Vehicle::factory()->create(['is_active' => true, 'is_visible_for_booking' => false]);
         $this->admin = User::factory()->create();
+        PricingCalendarSetup::activate($this->admin);
         $season = PricingSeason::query()->where('key', PricingSeasonKey::Low->value)->firstOrFail();
         VehiclePriceTier::query()->create([
             'vehicle_id' => $this->vehicle->id,
@@ -374,7 +377,7 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
         $completedRequest = collect($processor->requests)->first(fn (GoogleCalendarOperationRequest $request): bool => $request->bookingPublicId === $completed->public_id);
         $noShowRequest = collect($processor->requests)->first(fn (GoogleCalendarOperationRequest $request): bool => $request->bookingPublicId === $noShow->public_id);
         $this->assertNotNull($completedRequest);
-        $this->assertSame(2, $completedRequest->revision);
+        $this->assertSame(4, $completedRequest->revision);
         $this->assertSame('2026-08-11T10:00:00+07:00', $completedRequest->eventPayload['start']['dateTime']);
         $this->assertSame(BookingStatus::Completed, $completed->fresh()->bookingStatus());
         $this->assertNotNull($noShowRequest);
@@ -629,7 +632,7 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
         $noShowRequests = array_values(array_filter($processor->requests, fn (GoogleCalendarOperationRequest $request): bool => $request->bookingPublicId === $noShow->public_id));
         $this->assertCount(2, $completedRequests);
         $this->assertCount(2, $noShowRequests);
-        $this->assertSame('Status: APPROVED', $completedRequests[0]->eventPayload['description']);
+        $this->assertSame('Status: COMPLETED', $completedRequests[0]->eventPayload['description']);
         $this->assertSame('Status: NO SHOW', $noShowRequests[0]->eventPayload['description']);
     }
 
@@ -648,7 +651,7 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
         $payload = app(GoogleCalendarEventPayloadBuilder::class)->build($booking->fresh(), GoogleCalendarEventType::Pickup);
         $returnPayload = app(GoogleCalendarEventPayloadBuilder::class)->build($booking->fresh(), GoogleCalendarEventType::ReturnEvent);
 
-        $this->assertSame("🏍 {$this->vehicle->name} | #{$booking->public_id} | Customer Name", $payload['summary']);
+        $this->assertSame("🏍 [{$expectedDescription}] {$this->vehicle->name} | #{$booking->public_id} | Customer Name", $payload['summary']);
         $this->assertSame('Status: '.$expectedDescription, $payload['description']);
         $this->assertSame($allDay, array_key_exists('date', $payload['start']));
         if ($allDay) {
@@ -662,7 +665,7 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
         $this->assertStringNotContainsString('+66000000000', $serialized);
         $this->assertStringNotContainsString('private_handle', $serialized);
         $this->assertStringNotContainsString('passport', strtolower($serialized));
-        $this->assertSame("↩️ {$this->vehicle->name} | #{$booking->public_id} | Customer Name", $returnPayload['summary']);
+        $this->assertSame("↩️ [{$expectedDescription}] {$this->vehicle->name} | #{$booking->public_id} | Customer Name", $returnPayload['summary']);
     }
 
     public function test_nonblank_booking_contact_name_takes_precedence_and_is_trimmed(): void
@@ -671,7 +674,7 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
         $booking->forceFill(['contact_name' => '  Booking Contact  '])->save();
         $payload = app(GoogleCalendarEventPayloadBuilder::class)->build($booking->fresh(), GoogleCalendarEventType::Pickup);
 
-        $this->assertSame("🏍 {$this->vehicle->name} | #{$booking->public_id} | Booking Contact", $payload['summary']);
+        $this->assertSame("🏍 [PENDING APPROVAL / AWAITING CONFIRMATION] {$this->vehicle->name} | #{$booking->public_id} | Booking Contact", $payload['summary']);
     }
 
     public function test_remote_event_identity_is_stable_per_booking_and_event_type(): void
@@ -890,7 +893,7 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
     /** @return iterable<string, array{BookingStatus, string|null, string, bool}> */
     public static function payloadCases(): iterable
     {
-        yield 'pending timed' => [BookingStatus::Pending, '10:00', 'PENDING APPROVAL', false];
+        yield 'pending timed' => [BookingStatus::Pending, '10:00', 'PENDING APPROVAL / AWAITING CONFIRMATION', false];
         yield 'approved all day' => [BookingStatus::Approved, null, 'APPROVED', true];
         yield 'no show timed' => [BookingStatus::NoShow, '10:00', 'NO SHOW', false];
     }

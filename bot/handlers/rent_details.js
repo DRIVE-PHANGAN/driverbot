@@ -4,6 +4,7 @@ const {t, getCtxLang} = require("../utils/i18n");
 const {escapeHtml, tHtml} = require("../utils/html");
 const {USER_CANCELLABLE_RENTAL_STATUSES} = require("../utils/rentalStatus");
 const {isLaravelMode} = require("../config/runtime");
+const {rentalDailyAverageLine} = require("../utils/rentalPresentation");
 
 module.exports = async (ctx) => {
   if (isLaravelMode()) return require("./laravel_rent_details")(ctx);
@@ -84,6 +85,7 @@ module.exports = async (ctx) => {
     `${tHtml(lang, "rent_details_price", {
       price: rental.total_price || t(lang, "booking_price_tbd"),
     })}`,
+    escapeHtml(rentalDailyAverageLine(rental, lang)),
     `${tHtml(lang, "rent_details_deposit", {
       deposit: rental.deposit_required || "-",
     })}`,

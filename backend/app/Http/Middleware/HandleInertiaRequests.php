@@ -2,6 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
+use App\Domain\Website\WebsitePreviewGuard;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -35,13 +38,38 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $actor = $request->routeIs('website.*') ? null : $request->user('web');
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $actor,
             ],
+            'adminCapabilities' => [
+                'manage' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'manage'),
+                'review_bookings' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'review_bookings'),
+                'override_rental_policy' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'manage'),
+                'create_bookings' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'create_bookings'),
+                'quote_for_admin' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'quote_for_admin'),
+                'manual_price_on_create' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'manual_price_on_create'),
+                'extend_bookings' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'extend_bookings'),
+            ],
+            'websiteCms' => ['can_manage' => $this->canManageWebsite($request, $actor)],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+    }
+
+    private function canManageWebsite(Request $request, mixed $actor): bool
+    {
+        if (! $actor instanceof User || ! WebsiteAdminAccess::allowsHost($request)
+            || ! app(AdminCapabilityAuthorizer::class)->allows($actor->id, 'manage')) {
+            return false;
+        }
+        if (config('website.preview.enabled')) {
+            app(WebsitePreviewGuard::class)->verifyRuntime();
+        }
+
+        return true;
     }
 }

@@ -126,6 +126,8 @@ async function listAvailableVehicles(
     return gateway.listAvailableVehicles({
       startDate,
       endDate,
+      startTime,
+      endTime,
       categoryId,
       vehicleType,
     });
@@ -168,7 +170,7 @@ async function calculateVehiclePricing(
   {vehicleId, startDate, endDate, startTime = null, endTime = null}
 ) {
   if (isLaravelMode()) {
-    const quote = await gateway.quote(vehicleId, startDate, endDate);
+    const quote = await gateway.quote(vehicleId, startDate, endDate, {pickupTime: startTime, returnTime: endTime, mode: startTime && endTime ? "final" : "provisional"});
     return {
       seasonId: null,
       days: quote.total_days,
@@ -178,6 +180,7 @@ async function calculateVehiclePricing(
       totalPrice: quote.final_total,
       priceUnknown: false,
       available: quote.available,
+      provisionalTimes: quote.provisional_times === true,
       quote,
     };
   }

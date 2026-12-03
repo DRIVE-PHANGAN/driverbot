@@ -166,7 +166,7 @@ module.exports = async (ctx, options = {}) => {
 
   return renderer.renderText(ctx, {
     screen: "booking_bikes",
-    text: t(lang, "booking_available_bikes_title"),
+    text: isLaravelMode() && (!booking.startTime || !booking.endTime) ? t(lang, "booking_candidates_title") + "\n\n" + t(lang, "booking_provisional_times") : t(lang, "booking_available_bikes_title"),
     replyMarkup: {inline_keyboard: keyboard},
     returnContext: {
       scenario: booking.scenario,

@@ -93,6 +93,6 @@ trait HandlesBookingFailures
             default => $exception->getMessage(),
         };
 
-        throw ValidationException::withMessages([$field => $message]);
+        throw ValidationException::withMessages([$field => $message])->status($exception->httpStatus);
     }
 }

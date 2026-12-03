@@ -13,6 +13,7 @@ use App\Models\Vehicle;
 use App\Models\VehiclePriceTier;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class PostgresPricingToolsConcurrencyTest extends TestCase
@@ -34,6 +35,7 @@ class PostgresPricingToolsConcurrencyTest extends TestCase
             $this->markTestSkipped('PostgreSQL pricing tools races require the pgsql driver.');
         }
         $this->seed();
+        PricingCalendarSetup::activate();
         $this->admin = User::factory()->create();
         $this->category = Category::factory()->create();
     }
@@ -94,10 +96,10 @@ class PostgresPricingToolsConcurrencyTest extends TestCase
         // second preset. Do not explicitly remap the shared vehicle in import:
         // its early revision guard would hide the late-conflict rollback path.
         $winner = $this->race(
-            ['operation' => 'bulk', 'label' => 'bulk', 'admin_id' => $this->admin->id, 'payload' => ['confirmed' => true, 'presets' => [
+            ['operation' => 'bulk', 'label' => 'bulk', 'admin_id' => $this->admin->id, 'payload' => PricingCalendarSetup::payload(['confirmed' => true, 'presets' => [
                 ['id' => $bulkOnly->id, 'version' => 1, 'expected_linked_vehicles_count' => 1, ...$bulkFirst],
                 ['id' => $shared->id, 'version' => 1, 'expected_linked_vehicles_count' => 1, ...$bulkSecond],
-            ]]],
+            ]])],
             $this->importOperation('import', [[$importOnly, $importVehicle, $importFirst], [$shared, $sharedVehicle, $importSecond]], $sharedVehicle->id),
         );
         $this->assertCoherent($shared, $sharedVehicle, $winner === 'bulk' ? $bulkSecond : $importSecond, 2, 3);

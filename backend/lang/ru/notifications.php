@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'contacts' => [
+        'heading' => 'Контакты заявки', 'request_source' => 'Источник заявки', 'preferred' => 'Предпочтительный канал', 'not_set' => 'Не указан',
+        'phone' => 'Телефон', 'email' => 'Email', 'telegram_username' => 'Telegram', 'whatsapp' => 'WhatsApp',
+        'verified' => 'Подтверждён', 'unverified' => 'Не подтверждён', 'booking' => 'Правка в брони', 'booking_snapshot' => 'Указан в заявке', 'customer_profile' => 'Профиль клиента',
+    ],
+    'booking_sources' => ['website' => 'Сайт', 'telegram' => 'Telegram-бот', 'admin_phone' => 'Администратор: телефон', 'admin_whatsapp' => 'Администратор: WhatsApp', 'admin_instagram' => 'Администратор: Instagram', 'admin_manual' => 'Ручная запись администратора'],
     'customer' => [
         'pending' => "<b>Заявка :booking получена</b>\nКлиент: :customer\nТехника: :vehicle\nПериод: :period\nДней аренды: :days\nСумма: :price\nОбработаем заявку максимум в течение 48 часов, но не позднее начала аренды. До подтверждения техника остаётся доступной другим клиентам.",
         'approved' => "<b>Бронирование :booking подтверждено</b>\nТехника: :vehicle\nПериод: :period\nДней аренды: :days\nСумма: :price",

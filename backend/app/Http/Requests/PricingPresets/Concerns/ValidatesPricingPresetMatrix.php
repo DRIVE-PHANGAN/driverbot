@@ -16,6 +16,7 @@ trait ValidatesPricingPresetMatrix
         $rules = [
             'prices' => ['required', 'array:'.implode(',', $seasonKeys)],
             'calculation_settings' => ['sometimes', 'nullable', 'array'],
+            'calendar_revision' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
         ];
 
         foreach (PricingSeasonKey::cases() as $season) {
@@ -76,6 +77,6 @@ trait ValidatesPricingPresetMatrix
     {
         $value = $this->validated('calculation_settings');
 
-        return is_array($value) ? app(PricingSettings::class)->validate($value) : null;
+        return is_array($value) ? app(PricingSettings::class)->validateAt($value, 'calculation_settings') : null;
     }
 }

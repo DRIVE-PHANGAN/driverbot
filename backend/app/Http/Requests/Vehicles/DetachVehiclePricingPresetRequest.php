@@ -10,6 +10,7 @@ class DetachVehiclePricingPresetRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'calendar_revision' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
             'preset_version' => ['required', 'integer', 'min:1'],
             'expected_pricing_preset_id' => ['required', 'integer', 'exists:pricing_presets,id'],
             'expected_vehicle_pricing_revision' => ['required', 'integer', 'min:1'],

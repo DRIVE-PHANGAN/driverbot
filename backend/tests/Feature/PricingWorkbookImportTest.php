@@ -9,8 +9,10 @@ use App\Models\Vehicle;
 use App\Models\VehiclePriceTier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class PricingWorkbookImportTest extends TestCase
@@ -24,17 +26,21 @@ class PricingWorkbookImportTest extends TestCase
         parent::setUp();
 
         $this->seed();
-        $directory = storage_path('framework/testing');
-        File::ensureDirectoryExists($directory);
-        $this->workbookPath = $directory.'/pricing-import-test.xlsx';
+        PricingCalendarSetup::activate();
+        Storage::fake('pricing-workbook-fixtures');
+        $this->workbookPath = Storage::disk('pricing-workbook-fixtures')->path('pricing-import-test.xlsx');
         $this->writeWorkbook($this->workbookPath);
     }
 
     protected function tearDown(): void
     {
-        File::delete($this->workbookPath);
-
-        parent::tearDown();
+        try {
+            if (isset($this->workbookPath)) {
+                File::delete($this->workbookPath);
+            }
+        } finally {
+            parent::tearDown();
+        }
     }
 
     public function test_dry_run_parses_real_xlsx_without_writing_to_database(): void

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import InputError from '@/components/InputError.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,11 +14,73 @@ import {
 import type { PricingCalculationSettings } from '@/types';
 
 const settings = defineModel<PricingCalculationSettings>({ required: true });
-defineProps<{ disabled?: boolean }>();
-const emit = defineEmits<{ recalculate: [] }>();
+const props = defineProps<{
+    disabled?: boolean;
+    errors?: Record<string, string>;
+    autoMatrix?: Record<string, number[]> | null;
+    previewPending?: boolean;
+    autoLongTotal?: number | null;
+}>();
+const error = (field: string) =>
+    props.errors?.['calculation_settings.' + field];
+const auto = (day: number) =>
+    props.autoMatrix?.[overrideSeason.value]?.[day - 1];
+const emit = defineEmits<{
+    recalculate: [];
+    previewPeriod: [
+        period: { days: number; season: 'high' | 'middle' | 'low' },
+    ];
+}>();
 const { t, locale } = useLocale();
 const overrideSeason = ref<'high' | 'middle' | 'low'>('high');
 const overrideDay = ref(32);
+watch(
+    [overrideDay, overrideSeason],
+    () =>
+        emit('previewPeriod', {
+            days: overrideDay.value,
+            season: overrideSeason.value,
+        }),
+    { immediate: true },
+);
+function fieldLabel(field: string): string {
+    const override =
+        /^calculation_settings\.dayOverrides\.(high|middle|low):(\d+)$/.exec(
+            field,
+        );
+
+    if (override) {
+        return `${t(pricingSeasonLabels[override[1] as 'high' | 'middle' | 'low'])} · ${override[2]} ${t('days')}: ${t('Total, THB')}`;
+    }
+
+    const rules: Record<string, string> = {
+        step: 'Rounding increment, THB',
+        mode: 'Interpolation mode',
+        holdDays: 'Days before discount starts',
+        monthlyStart: 'Monthly rate start day',
+        cap: 'Cap at next package',
+        avg: 'Check average daily rate',
+        monthly: 'Apply monthly rate early',
+    };
+    const rule = /^calculation_settings\.rules\.(.+)$/.exec(field);
+
+    if (rule) {
+        return t(rules[rule[1]] ?? 'Calculation rules');
+    }
+
+    return t(
+        field.includes('seasonCalendar')
+            ? 'Global season calendar'
+            : field.includes('discounts')
+              ? 'Discount, %'
+              : field.includes('roundSteps')
+                ? 'Rounding, THB'
+                : 'Calculation rules',
+    );
+}
+function fieldMessage(field: string, message: string): string {
+    return message.replaceAll(field, fieldLabel(field));
+}
 const months = computed(() =>
     Array.from({ length: 12 }, (_, index) =>
         new Date(2026, index, 1).toLocaleDateString(
@@ -62,7 +125,8 @@ function override(day: number, event: Event): void {
                     type="number"
                     min="1"
                     max="100000"
-                    :disabled="disabled"
+                    :disabled="disabled" /><InputError
+                    :message="error('rules.step')"
             /></label>
             <label
                 >{{ t('Days before discount starts')
@@ -71,7 +135,8 @@ function override(day: number, event: Event): void {
                     type="number"
                     min="0"
                     max="30"
-                    :disabled="disabled"
+                    :disabled="disabled" /><InputError
+                    :message="error('rules.holdDays')"
             /></label>
             <label
                 ><input
@@ -104,7 +169,8 @@ function override(day: number, event: Event): void {
                     type="number"
                     min="1"
                     max="30"
-                    :disabled="disabled"
+                    :disabled="disabled" /><InputError
+                    :message="error('rules.monthlyStart')"
             /></label>
         </div>
         <p class="text-sm text-muted-foreground">
@@ -194,28 +260,28 @@ function override(day: number, event: Event): void {
                 </tbody>
             </table>
         </div>
-        <h3 class="font-semibold">{{ t('Season calendar') }}</h3>
+        <h3 class="font-semibold">{{ t('Global season calendar') }}</h3>
         <p class="text-sm text-muted-foreground">
             {{
                 t(
-                    'The season with most rental days applies to the whole rental. Ties use the cheaper monthly package. The return day is excluded.',
+                    'Months and seasons are shared by the entire fleet. Edit them in the global calendar, not in an individual preset.',
                 )
             }}
         </p>
-        <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <label v-for="(month, index) in months" :key="month" class="text-sm"
-                >{{ month
-                }}<AdminSelect
-                    v-model="settings.prefs.seasonCalendar[index]"
-                    :disabled="disabled"
-                    :options="
-                        pricingSeasons.map((s) => ({
-                            value: s,
-                            label: t(pricingSeasonLabels[s]),
-                        }))
-                    "
-            /></label>
-        </div>
+        <dl class="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div v-for="(month, index) in months" :key="month" class="text-sm">
+                <dt>{{ month }}</dt>
+                <dd>
+                    {{
+                        t(
+                            pricingSeasonLabels[
+                                settings.prefs.seasonCalendar[index]
+                            ] ?? 'Not set',
+                        )
+                    }}
+                </dd>
+            </div>
+        </dl>
         <h3 class="font-semibold">{{ t('Daily price overrides') }}</h3>
         <div class="flex items-center gap-3">
             <AdminSelect
@@ -261,7 +327,30 @@ function override(day: number, event: Event): void {
                     max="100000000"
                     :disabled="disabled"
                     :placeholder="t('Auto')"
-                    @input="override(day, $event)"
+                    :aria-label="`${day} ${t('days')}: ${t('Total, THB')}`"
+                    :aria-invalid="
+                        Boolean(
+                            error('dayOverrides.' + overrideSeason + ':' + day),
+                        )
+                    "
+                    @input="override(day, $event)" /><span
+                    class="mt-1 block text-muted-foreground"
+                    :data-auto-day="day"
+                    >{{
+                        previewPending
+                            ? t('Calculating…')
+                            : auto(day) == null
+                              ? t('Auto: not available')
+                              : t('Auto: :total THB total', {
+                                    total: new Intl.NumberFormat(
+                                        locale === 'ru' ? 'ru-RU' : 'en-US',
+                                    ).format(auto(day)!),
+                                })
+                    }}</span
+                ><InputError
+                    :message="
+                        error('dayOverrides.' + overrideSeason + ':' + day)
+                    "
             /></label>
         </div>
         <p
@@ -305,8 +394,59 @@ function override(day: number, event: Event): void {
                         overrideDay > 365
                     "
                     :placeholder="t('Auto')"
-                    @input="override(overrideDay, $event)"
+                    :aria-invalid="
+                        Boolean(
+                            error(
+                                'dayOverrides.' +
+                                    overrideSeason +
+                                    ':' +
+                                    overrideDay,
+                            ),
+                        )
+                    "
+                    @input="override(overrideDay, $event)" /><span
+                    class="mt-1 block text-xs text-muted-foreground"
+                    data-auto-long-period
+                    >{{
+                        previewPending
+                            ? t('Calculating…')
+                            : autoLongTotal == null
+                              ? t('Auto: not available')
+                              : t('Auto: :total THB total', {
+                                    total: new Intl.NumberFormat(
+                                        locale === 'ru' ? 'ru-RU' : 'en-US',
+                                    ).format(autoLongTotal),
+                                })
+                    }}</span
+                ><InputError
+                    :message="
+                        error(
+                            'dayOverrides.' +
+                                overrideSeason +
+                                ':' +
+                                overrideDay,
+                        )
+                    "
             /></label>
         </div>
+        <ul
+            v-if="
+                Object.keys(errors ?? {}).some((key) =>
+                    key.startsWith('calculation_settings.'),
+                )
+            "
+            class="space-y-1 text-sm text-destructive"
+            role="alert"
+        >
+            <li
+                v-for="(message, field) in errors"
+                :key="field"
+                :data-error-field="field"
+                v-show="field.startsWith('calculation_settings.')"
+            >
+                <span class="font-medium">{{ fieldLabel(field) }}:</span>
+                {{ fieldMessage(field, message) }}
+            </li>
+        </ul>
     </section>
 </template>

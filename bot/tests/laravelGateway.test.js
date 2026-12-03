@@ -117,3 +117,38 @@ test("normalizes flat and nested booking pagination metadata", () => {
     {total: 6, limit: 7, offset: 0, hasMore: false}
   );
 });
+
+test("deduplicates terms acceptance retries per update while allowing the original version after reset", async () => {
+  const requests = [];
+  const clientModule = require("../services/botApiClient");
+  const originalFactory = clientModule.getBotApiClient;
+  const gatewayPath = require.resolve("../services/laravelGateway");
+  clientModule.getBotApiClient = () => ({
+    async post(path, options) {
+      requests.push({path, ...options});
+      return {data: {id: 1, telegram: {id: "123"}, passport: {}, profile_complete: {}}};
+    },
+  });
+  delete require.cache[gatewayPath];
+  try {
+    const {acceptTerms} = require("../services/laravelGateway");
+    const initial = {from: {id: 123}, update: {update_id: 300}};
+    const changed = {from: {id: 123}, update: {update_id: 301}};
+    const restored = {from: {id: 123}, update: {update_id: 302}};
+    await acceptTerms(123, "original", initial);
+    await acceptTerms(123, "original", initial);
+    await acceptTerms(123, "changed", changed);
+    await acceptTerms(123, "original", restored);
+    assert.ok(requests.every(({path}) => path === "/customers/me/terms"));
+    assert.deepEqual(requests.map(({idempotencyKey}) => idempotencyKey), [
+      "telegram:123:300:terms-accept",
+      "telegram:123:300:terms-accept",
+      "telegram:123:301:terms-accept",
+      "telegram:123:302:terms-accept",
+    ]);
+    assert.deepEqual(requests[3].body, requests[0].body);
+  } finally {
+    clientModule.getBotApiClient = originalFactory;
+    delete require.cache[gatewayPath];
+  }
+});

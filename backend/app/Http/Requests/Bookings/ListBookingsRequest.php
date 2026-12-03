@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Bookings;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Domain\Bookings\Enums\BookingSource;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Vehicles\Enums\VehicleType;
@@ -22,7 +23,7 @@ class ListBookingsRequest extends FormRequest
             'vehicle_type' => ['nullable', Rule::enum(VehicleType::class)],
             'starts_from' => ['nullable', 'date_format:Y-m-d'],
             'starts_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:starts_from'],
-            'documents' => ['nullable', Rule::in(['yes', 'no'])],
+            'documents' => [Rule::prohibitedIf(! app(AdminCapabilityAuthorizer::class)->allows($this->user()?->id, 'manage')), 'nullable', Rule::in(['yes', 'no'])],
             'sort' => ['nullable', Rule::in(['created_at', 'updated_at', 'starts_on', 'ends_on', 'status', 'vehicle'])],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
             'per_page' => ['nullable', Rule::in([15, 25, 50])],

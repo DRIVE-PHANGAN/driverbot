@@ -3,6 +3,7 @@
 namespace App\Domain\Notifications\Services;
 
 use App\Domain\Bookings\Enums\BookingStatus;
+use App\Domain\Bookings\Presenters\BookingContactPresenter;
 use App\Domain\Bookings\Services\PendingRequestPolicy;
 use App\Domain\Customers\Enums\ContactType;
 use App\Domain\Notifications\Data\RenderedTelegramMessage;
@@ -10,7 +11,6 @@ use App\Domain\Notifications\Exceptions\NotificationDeliveryException;
 use App\Domain\Notifications\Exceptions\NotificationNotApplicableException;
 use App\Models\Booking;
 use App\Models\BookingPriceSnapshot;
-use App\Models\CustomerContact;
 use App\Models\NotificationOutbox;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -69,6 +69,9 @@ class TelegramNotificationRenderer
 
         if (! is_string($text) || $text === $template) {
             throw NotificationDeliveryException::permanent("Notification template [{$template}] is missing.");
+        }
+        if ($admin) {
+            $text .= "\n\n".$this->adminContacts($booking, $locale);
         }
 
         return new RenderedTelegramMessage(
@@ -194,9 +197,9 @@ class TelegramNotificationRenderer
 
         return array_map($this->escape(...), [
             'booking' => '#'.$this->shortBookingId((string) $booking->public_id),
-            'customer' => $this->preview((string) ($booking->contact_name ?? $booking->customer->name), 120),
-            'phone' => $this->preview($booking->contact_phone ?? $this->contact($booking, ContactType::Phone) ?? '-', 120),
-            'telegram' => $this->preview($booking->contact_telegram ?? $this->contact($booking, ContactType::TelegramUsername) ?? '-', 120),
+            'customer' => $this->preview(app(BookingContactPresenter::class)->name($booking), 120),
+            'phone' => $this->preview(app(BookingContactPresenter::class)->value($booking, ContactType::Phone) ?? '-', 120),
+            'telegram' => $this->preview(app(BookingContactPresenter::class)->value($booking, ContactType::TelegramUsername) ?? '-', 120),
             'vehicle' => $this->preview((string) $booking->vehicle->name, 160),
             'period' => $this->period($booking),
             'days' => $snapshot instanceof BookingPriceSnapshot ? (string) $snapshot->total_days : '-',
@@ -209,6 +212,24 @@ class TelegramNotificationRenderer
             'helmets' => (string) $booking->helmets_quantity,
             'reason' => $reason ?? '',
         ]);
+    }
+
+    private function adminContacts(Booking $booking, string $locale): string
+    {
+        $presenter = app(BookingContactPresenter::class);
+        $label = fn (string $key): string => (string) Lang::get('notifications.contacts.'.$key, [], $locale);
+        $source = (string) $booking->getRawOriginal('source');
+        $sourceKey = 'notifications.booking_sources.'.$source;
+        $sourceLabel = Lang::has($sourceKey, $locale) ? Lang::get($sourceKey, [], $locale) : $source;
+        $lines = [$label('heading'), $label('request_source').': '.$sourceLabel];
+        $preferred = $presenter->preferred($booking);
+        $lines[] = $label('preferred').': '.($preferred === null ? $label('not_set') : $label($preferred));
+        foreach (array_slice($presenter->contacts($booking), 0, 4) as $contact) {
+            $lines[] = $label($contact['type']).': '.$this->preview($contact['value'], 190)
+                .' ('.$label($contact['verified'] ? 'verified' : 'unverified').'; '.$label($contact['source']).')';
+        }
+
+        return $this->escape(implode("\n", $lines));
     }
 
     /** @param array<string, mixed> $payload */
@@ -263,14 +284,6 @@ class TelegramNotificationRenderer
         $value = Lang::get($key, locale: $locale);
 
         return is_string($value) && $value !== $key ? $value : 'Open';
-    }
-
-    private function contact(Booking $booking, ContactType $type): ?string
-    {
-        $contact = $booking->customer->contacts
-            ->first(fn (CustomerContact $contact): bool => $contact->getRawOriginal('type') === $type->value);
-
-        return $contact instanceof CustomerContact ? (string) $contact->value : null;
     }
 
     private function period(Booking $booking): string

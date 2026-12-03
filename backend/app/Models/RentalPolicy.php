@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['id', 'minimum_days', 'category_minimum_days'])]
 class RentalPolicy extends Model
 {
+    /** @var array<string, mixed> */
+    protected $attributes = ['minimum_days' => 5];
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -19,6 +22,6 @@ class RentalPolicy extends Model
         $overrides = $this->getAttribute('category_minimum_days');
         $override = is_array($overrides) ? ($overrides[$categoryId] ?? null) : null;
 
-        return max(1, (int) ($override ?? $this->getAttribute('minimum_days') ?? 1));
+        return max(1, (int) ($override ?? $this->getAttribute('minimum_days') ?? 5));
     }
 }

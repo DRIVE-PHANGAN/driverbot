@@ -146,3 +146,21 @@ test("details opened from page two return to the saved history page", async () =
     "rent:history:1"
   );
 });
+
+test("active and historical details display whole average from the saved 37-day amount", () => {
+  for (const status of ["active", "completed"]) {
+    const item = rental(20, {
+      status,
+      total_price: 9677,
+      start_date: "2027-02-10",
+      end_date: "2027-03-19",
+      price: {final_total: 9677, total_days: 37, currency: "THB"},
+    });
+    const saved = structuredClone(item);
+    const payload = buildDetailsPayload(item, "ru");
+    assert.match(payload.text, /9677/);
+    assert.match(payload.text, /В среднем за сутки: 262 THB/);
+    assert.doesNotMatch(payload.text, /261[.,]54/);
+    assert.deepEqual(item, saved);
+  }
+});

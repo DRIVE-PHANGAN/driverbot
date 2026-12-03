@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Process\Process;
+use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
 class PricingPresetReadSnapshotTest extends TestCase
@@ -29,6 +30,7 @@ class PricingPresetReadSnapshotTest extends TestCase
             $this->assertSame(0, Artisan::call('migrate:fresh'));
         }
         $this->seed();
+        PricingCalendarSetup::activate();
         $this->admin = User::factory()->create();
     }
 

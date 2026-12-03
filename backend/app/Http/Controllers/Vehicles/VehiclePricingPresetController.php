@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Vehicles;
 
+use App\Domain\Pricing\Exceptions\PricingCalendarException;
 use App\Domain\Pricing\Exceptions\PricingPresetConflictException;
 use App\Domain\Pricing\Services\PricingPresetService;
 use App\Domain\Pricing\Services\VehiclePricingService;
@@ -42,6 +43,7 @@ class VehiclePricingPresetController extends Controller
                     isset($data['expected_pricing_preset_id']) ? (int) $data['expected_pricing_preset_id'] : null,
                     (int) $data['expected_vehicle_pricing_revision'],
                     $this->locale($request),
+                    $data['calendar_revision'],
                 );
                 $audit->record(
                     $this->admin($request),
@@ -63,7 +65,7 @@ class VehiclePricingPresetController extends Controller
                     $this->userAgent($request),
                 );
             });
-        } catch (PricingPresetConflictException $exception) {
+        } catch (PricingPresetConflictException|PricingCalendarException $exception) {
             return $this->conflict($request, $exception, 'preset_id');
         }
 
@@ -88,6 +90,7 @@ class VehiclePricingPresetController extends Controller
                     (int) $data['expected_pricing_preset_id'],
                     (int) $data['expected_vehicle_pricing_revision'],
                     $this->locale($request),
+                    $data['calendar_revision'],
                 );
                 $audit->record(
                     $this->admin($request),
@@ -106,7 +109,7 @@ class VehiclePricingPresetController extends Controller
                     $this->userAgent($request),
                 );
             });
-        } catch (PricingPresetConflictException $exception) {
+        } catch (PricingPresetConflictException|PricingCalendarException $exception) {
             return $this->conflict($request, $exception, 'preset_version');
         }
 
@@ -117,7 +120,7 @@ class VehiclePricingPresetController extends Controller
 
     private function conflict(
         Request $request,
-        PricingPresetConflictException $exception,
+        PricingPresetConflictException|PricingCalendarException $exception,
         string $field,
     ): JsonResponse|RedirectResponse {
         if (! $request->expectsJson()) {
@@ -125,7 +128,7 @@ class VehiclePricingPresetController extends Controller
         }
 
         return response()->json([
-            'error' => $exception->errorCode,
+            'error' => $exception instanceof PricingCalendarException ? ['code' => $exception->errorCode, 'message' => $exception->getMessage()] : $exception->errorCode,
             'message' => $exception->getMessage(),
             ...$exception->context,
         ], 409);

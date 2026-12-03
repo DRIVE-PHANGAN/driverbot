@@ -12,11 +12,24 @@ permissions:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            php: '8.3'
+            node: '22'
+            postgres: '17'
+          - runner: ubuntu-26.04-arm
+            php: '8.5'
+            node: '24'
+            postgres: '18'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
 
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:${{ matrix.postgres }}-alpine
         env:
           POSTGRES_DB: drive_phangan_gcal_test
           POSTGRES_USER: gcal_test
@@ -42,14 +55,15 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php }}
+          extensions: gd, exif, fileinfo, pdo_pgsql, redis, mbstring, zip, intl, bcmath, pcntl, curl
           tools: composer:v2
           coverage: none
 
       - name: Setup Node
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
@@ -73,27 +87,31 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Verify the complete compiled asset graph
+        run: node ../scripts/check-build-graph.cjs > "$RUNNER_TEMP/build-graph.json"
+
       - name: Run CI checks
         run: composer ci:check
 
-      - name: Run PostgreSQL constraints, concurrency, and timezone tests
+      - name: Run isolated PostgreSQL constraints, process races, and time zones
+        run: bash ../scripts/ci-postgres.sh '${{ job.services.postgres.id }}'
+
+      - name: Native auth and independent PostgreSQL process races
         env:
           APP_ENV: testing
+          DB_URL: ''
           DB_CONNECTION: pgsql
           DB_HOST: 127.0.0.1
-          DB_PORT: 5432
-          DB_DATABASE: drive_phangan_gcal_test
-          DB_USERNAME: gcal_test
-          DB_PASSWORD: phangan_test
-          DB_URL: ''
+          DB_PORT: '5432'
+          DB_DATABASE: phangan_auth_native_race_test
+          DB_USERNAME: phangan_auth_native_race_test
+          DB_PASSWORD: isolated_auth_ci_only
           DB_SSLMODE: disable
-          GOOGLE_CALENDAR_PG_RACE_TESTING: '1'
-          GOOGLE_CALENDAR_PG_RACE_DATABASE: drive_phangan_gcal_test
-        run: |
-          php tests/Support/google_calendar_postgres_bootstrap.php
-          php artisan migrate --force
-          php artisan test --filter='Postgres|PricingPresetReadSnapshotTest|VehicleQuoteReadSnapshotTest'
-          vendor/bin/phpunit --configuration=phpunit-google-calendar-postgres.xml
-          for app_timezone in UTC Europe/Moscow Asia/Bangkok; do
-            APP_TIMEZONE="$app_timezone" php artisan test --filter=PendingRequestPolicyTest
-          done
+          CUSTOMER_AUTH_PG_RACE: isolated-native-auth
+          GOOGLE_CALENDAR_ENABLED: 'false'
+          WEBSITE_BLOCK_OUTBOUND: 'true'
+          MAIL_MAILER: array
+          QUEUE_CONNECTION: sync
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+        run: bash ../scripts/ci-native-auth.sh '${{ job.services.postgres.id }}'

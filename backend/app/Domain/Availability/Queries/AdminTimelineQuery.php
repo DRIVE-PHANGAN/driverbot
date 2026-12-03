@@ -3,18 +3,21 @@
 namespace App\Domain\Availability\Queries;
 
 use App\Domain\Availability\Enums\OccupancyType;
+use App\Domain\Availability\Services\BookingAvailabilityService;
+use App\Domain\Availability\ValueObjects\CompletedBookingRange;
+use App\Domain\Availability\ValueObjects\RentalInterval;
 use App\Models\Booking;
 use App\Models\Vehicle;
 use App\Models\VehicleOccupancy;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 class AdminTimelineQuery
 {
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{vehicles: Collection<int, Vehicle>, occupancies: Collection<int, VehicleOccupancy>, blockingOccupancies: Collection<int, VehicleOccupancy>}
+     * @return array{vehicles: Collection<int, Vehicle>, occupancies: Collection<int, VehicleOccupancy>, blockingOccupancies: Collection<int, VehicleOccupancy>, completedBookings: Collection<int, Booking>}
      */
     public function get(array $filters): array
     {
@@ -26,12 +29,20 @@ class AdminTimelineQuery
         $this->applyVehicleFilters($vehicles, $filters);
 
         if ((bool) ($filters['available_only'] ?? false)) {
-            $vehicles->whereDoesntHave('occupancies', fn (Builder $query) => $this->overlapping($query, $startsOn, $endsOn));
+            $availableInRange = /** @param Builder<VehicleOccupancy> $query */
+                fn (Builder $query) => $this->overlapping($query, $startsOn, $endsOn);
+            $vehicles->whereDoesntHave('occupancies', $availableInRange);
+        } elseif ($status === 'completed') {
+            $completedInRange = /** @param Builder<Booking> $query */
+                fn (Builder $query) => $this->completedInRange($query, $startsOn, $endsOn);
+            $vehicles->whereHas('bookings', $completedInRange);
         } elseif ($status !== '') {
-            $vehicles->whereHas('occupancies', function (Builder $query) use ($startsOn, $endsOn, $status): void {
-                $this->overlapping($query, $startsOn, $endsOn, $status !== 'pending');
-                $this->withStatus($query, $status);
-            });
+            $withMatchingStatus = /** @param Builder<VehicleOccupancy> $query */
+                function (Builder $query) use ($startsOn, $endsOn, $status): void {
+                    $this->overlapping($query, $startsOn, $endsOn, $status !== 'pending');
+                    $this->withStatus($query, $status);
+                };
+            $vehicles->whereHas('occupancies', $withMatchingStatus);
         }
 
         $vehicleRows = $vehicles
@@ -44,15 +55,18 @@ class AdminTimelineQuery
                 'vehicles' => $vehicleRows,
                 'occupancies' => collect(),
                 'blockingOccupancies' => collect(),
+                'completedBookings' => collect(),
             ];
         }
 
+        $allInRange = /** @param Builder<VehicleOccupancy> $query */
+            function (Builder $query) use ($startsOn, $endsOn): void {
+                $this->overlapping($query, $startsOn, $endsOn, false);
+            };
         $allOccupancies = VehicleOccupancy::query()
             ->whereIn('vehicle_id', $vehicleRows->pluck('id'))
             ->with('booking.customer')
-            ->where(function (Builder $query) use ($startsOn, $endsOn): void {
-                $this->overlapping($query, $startsOn, $endsOn, false);
-            })
+            ->where($allInRange)
             ->orderBy('starts_on')
             ->orderBy('id')
             ->get();
@@ -63,11 +77,36 @@ class AdminTimelineQuery
                 ->filter(fn (VehicleOccupancy $occupancy): bool => $this->matchesStatus($occupancy, $status))
                 ->values();
 
+        $completedBookings = collect();
+        if ($status === '' || $status === 'completed') {
+            $history = Booking::query()->whereIn('vehicle_id', $vehicleRows->pluck('id'))->with(['customer', 'latestStatusHistory']);
+            $this->completedInRange($history, $startsOn, $endsOn);
+            $completedBookings = $history->orderBy('starts_on')->orderBy('id')->get()
+                ->filter(fn (Booking $booking): bool => CompletedBookingRange::fromBooking($booking)->overlaps($startsOn, $endsOn))->values();
+            if ($status === 'completed' && ! (bool) ($filters['available_only'] ?? false)) {
+                $historyVehicles = $completedBookings->pluck('vehicle_id');
+                $vehicleRows = $vehicleRows->filter(fn (Vehicle $vehicle): bool => $historyVehicles->contains($vehicle->id))->values();
+                $blockingOccupancies = $blockingOccupancies->whereIn('vehicle_id', $vehicleRows->pluck('id'))->values();
+            }
+        }
+
         return [
             'vehicles' => $vehicleRows,
             'occupancies' => $occupancyRows,
             'blockingOccupancies' => $blockingOccupancies,
+            'completedBookings' => $completedBookings,
         ];
+    }
+
+    /** @param Builder<Booking> $query */
+    private function completedInRange(Builder $query, string $startsOn, string $endsOn): void
+    {
+        // Candidate lookup tolerates database/session date zones; the projection
+        // applies the exact Bangkok, half-open historical bounds afterwards.
+        $completionCandidateDate = CarbonImmutable::parse($startsOn)->subDay()->toDateString();
+        $query->where('status', 'completed')->whereDate('starts_on', '<=', $endsOn)
+            ->where(fn (Builder $query) => $query->whereDate('ends_on', '>=', $startsOn)
+                ->orWhereDate('completed_at', '>=', $completionCandidateDate));
     }
 
     /**
@@ -97,11 +136,7 @@ class AdminTimelineQuery
         };
     }
 
-    /**
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     */
+    /** @param Builder<VehicleOccupancy> $query */
     private function overlapping(Builder $query, string $startsOn, string $endsOn, bool $blockingOnly = true): void
     {
         if ($blockingOnly) {
@@ -110,16 +145,10 @@ class AdminTimelineQuery
             $query->where(fn (Builder $query) => $query->where('blocks_availability', true)
                 ->orWhereHas('booking', fn (Builder $booking) => $booking->where('status', 'pending')));
         }
-        $query
-            ->where('starts_on', '<=', $endsOn)
-            ->where('ends_on', '>=', $startsOn);
+        app(BookingAvailabilityService::class)->overlapping($query, RentalInterval::fromDates($startsOn, $endsOn));
     }
 
-    /**
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     */
+    /** @param Builder<VehicleOccupancy> $query */
     private function withStatus(Builder $query, string $status): void
     {
         if ($status === 'maintenance') {

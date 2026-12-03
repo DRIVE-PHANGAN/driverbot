@@ -24,6 +24,7 @@ class GoogleCalendarOutboxService
         string $calendarId,
         ?string $requestId = null,
     ): GoogleCalendarOutbox {
+        $this->assertEnabled();
         $calendarId = trim($calendarId);
 
         if ($calendarId === '') {
@@ -33,6 +34,10 @@ class GoogleCalendarOutboxService
         return DB::transaction(function () use ($booking, $eventType, $calendarId, $requestId): GoogleCalendarOutbox {
             $lockedBooking = $this->lockBooking($booking);
             $this->assertCanUpsert($lockedBooking);
+            if ($existing = $this->unchangedBackfill($lockedBooking, $eventType, GoogleCalendarOperation::Upsert, $requestId)) {
+                return $existing;
+            }
+            $requestId = $this->backfillGeneration($lockedBooking, $eventType, $requestId);
 
             $requestKey = $this->requestIdempotencyKey(
                 $lockedBooking,
@@ -49,6 +54,7 @@ class GoogleCalendarOutboxService
             }
 
             $event = $this->lockOrCreateEvent($lockedBooking, $eventType, $calendarId);
+            $this->bindNeverPublished($event, $calendarId);
 
             if (in_array($event->sync_status, [
                 GoogleCalendarSyncStatus::DeletePending->value,
@@ -84,11 +90,16 @@ class GoogleCalendarOutboxService
         ?string $calendarId = null,
         ?string $requestId = null,
     ): GoogleCalendarOutbox {
+        $this->assertEnabled();
         $calendarId = $calendarId === null ? null : trim($calendarId);
 
         return DB::transaction(function () use ($booking, $eventType, $calendarId, $requestId): GoogleCalendarOutbox {
             $lockedBooking = $this->lockBooking($booking);
             $this->assertCanDelete($lockedBooking);
+            if ($existing = $this->unchangedBackfill($lockedBooking, $eventType, GoogleCalendarOperation::Delete, $requestId)) {
+                return $existing;
+            }
+            $requestId = $this->backfillGeneration($lockedBooking, $eventType, $requestId);
 
             $requestKey = $this->requestIdempotencyKey(
                 $lockedBooking,
@@ -127,6 +138,7 @@ class GoogleCalendarOutboxService
                 ]);
             }
 
+            $this->bindNeverPublished($event, $calendarId);
             if (in_array($event->sync_status, [
                 GoogleCalendarSyncStatus::DeletePending->value,
                 GoogleCalendarSyncStatus::Deleted->value,
@@ -157,6 +169,8 @@ class GoogleCalendarOutboxService
     /** Queue a fresh operation from committed state after a remote result may be stale or uncertain. */
     public function reconcile(Booking $booking, GoogleCalendarEventType $eventType, string $requestId): ?GoogleCalendarOutbox
     {
+        $this->assertEnabled();
+
         return DB::transaction(function () use ($booking, $eventType, $requestId): ?GoogleCalendarOutbox {
             $lockedBooking = $this->lockBooking($booking);
             $event = GoogleCalendarEvent::query()
@@ -165,6 +179,9 @@ class GoogleCalendarOutboxService
                 ->lockForUpdate()
                 ->first();
             if (! $event instanceof GoogleCalendarEvent) {
+                return null;
+            }
+            if (! is_string($event->calendar_id) || trim($event->calendar_id) === '') {
                 return null;
             }
 
@@ -212,6 +229,50 @@ class GoogleCalendarOutboxService
         }
 
         return $locked;
+    }
+
+    private function assertEnabled(): void
+    {
+        if (! app(GoogleCalendarIntegrationState::class)->enabled()) {
+            throw new GoogleCalendarOutboxException('integration_disabled', 'Google Calendar integration is disabled.');
+        }
+    }
+
+    private function unchangedBackfill(Booking $booking, GoogleCalendarEventType $type, GoogleCalendarOperation $operation, ?string $requestId): ?GoogleCalendarOutbox
+    {
+        if ($requestId === null || ! str_starts_with($requestId, 'backfill:')) {
+            return null;
+        }
+        $mapping = GoogleCalendarEvent::query()->where('booking_id', $booking->id)->where('event_type', $type->value)->lockForUpdate()->first();
+        if (! $mapping instanceof GoogleCalendarEvent || ! $mapping->calendar_id
+            || $mapping->last_desired_fingerprint !== app(GoogleCalendarDesiredState::class)->fingerprint($booking, $operation, $type, $mapping->calendar_id)) {
+            return null;
+        }
+
+        return GoogleCalendarOutbox::query()->where('booking_id', $booking->id)->where('event_type', $type->value)
+            ->where('event_revision', $mapping->last_requested_revision)->where('operation', $operation->value)->first();
+    }
+
+    private function backfillGeneration(Booking $booking, GoogleCalendarEventType $type, ?string $requestId): ?string
+    {
+        if ($requestId === null || ! str_starts_with($requestId, 'backfill:')) {
+            return $requestId;
+        }
+        $revision = GoogleCalendarEvent::query()->where('booking_id', $booking->id)->where('event_type', $type->value)->value('last_requested_revision') ?? 0;
+
+        return $requestId.':after:'.$revision;
+    }
+
+    private function bindNeverPublished(GoogleCalendarEvent $event, ?string $calendarId): void
+    {
+        if ($event->calendar_id !== null) {
+            return;
+        }
+        if (! is_string($calendarId) || trim($calendarId) === '' || $event->google_event_id !== null
+            || (int) $event->last_requested_revision !== 0 || (int) $event->last_applied_revision !== 0) {
+            throw new GoogleCalendarOutboxException('unbound_calendar_intent', 'An unbound calendar intent requires safe configuration healing.');
+        }
+        $event->forceFill(['calendar_id' => trim($calendarId)])->save();
     }
 
     private function assertCanUpsert(Booking $booking): void
@@ -293,6 +354,7 @@ class GoogleCalendarOutboxService
             'sync_status' => $syncStatus->value,
             'last_requested_revision' => $revision,
             'last_error' => null,
+            'last_desired_fingerprint' => app(GoogleCalendarDesiredState::class)->fingerprint($booking, $operation, $eventType, (string) $event->calendar_id),
         ])->save();
 
         $idempotencyKey = $this->requestIdempotencyKey($booking, $eventType, $operation, $requestId)

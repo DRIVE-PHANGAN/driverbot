@@ -3,6 +3,9 @@ includes:
     - vendor/nesbot/carbon/extension.neon
 
 parameters:
+    # Infer Laravel casts() literal values even when its declared return type
+    # is array<string,string>; otherwise date columns are treated as strings.
+    parseModelCastsMethod: true
     paths:
         - app/
         - bootstrap/app.php

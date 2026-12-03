@@ -3,6 +3,7 @@ const {isLaravelMode} = require("../config/runtime");
 const {setUserCommands} = require("../utils/setCommands");
 const {getMainMenuKeyboard} = require("../utils/mainMenu");
 const {botScreenRenderer} = require("../services/botScreenRenderer");
+const {getBotText} = require("../services/botTexts");
 const {showMainMenu} = require("../handlers/main_menu");
 const {
   t,
@@ -54,21 +55,13 @@ module.exports = async (ctx) => {
     ctx.session.justRegistered = null;
   }
 
-  if (isFirstVisit) {
-    await ctx.reply(
-      t(lang, "welcome_new", {
-        name: ctx.from.first_name || t(lang, "user_default_name"),
-      }),
-      {reply_markup: getMainMenuKeyboard(lang)}
-    );
-  } else {
-    await ctx.reply(
-      t(lang, "welcome_back", {
-        name: user.name || ctx.from.first_name || t(lang, "user_default_name"),
-      }),
-      {reply_markup: getMainMenuKeyboard(lang)}
-    );
-  }
+  const name = (!isFirstVisit && user.name) || ctx.from.first_name || t(lang, "user_default_name");
+  const welcome = await getBotText(lang, isFirstVisit ? "welcome_new" : "welcome_back", {
+    name,
+    html: false,
+  });
+  await ctx.reply(welcome, {reply_markup: getMainMenuKeyboard(lang)});
+  ctx.session.pricesShortcutRemoved = true;
 
   const isNameOk = !!user.name;
   const isPhoneOk = !!user.phone;

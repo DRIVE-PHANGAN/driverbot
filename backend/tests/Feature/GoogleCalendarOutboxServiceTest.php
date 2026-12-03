@@ -26,6 +26,7 @@ class GoogleCalendarOutboxServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['google_calendar.enabled' => true, 'google_calendar.driver' => 'local']);
         $this->outbox = app(GoogleCalendarOutboxService::class);
     }
 

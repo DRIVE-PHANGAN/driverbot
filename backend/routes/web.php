@@ -1,10 +1,12 @@
 <?php
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Http\Controllers\Bookings\BookingAdminNoteController;
 use App\Http\Controllers\Bookings\BookingController;
 use App\Http\Controllers\Bookings\BookingCsvExportController;
 use App\Http\Controllers\Bookings\BookingDatesController;
 use App\Http\Controllers\Bookings\BookingDetailsController;
+use App\Http\Controllers\Bookings\BookingExtensionController;
 use App\Http\Controllers\Bookings\BookingPriceOverrideController;
 use App\Http\Controllers\Bookings\BookingPriceRecalculationController;
 use App\Http\Controllers\Bookings\BookingQuoteController;
@@ -17,6 +19,7 @@ use App\Http\Controllers\PricingPresets\PricingPresetController;
 use App\Http\Controllers\PricingPresets\PricingSeasonCalendarController;
 use App\Http\Controllers\PricingPresets\PricingToolsController;
 use App\Http\Controllers\TimelineController;
+use App\Http\Controllers\TimelineMaintenanceController;
 use App\Http\Controllers\Vehicles\CategoryController;
 use App\Http\Controllers\Vehicles\RentalPolicyController;
 use App\Http\Controllers\Vehicles\VehicleController;
@@ -24,16 +27,27 @@ use App\Http\Controllers\Vehicles\VehicleLifecycleController;
 use App\Http\Controllers\Vehicles\VehiclePhotoController;
 use App\Http\Controllers\Vehicles\VehiclePricingController;
 use App\Http\Controllers\Vehicles\VehiclePricingPresetController;
+use App\Http\Middleware\RequireAdminCapability;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/dashboard')->name('home');
+Route::get('/', function (Request $request) {
+    $authorizer = app(AdminCapabilityAuthorizer::class);
 
-Route::middleware(['auth', 'admin.active', 'verified'])->group(function () {
+    return redirect($authorizer->allows($request->user()?->id, 'review_bookings')
+        && ! $authorizer->allows($request->user()?->id, 'manage') ? '/bookings' : '/dashboard');
+})->name('home');
+
+Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('timeline', TimelineController::class)->name('timeline.index');
+    Route::post('timeline/maintenance', [TimelineMaintenanceController::class, 'store'])->name('timeline.maintenance.store');
+    Route::delete('timeline/maintenance/{occupancy}', [TimelineMaintenanceController::class, 'destroy'])->name('timeline.maintenance.destroy');
 
     Route::get('pricing-presets', [PricingPresetController::class, 'index'])->name('pricing-presets.index');
+    Route::post('pricing-presets/draft-preview', [PricingToolsController::class, 'previewDraft'])->name('pricing-presets.draft-preview');
     Route::get('pricing-presets/season-calendar', [PricingSeasonCalendarController::class, 'show'])->name('pricing-presets.season-calendar.show');
+    Route::post('pricing-presets/season-calendar/preview', [PricingSeasonCalendarController::class, 'preview'])->name('pricing-presets.season-calendar.preview');
     Route::put('pricing-presets/season-calendar', [PricingSeasonCalendarController::class, 'update'])->name('pricing-presets.season-calendar.update');
     Route::get('pricing-presets/fleet', [PricingToolsController::class, 'fleet'])->name('pricing-presets.fleet');
     Route::get('pricing-presets/export', [PricingToolsController::class, 'export'])->name('pricing-presets.export');
@@ -88,15 +102,21 @@ Route::middleware(['auth', 'admin.active', 'verified'])->group(function () {
     Route::post('bookings', [BookingController::class, 'store'])->name('bookings.store');
     Route::get('bookings/{booking}', [BookingController::class, 'show'])->name('bookings.show');
     Route::get('bookings/{booking}/quote', [BookingQuoteController::class, 'booking'])->name('bookings.booking-quote');
+    Route::get('bookings/{booking}/extension-quote', [BookingExtensionController::class, 'quote'])->name('bookings.extension-quote');
+    Route::post('bookings/{booking}/extensions', [BookingExtensionController::class, 'store'])->name('bookings.extensions.store');
     Route::patch('bookings/{booking}/dates', [BookingDatesController::class, 'update'])->name('bookings.dates.update');
     Route::patch('bookings/{booking}/admin-note', [BookingAdminNoteController::class, 'update'])->name('bookings.admin-note.update');
     Route::post('bookings/{booking}/price-recalculations', [BookingPriceRecalculationController::class, 'store'])->name('bookings.price-recalculations.store');
     Route::post('bookings/{booking}/price-overrides', [BookingPriceOverrideController::class, 'store'])->name('bookings.price-overrides.store');
     Route::post('bookings/{booking}/approve', [BookingStatusController::class, 'approve'])->name('bookings.approve');
+    Route::post('bookings/{booking}/reject', [BookingStatusController::class, 'reject'])->name('bookings.reject');
     Route::post('bookings/{booking}/activate', [BookingStatusController::class, 'activate'])->name('bookings.activate');
     Route::post('bookings/{booking}/complete', [BookingStatusController::class, 'complete'])->name('bookings.complete');
+    Route::post('bookings/{booking}/restore-completion', [BookingStatusController::class, 'restoreCompletion'])->name('bookings.restore-completion');
     Route::post('bookings/{booking}/cancel', [BookingStatusController::class, 'cancel'])->name('bookings.cancel');
     Route::post('bookings/{booking}/no-show', [BookingStatusController::class, 'noShow'])->name('bookings.no-show');
 });
 
 require __DIR__.'/settings.php';
+require __DIR__.'/website.php';
+require __DIR__.'/website-admin.php';

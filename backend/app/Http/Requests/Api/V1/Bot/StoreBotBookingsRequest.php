@@ -25,8 +25,8 @@ class StoreBotBookingsRequest extends FormRequest
             'items.*.vehicle_id' => ['required', 'integer', 'distinct', 'exists:vehicles,id'],
             'items.*.starts_on' => ['required', 'date_format:Y-m-d'],
             'items.*.ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:items.*.starts_on'],
-            'items.*.pickup_time' => ['nullable', 'date_format:H:i'],
-            'items.*.return_time' => ['nullable', 'date_format:H:i'],
+            'items.*.pickup_time' => ['required', 'date_format:H:i'],
+            'items.*.return_time' => ['required', 'date_format:H:i'],
             'items.*.helmets_quantity' => ['required', 'integer', 'between:0,4'],
             'items.*.delivery_required' => ['required', 'boolean'],
             'items.*.delivery_address' => ['nullable', 'string', 'max:2000'],
@@ -63,6 +63,7 @@ class StoreBotBookingsRequest extends FormRequest
                     $item['ends_on'] ?? null,
                     "items.{$index}.starts_on",
                     "items.{$index}.ends_on",
+                    admission: false,
                 );
                 $this->validateRentalTimeRange(
                     $validator,
