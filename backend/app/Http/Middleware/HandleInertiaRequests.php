@@ -53,6 +53,7 @@ class HandleInertiaRequests extends Middleware
                 'create_bookings' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'create_bookings'),
                 'quote_for_admin' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'quote_for_admin'),
                 'manual_price_on_create' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'manual_price_on_create'),
+                'complete_rentals' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'complete_rentals'),
                 'extend_bookings' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'extend_bookings'),
             ],
             'websiteCms' => ['can_manage' => $this->canManageWebsite($request, $actor)],

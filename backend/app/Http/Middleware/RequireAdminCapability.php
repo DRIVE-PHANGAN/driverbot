@@ -16,13 +16,16 @@ class RequireAdminCapability
             && $authorizer->allows($request->user()?->id, 'review_bookings')) {
             return redirect()->route('bookings.index');
         }
-        $capability = $request->routeIs('bookings.index', 'bookings.show', 'bookings.approve', 'bookings.reject')
+        $capability = $request->routeIs('bookings.index', 'bookings.show')
             ? 'review_bookings' : 'manage';
         if ($request->routeIs('bookings.create', 'bookings.store', 'bookings.customers.search')) {
             $capability = 'create_bookings';
         }
-        if ($request->routeIs('bookings.quote', 'bookings.booking-quote')) {
+        if ($request->routeIs('bookings.quote')) {
             $capability = 'quote_for_admin';
+        }
+        if ($request->routeIs('bookings.complete')) {
+            $capability = 'complete_rentals';
         }
         if ($request->routeIs('bookings.extension-quote', 'bookings.extensions.store')) {
             $capability = 'extend_bookings';

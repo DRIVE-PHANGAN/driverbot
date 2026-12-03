@@ -195,7 +195,7 @@ class AdminBookingHistoryExtensionTest extends TestCase
         $old = $base->getRawOriginal();
         $input = $this->payload($booking);
         $service = app(BookingExtensionService::class);
-        $result = $service->extend($booking, $this->reviewer, $input);
+        $result = $service->extend($booking, $this->admin, $input);
         $this->assertFalse($result['replayed']);
         $this->assertSame(2150, $result['booking']->latestPriceSnapshot->final_total);
         $this->assertSame(7, $result['booking']->latestPriceSnapshot->total_days);
@@ -203,7 +203,7 @@ class AdminBookingHistoryExtensionTest extends TestCase
         $this->assertSame('extension', $result['booking']->latestPriceSnapshot->getRawOriginal('pricing_source'));
         $auditCount = AuditLog::count();
         $notifications = NotificationOutbox::count();
-        $replay = $service->extend($booking, $this->reviewer, $input);
+        $replay = $service->extend($booking, $this->admin, $input);
         $this->assertTrue($replay['replayed']);
         $this->assertSame(1, BookingExtension::count());
         $this->assertSame(3, $booking->priceSnapshots()->count());
@@ -232,10 +232,10 @@ class AdminBookingHistoryExtensionTest extends TestCase
     {
         $booking = $this->create();
         $service = app(BookingExtensionService::class);
-        $quote = $service->quote($booking, $this->reviewer, '2026-11-15', '14:00');
+        $quote = $service->quote($booking, $this->admin, '2026-11-15', '14:00');
         $this->assertNull($quote['suggested_surcharge']);
         $this->assertSame(0, $quote['proposed']['added_days']);
-        $result = $service->extend($booking, $this->reviewer, $this->payload($booking, ['ends_on' => '2026-11-15', 'return_time' => '14:00', 'surcharge' => 0]));
+        $result = $service->extend($booking, $this->admin, $this->payload($booking, ['ends_on' => '2026-11-15', 'return_time' => '14:00', 'surcharge' => 0]));
         $this->assertSame(1500, $result['booking']->latestPriceSnapshot->final_total);
         $this->assertSame(5, $result['booking']->latestPriceSnapshot->total_days);
         $this->assertSame('14:00', substr($result['booking']->return_time, 0, 5));
@@ -257,7 +257,7 @@ class AdminBookingHistoryExtensionTest extends TestCase
         $this->assertSame(0, BookingExtension::count());
     }
 
-    public function test_reviewer_http_create_and_extend_accept_integer_strings_and_reject_blank_surcharge(): void
+    public function test_operator_create_and_owner_extend_accept_integer_strings_and_reject_blank_surcharge(): void
     {
         $this->withoutVite();
         $this->actingAs($this->reviewer)->post('/bookings', [
@@ -267,6 +267,8 @@ class AdminBookingHistoryExtensionTest extends TestCase
         ])->assertRedirect();
         $booking = Booking::where('vehicle_id', $this->vehicle->id)->sole();
         $this->assertSame(1650, $booking->latestPriceSnapshot->final_total);
+        $this->postJson('/bookings/'.$booking->public_id.'/extensions', $this->payload($booking))->assertForbidden();
+        $this->actingAs($this->admin);
         $payload = $this->payload($booking, ['surcharge' => '']);
         $this->postJson('/bookings/'.$booking->public_id.'/extensions', $payload)->assertUnprocessable()->assertJsonValidationErrors('surcharge');
         $this->assertSame(0, BookingExtension::count());
@@ -348,7 +350,7 @@ class AdminBookingHistoryExtensionTest extends TestCase
         $active = $this->create(['startsOn' => '2026-11-04', 'endsOn' => '2026-11-08', 'entryMode' => 'historical',
             'initialStatus' => BookingStatus::Active, 'historicalConfirmed' => true, 'historicalReason' => 'Still issued']);
         $this->assertSame(['return'], GoogleCalendarEvent::where('booking_id', $active->id)->pluck('event_type')->all());
-        $result = app(BookingExtensionService::class)->extend($active, $this->reviewer, $this->payload($active, ['ends_on' => '2026-11-10']));
+        $result = app(BookingExtensionService::class)->extend($active, $this->admin, $this->payload($active, ['ends_on' => '2026-11-10']));
         $this->assertSame(2, GoogleCalendarOutbox::where('booking_id', $active->id)->count());
         $this->assertSame(1, NotificationOutbox::where('deduplication_key', 'like', 'booking:'.$active->public_id.':%')->where('event_type', 'booking.dates_changed')->count());
         app(BookingService::class)->complete($result['booking'], BookingActor::admin($this->admin->id));
@@ -359,7 +361,7 @@ class AdminBookingHistoryExtensionTest extends TestCase
     public function test_customer_bot_extension_projection_contains_financial_arithmetic_without_private_reason_or_actor(): void
     {
         $booking = $this->create(['manualTotal' => 1650, 'manualPriceReason' => 'Original agreement']);
-        $result = app(BookingExtensionService::class)->extend($booking, $this->reviewer,
+        $result = app(BookingExtensionService::class)->extend($booking, $this->admin,
             $this->payload($booking, ['reason' => 'PRIVATE-ADMIN-EXTENSION-REASON']));
         $data = app(BotApiPresenter::class)->booking($result['booking']);
         $this->assertSame(['previous_total' => 1650, 'surcharge' => 500, 'new_total' => 2150,
@@ -376,7 +378,7 @@ class AdminBookingHistoryExtensionTest extends TestCase
         $first = $service->extend($booking, $this->admin, $firstInput);
         $second = $service->extend($first['booking'], $this->admin, $this->payload($first['booking'], ['ends_on' => '2026-11-20', 'surcharge' => 700]));
         $counts = [AuditLog::count(), NotificationOutbox::count(), $booking->priceSnapshots()->count()];
-        $replay = $service->extend($booking, $this->reviewer, [...$firstInput, 'idempotency_key' => strtoupper($firstInput['idempotency_key'])]);
+        $replay = $service->extend($booking, $this->admin, [...$firstInput, 'idempotency_key' => strtoupper($firstInput['idempotency_key'])]);
         $this->assertTrue($replay['replayed']);
         $this->assertSame($first['extension']->id, $replay['extension']->id);
         $this->assertSame('2026-11-20', $replay['booking']->ends_on->toDateString());

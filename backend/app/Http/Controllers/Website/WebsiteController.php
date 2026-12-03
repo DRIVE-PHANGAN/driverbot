@@ -26,7 +26,7 @@ use App\Domain\Website\VerifiedWebsiteReviews;
 use App\Domain\Website\WebsiteBookingOwnership;
 use App\Domain\Website\WebsiteContactDraft;
 use App\Domain\Website\WebsitePickupDate;
-use App\Domain\Website\WebsitePreviewGuard;
+use App\Domain\Website\WebsitePolicies;
 use App\Domain\Website\WebsiteSettings;
 use App\Domain\Website\WebsiteValidation;
 use App\Http\Controllers\Controller;
@@ -464,6 +464,12 @@ class WebsiteController extends Controller
         $locale = $request->route('locale');
         $cmsKey = $view === 'catalog' ? $data['catalog'] : ($view === 'policy' ? $data['policy'] : $view);
         $data = app(WebsitePageAssembler::class)->assemble($cmsKey, $locale, $data, $data['dates'] ?? $data['filters'] ?? []);
+        $bundledTerms = WebsitePolicies::bundledTerms($locale);
+        if ($view === 'policy' && $data['policy'] === 'terms' && $bundledTerms) {
+            // The displayed document must match the version accepted by the form.
+            $data['cms_page'] = null;
+            $data['rentalTermsPartial'] = 'website.partials.rental-terms.'.$locale;
+        }
         $cmsSettings = $data['cms_settings'] ?? null;
         $siteName = $cmsSettings['business']['name'] ?? config('website.name');
         $navigation = ['home' => route('website.home', ['locale' => $locale])];
@@ -497,7 +503,7 @@ class WebsiteController extends Controller
             $languages[] = ['locale' => $language, 'url' => route($pageRoute, [...$pageParameters, ...$languageQuery, 'locale' => $language])];
         }
         $contactValidation = $request->attributes->get('website_contact_private') === true;
-        $private = $contactValidation || in_array($view, ['booking', 'status'], true) || str_starts_with($view, 'customer-') || $request->routeIs('website.contact.prepare');
+        $private = $contactValidation || ($view === 'policy' && $data['policy'] === 'privacy') || in_array($view, ['booking', 'status'], true) || str_starts_with($view, 'customer-') || $request->routeIs('website.contact.prepare');
         $path = $request->routeIs('website.contact.prepare') ? '/'.$locale.'/policies/contact' : '/'.ltrim($request->path(), '/');
         if (str_starts_with($view, 'customer-')) {
             $path = '/'.$locale.($view === 'customer-account' ? '/account' : '/account/login');
@@ -556,6 +562,7 @@ class WebsiteController extends Controller
             'opening_hours' => $cmsSettings['opening_hours'][$locale] ?? null,
             'channels' => array_fill_keys(['telegram_username', 'whatsapp', 'phone', 'email'], 'manual'),
             'accepting_requests' => $this->acceptingRequests($locale),
+            'privacy_available' => WebsitePolicies::privacyAvailable($locale),
             'today_date' => WebsitePickupDate::today()->format('Y-m-d'),
             'earliest_pickup_date' => WebsitePickupDate::earliest()->format('Y-m-d'),
             'minimum_rental_days' => app(CustomerRentalPolicy::class)->minimumDays(),
@@ -596,9 +603,7 @@ class WebsiteController extends Controller
 
     private function acceptingRequests(string $locale): bool
     {
-        return (bool) config('website.accepting_requests') && filled(config('website.terms_version'))
-            && filled(config("website.policies.terms.$locale")) && filled(config("website.policies.privacy.$locale"))
-            && (! config('website.demo') || app()->environment(['local', 'testing']) || app(WebsitePreviewGuard::class)->verified());
+        return WebsitePolicies::acceptingRequests($locale);
     }
 
     private function indexable(): bool

@@ -182,6 +182,25 @@ class AdminTelegramNotificationFanoutTest extends TestCase
         ]));
     }
 
+    public function test_operator_notification_hides_saved_amount_even_after_queued_owner_is_demoted(): void
+    {
+        $binding = $this->binding('100008', 'en');
+        $booking = $this->booking();
+        $notification = NotificationOutbox::query()->create([
+            'deduplication_key' => fake()->uuid(), 'event_type' => 'booking.pending', 'channel' => 'internal',
+            'recipient' => $binding->recipientKey(), 'payload' => ['booking_public_id' => $booking->public_id,
+                'final_total' => 987654, 'currency' => 'THB'],
+            'status' => NotificationOutbox::STATUS_PENDING, 'available_at' => now(),
+        ]);
+        $renderer = app(TelegramNotificationRenderer::class);
+        $this->assertStringContainsString('987 654 THB', $renderer->render($notification)->text);
+        User::query()->whereKey($binding->admin_user_id)->update(['role' => 'booking_reviewer']);
+        $message = $renderer->render($notification);
+        $this->assertStringNotContainsString('987', $message->text);
+        $this->assertStringContainsString('Test customer', $message->text);
+        $this->assertStringContainsString('Total: -', $message->text);
+    }
+
     private function binding(string $telegramId, string $locale): AdminTelegramBinding
     {
         return AdminTelegramBinding::query()->create([

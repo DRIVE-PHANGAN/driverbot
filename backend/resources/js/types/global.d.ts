@@ -24,6 +24,7 @@ declare module '@inertiajs/core' {
                 create_bookings?: boolean;
                 quote_for_admin?: boolean;
                 manual_price_on_create?: boolean;
+                complete_rentals?: boolean;
                 extend_bookings?: boolean;
                 review_bookings: boolean;
                 override_rental_policy: boolean;

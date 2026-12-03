@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
-import BookingExtension from '@/components/bookings/BookingExtension.vue';
-import BookingExtensionHistory from '@/components/bookings/BookingExtensionHistory.vue';
 import BookingStatusBadge from '@/components/bookings/BookingStatusBadge.vue';
-import BookingDailyAverage from '@/components/bookings/BookingDailyAverage.vue';
 import BookingContacts from '@/components/bookings/BookingContacts.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -21,35 +18,47 @@ import {
     bookingStatusLabels,
     formatDate,
     formatDateTime,
-    formatMoney,
     shortBookingId,
 } from '@/lib/bookings';
 import type { BookingReviewDetail } from '@/types';
 
 const props = defineProps<{ booking: BookingReviewDetail }>();
 const { t } = useLocale();
-const approveForm = useForm({});
-const rejectForm = useForm({ reason: '' });
-const rejectOpen = ref(false);
-
-function approve(): void {
-    if (props.booking.actions.approve) {
-        approveForm.post(`/bookings/${props.booking.public_id}/approve`, {
-            preserveScroll: true,
-        });
-    }
-}
-function reject(): void {
-    if (!props.booking.actions.reject) {
+const completeForm = useForm({});
+const completeOpen = ref(false);
+const completionLoading = ref(false);
+const completionLoaded = ref(false);
+function refreshCompletion(): void {
+    if (completionLoading.value) {
         return;
     }
 
-    rejectForm.reason = rejectForm.reason.trim();
-    rejectForm.post(`/bookings/${props.booking.public_id}/reject`, {
+    completionLoaded.value = false;
+    completionLoading.value = true;
+    router.reload({
+        only: ['booking'],
+        onSuccess: () => {
+            completionLoaded.value = true;
+        },
+        onFinish: () => {
+            completionLoading.value = false;
+        },
+    });
+}
+function openCompletion(): void {
+    completeForm.clearErrors();
+    completeOpen.value = true;
+    refreshCompletion();
+}
+function completeRental(): void {
+    if (!completionLoaded.value || !props.booking.actions.complete) {
+        return;
+    }
+
+    completeForm.post(`/bookings/${props.booking.public_id}/complete`, {
         preserveScroll: true,
         onSuccess: () => {
-            rejectOpen.value = false;
-            rejectForm.reset();
+            completeOpen.value = false;
         },
     });
 }
@@ -69,25 +78,17 @@ function reject(): void {
                 <BookingStatusBadge :status="booking.status" />
             </div>
             <div class="flex flex-wrap gap-2">
-                <BookingExtension :booking="booking" />
                 <Button
-                    v-if="booking.actions.approve"
-                    :disabled="approveForm.processing"
-                    @click="approve"
-                    >{{ t('Approve') }}</Button
-                >
-                <Button
-                    v-if="booking.actions.reject"
-                    variant="destructive"
-                    @click="rejectOpen = true"
-                    >{{ t('Reject booking') }}</Button
+                    v-if="booking.actions.complete"
+                    :disabled="completeForm.processing"
+                    @click="openCompletion"
+                    >{{ t('Complete') }}</Button
                 >
             </div>
         </header>
-        <BookingExtensionHistory :items="booking.extensions ?? []" />
 
         <InputError
-            :message="(approveForm.errors as Record<string, string>).action"
+            :message="(completeForm.errors as Record<string, string>).action"
         />
         <div class="grid gap-6 lg:grid-cols-2">
             <section class="space-y-4 rounded-xl border p-5">
@@ -122,30 +123,6 @@ function reject(): void {
                     </div>
                     <div>
                         <dt class="text-sm text-muted-foreground">
-                            {{ t('Final price') }}
-                        </dt>
-                        <dd>
-                            {{
-                                booking.price
-                                    ? formatMoney(
-                                          booking.price.final_total,
-                                          booking.price.currency,
-                                      )
-                                    : t('Not set')
-                            }}
-                        </dd>
-                    </div>
-                    <div v-if="booking.price" class="sm:col-span-2">
-                        <BookingDailyAverage
-                            :total="booking.price.final_total"
-                            :days="
-                                booking.price.total_days ?? booking.total_days
-                            "
-                            :currency="booking.price.currency"
-                        />
-                    </div>
-                    <div>
-                        <dt class="text-sm text-muted-foreground">
                             {{ t('Helmets') }}
                         </dt>
                         <dd>{{ booking.options.helmets_quantity }}</dd>
@@ -175,12 +152,14 @@ function reject(): void {
                 >
                     {{ booking.client_comment }}
                 </p>
-                <p
-                    v-if="booking.cancellation_reason"
-                    class="break-words whitespace-pre-wrap"
-                >
-                    {{ booking.cancellation_reason }}
-                </p>
+                <div v-if="booking.admin_note">
+                    <h3 class="text-sm font-medium">
+                        {{ t('Internal note') }}
+                    </h3>
+                    <p class="mt-1 break-words whitespace-pre-wrap">
+                        {{ booking.admin_note }}
+                    </p>
+                </div>
             </section>
             <section class="space-y-4 rounded-xl border p-5">
                 <h2 class="font-semibold">{{ t('Customer') }}</h2>
@@ -206,64 +185,94 @@ function reject(): void {
                         <time class="text-sm text-muted-foreground">{{
                             formatDateTime(item.created_at)
                         }}</time>
-                        <p
-                            v-if="item.reason"
-                            class="mt-1 break-words whitespace-pre-wrap"
-                        >
-                            {{ item.reason }}
-                        </p>
                     </li>
                 </ol>
             </section>
         </div>
-        <Dialog v-model:open="rejectOpen">
-            <DialogContent viewport-scroll>
-                <DialogHeader
-                    ><DialogTitle>{{ t('Reject booking') }}</DialogTitle
-                    ><DialogDescription>{{
+        <Dialog v-model:open="completeOpen">
+            <DialogContent viewport-scroll data-booking-complete-dialog>
+                <DialogHeader>
+                    <DialogTitle>{{ t('Complete rental?') }}</DialogTitle>
+                    <DialogDescription>{{
                         t(
-                            'The pending request will be rejected. A reason is required.',
+                            'Confirm that the vehicle has been returned. It will be free for new bookings immediately. This booking will stay in history; dates, payments and the saved price stay unchanged.',
                         )
-                    }}</DialogDescription></DialogHeader
+                    }}</DialogDescription>
+                </DialogHeader>
+                <p v-if="completionLoading" role="status">
+                    {{ t('Checking planned return…') }}
+                </p>
+                <div v-else-if="!completionLoaded" class="space-y-2">
+                    <p role="alert">
+                        {{ t('Could not check the planned return.') }}
+                    </p>
+                    <Button variant="outline" @click="refreshCompletion">{{
+                        t('Retry')
+                    }}</Button>
+                </div>
+                <p v-else-if="!booking.actions.complete" role="status">
+                    {{
+                        t(
+                            'The booking changed and this action is no longer available. Refresh and try again.',
+                        )
+                    }}
+                </p>
+                <dl
+                    v-else-if="booking.planned_return"
+                    data-booking-planned-return
+                    class="text-sm"
                 >
-                <form class="space-y-4" @submit.prevent="reject">
-                    <div>
-                        <label
-                            for="reject_reason"
-                            class="text-sm font-medium"
-                            >{{ t('Reason') }}</label
-                        ><textarea
-                            id="reject_reason"
-                            v-model="rejectForm.reason"
-                            class="admin-textarea mt-2"
-                            rows="4"
-                            maxlength="1000"
-                            required
-                        /><InputError
-                            :message="
-                                rejectForm.errors.reason ||
-                                (rejectForm.errors as Record<string, string>)
-                                    .action
-                            "
-                        />
-                    </div>
-                    <DialogFooter
-                        ><Button
-                            type="button"
-                            variant="outline"
-                            @click="rejectOpen = false"
-                            >{{ t('Keep booking') }}</Button
-                        ><Button
-                            type="submit"
-                            variant="destructive"
-                            :disabled="
-                                rejectForm.processing ||
-                                !rejectForm.reason.trim()
-                            "
-                            >{{ t('Reject booking') }}</Button
-                        ></DialogFooter
+                    <dt class="font-medium">{{ t('Planned return') }}</dt>
+                    <dd>
+                        {{
+                            booking.planned_return.at
+                                ? formatDateTime(
+                                      booking.planned_return.at,
+                                      booking.planned_return.timezone,
+                                      true,
+                                  )
+                                : formatDate(booking.planned_return.date)
+                        }}
+                        · {{ booking.planned_return.timezone }}
+                    </dd>
+                </dl>
+                <p
+                    v-if="
+                        completionLoaded &&
+                        booking.actions.complete &&
+                        booking.completion_is_early
+                    "
+                    role="alert"
+                    data-booking-early-return-warning
+                    class="rounded-lg border border-amber-500 p-3 text-sm"
+                >
+                    {{
+                        t(
+                            booking.planned_return?.at
+                                ? 'The planned return time has not arrived. Confirm that this is an early return.'
+                                : 'The planned return date has not arrived. Confirm that this is an early return.',
+                        )
+                    }}
+                </p>
+                <InputError
+                    :message="
+                        (completeForm.errors as Record<string, string>).action
+                    "
+                />
+                <DialogFooter>
+                    <Button variant="outline" @click="completeOpen = false">{{
+                        t('Keep rental active')
+                    }}</Button>
+                    <Button
+                        :disabled="
+                            completeForm.processing ||
+                            !completionLoaded ||
+                            !booking.actions.complete
+                        "
+                        @click="completeRental"
+                        >{{ t('Confirm completion') }}</Button
                     >
-                </form>
+                </DialogFooter>
             </DialogContent>
         </Dialog>
     </main>

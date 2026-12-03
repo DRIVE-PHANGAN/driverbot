@@ -16,38 +16,44 @@ use App\Models\ServiceApiClient;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Support\Arr;
 
 class AdminBookingPresenter
 {
     /** @return array<string, mixed> */
     public function reviewerListItem(Booking $booking): array
     {
-        $item = $this->listItem($booking);
-        unset($item['admin_note'], $item['deposit_note'], $item['payments'], $item['documents_count'], $item['details_version']);
-
-        return $item;
+        // An explicit projection prevents new financial fields from leaking into operator responses.
+        return Arr::only($this->listItem($booking), [
+            'public_id', 'status', 'source', 'historical_entry', 'historical_recorded_at',
+            'customer', 'vehicle', 'starts_on', 'ends_on', 'pickup_time', 'return_time',
+            'total_days', 'client_comment', 'admin_note', 'created_at', 'updated_at',
+        ]);
     }
 
     /** @return array<string, mixed> */
     public function reviewerDetail(Booking $booking): array
     {
-        $pending = $booking->bookingStatus() === BookingStatus::Pending;
-        $open = $booking->pendingExpiresAt() === null || $booking->pendingExpiresAt()->isFuture();
+        $returnDate = $this->date($booking, 'ends_on');
+        $returnTime = $this->time($booking, 'return_time');
+        $scheduledReturn = CarbonImmutable::parse($returnDate.' '.($returnTime ?? '00:00:00'), $this->timezone());
 
         return [
             ...$this->reviewerListItem($booking),
             'pending_expires_at' => $this->dateTime($booking->pending_expires_at),
             'options' => $booking->only(['helmets_quantity', 'delivery_required', 'delivery_address']),
-            'cancellation_reason' => $this->nullableString($booking->cancellation_reason),
+            'completion_is_early' => now($this->timezone())->isBefore($scheduledReturn),
+            'planned_return' => ['date' => $returnDate, 'at' => $returnTime === null ? null : $scheduledReturn->toIso8601String(),
+                'timezone' => $this->timezone()],
             'status_history' => $booking->statusHistory->map(fn (BookingStatusHistory $history): array => [
                 'from_status' => $history->getRawOriginal('from_status'),
                 'to_status' => $history->getRawOriginal('to_status'),
-                'reason' => $this->nullableString($history->reason), 'created_at' => $this->dateTime($history->created_at),
+                'created_at' => $this->dateTime($history->created_at),
             ])->values()->all(),
-            'actions' => array_fill_keys(['activate', 'complete', 'cancel', 'no_show', 'change_dates', 'edit_note', 'recalculate_price', 'override_price'], false)
-                + ['approve' => $pending && $open, 'reject' => $pending && $open, 'extend' => $this->canExtend($booking)],
-            'extension_context' => app(BookingExtensionService::class)->context($booking),
-            'extensions' => $booking->extensions->map(fn (BookingExtension $extension): array => $this->extension($extension))->all(),
+            'actions' => array_fill_keys(['approve', 'reject', 'activate', 'cancel', 'no_show', 'change_dates', 'edit_note',
+                'recalculate_price', 'override_price', 'extend', 'restore_completion'], false)
+                + ['complete' => $booking->bookingStatus() === BookingStatus::Active
+                    && app(AdminCapabilityAuthorizer::class)->allows($this->authenticatedAdminId(), 'complete_rentals')],
         ];
     }
 

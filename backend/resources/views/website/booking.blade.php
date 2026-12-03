@@ -25,7 +25,7 @@
                 @include('website.partials.booking-contacts')
                 <p class="manual-contact" id="contact-manual">{{ $t('manual_contact') }}</p>
                 <div class="field"><label for="client-comment">{{ $t('client_comment') }}</label><textarea id="client-comment" name="client_comment" rows="3" maxlength="2000">{{ old('client_comment') }}</textarea></div>
-                <label class="terms-check"><input type="checkbox" name="terms_accepted" value="1" required @checked(old('terms_accepted'))><span>{{ $t('terms_accept') }}. <a href="{{ $navigation['terms'] }}" target="_blank" rel="noopener">{{ $t('terms') }}</a> · <a href="{{ $navigation['privacy'] }}" target="_blank" rel="noopener">{{ $t('privacy') }}</a></span></label>
+                <label class="terms-check"><input type="checkbox" name="terms_accepted" value="1" required @checked(old('terms_accepted'))><span>{{ $t('terms_accept') }}. <a href="{{ $navigation['terms'] }}" target="_blank" rel="noopener">{{ $t('terms') }}</a>@if($website['privacy_available']) · <a href="{{ $navigation['privacy'] }}" target="_blank" rel="noopener">{{ $t('privacy') }}</a>@endif</span></label>
                 <section class="booking-price-summary" aria-label="{{ $t('period_total') }}">@include('website.partials.quote')</section>
                 <p class="field-help expiration-note">{{ $t('expiration_note') }}</p>
                 <button class="button button-primary full-width" type="submit" data-submit-request>{{ $t('send_request') }}</button><p class="field-help">{{ $t('pending_note') }}</p>

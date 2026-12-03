@@ -2,6 +2,7 @@
 
 namespace App\Domain\Notifications\Services;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Presenters\BookingContactPresenter;
 use App\Domain\Bookings\Services\PendingRequestPolicy;
@@ -9,6 +10,7 @@ use App\Domain\Customers\Enums\ContactType;
 use App\Domain\Notifications\Data\RenderedTelegramMessage;
 use App\Domain\Notifications\Exceptions\NotificationDeliveryException;
 use App\Domain\Notifications\Exceptions\NotificationNotApplicableException;
+use App\Models\AdminTelegramBinding;
 use App\Models\Booking;
 use App\Models\BookingPriceSnapshot;
 use App\Models\NotificationOutbox;
@@ -49,10 +51,15 @@ class TelegramNotificationRenderer
             $this->assertCurrentPending($booking, $payload, $notification->event_type === 'booking.pending_reminder');
         }
 
+        $canViewAmounts = true;
         if ($admin) {
             $adminRecipient = $this->adminRecipients->resolve((string) $notification->recipient);
             $locale = $adminRecipient->locale;
             $chatId = $adminRecipient->chatId;
+            if ($adminRecipient->bindingId !== null) {
+                $adminId = AdminTelegramBinding::query()->whereKey($adminRecipient->bindingId)->value('admin_user_id');
+                $canViewAmounts = app(AdminCapabilityAuthorizer::class)->allows(is_numeric($adminId) ? (int) $adminId : null, 'manage');
+            }
         } else {
             $locale = $this->locale($booking->customer->locale);
             $chatId = trim((string) $notification->recipient);
@@ -64,6 +71,9 @@ class TelegramNotificationRenderer
 
         $reason = $this->cancellationReason($booking, $payload);
         $replacements = $this->replacements($booking, $payload, $reason);
+        if (! $canViewAmounts) {
+            $replacements['price'] = '-';
+        }
         $template = $this->template($notification, $admin, $reason);
         $text = Lang::get($template, $replacements, $locale);
 

@@ -57,7 +57,7 @@ export function timelineBookingGeometry(
 ): { left: number; width: number } {
     return {
         left: vehicleWidth + startIndex * dayWidth + 2 * zoom,
-        width: Math.max(dayWidth - 4 * zoom, span * dayWidth - 4 * zoom),
+        width: Math.max(1, span * dayWidth - 4 * zoom),
     };
 }
 

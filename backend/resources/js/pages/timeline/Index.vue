@@ -77,6 +77,7 @@ import {
     vehicleNameParts,
     vehicleRowColor,
 } from '@/lib/timelinePresentation';
+import type { TimelineOccupancyPlacement } from '@/lib/timelinePresentation';
 import {
     shiftTimelineRange,
     timelineQuickRangeDays,
@@ -1155,13 +1156,13 @@ function bookingHref(publicId: string): string {
 }
 
 function occupancyStyle(
-    occupancy: TimelineOccupancy & { lane: number },
+    occupancy: TimelineOccupancy & TimelineOccupancyPlacement,
 ): Record<string, string> {
     const geometry = timelineBookingGeometry(
         vehicleColumnWidth.value,
         dayWidth.value,
-        occupancy.start_index,
-        occupancy.span_days,
+        occupancy.display_start_index,
+        occupancy.display_span_days,
         zoom.value,
     );
     const layout = timelineOccupancyLayout(
@@ -1176,6 +1177,8 @@ function occupancyStyle(
         height: `${layout.height}px`,
         left: `${geometry.left}px`,
         width: `${geometry.width}px`,
+        // A shared-day segment can be narrower than the normal padding.
+        paddingInline: `${Math.max(0, Math.min(8 * zoom.value, (geometry.width - 2) / 2))}px`,
     };
 }
 
@@ -1207,7 +1210,10 @@ function rowStyle(row: TimelineVehicle): Record<string, string> {
         minHeight: `${Math.max(
             32,
             (unref(display).compact ? 36 : 52) * zoom.value,
-            ...occupancyLanes(row.occupancies).map((item) => {
+            ...occupancyLanes(
+                row.occupancies,
+                props.timeline.range.starts_on,
+            ).map((item) => {
                 const lane = timelineOccupancyLayout(
                     zoom.value,
                     unref(display).compact,
@@ -2453,7 +2459,10 @@ function formatRange(startsOn: string, endsOn: string): string {
                         </template>
 
                         <template
-                            v-for="occupancy in occupancyLanes(row.occupancies)"
+                            v-for="occupancy in occupancyLanes(
+                                row.occupancies,
+                                timeline.range.starts_on,
+                            )"
                             :key="occupancy.id"
                         >
                             <Link

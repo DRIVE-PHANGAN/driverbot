@@ -129,10 +129,12 @@ test('all approved capabilities fail closed and reviewer never mounts management
     );
     assert.ok(/<BookingManagement\s+v-if="managedBooking"/.test(show));
     assert.ok(/v-else-if="canReviewBookings"/.test(show));
-    assert.ok(/booking\.actions\.reject/.test(review));
-    assert.ok(/\/reject`/.test(review));
+    assert.ok(/booking\.actions\.complete/.test(review));
+    assert.ok(/\/complete`/.test(review));
+    assert.ok(/booking\.admin_note/.test(review));
+    assert.ok(!/booking\.price|formatMoney|BookingExtension/.test(review));
     assert.ok(
-        !/\/cancel|\/customers\/|BookingDetailsEditor|price_snapshots|admin_note|payments|documents/.test(
+        !/\/cancel|\/customers\/|BookingDetailsEditor|price_snapshots|paymentsSummary|documents/.test(
             review,
         ),
         'review does not expose management-only writes or private sections',
