@@ -6,7 +6,9 @@ import {
 } from '../../resources/js/website/customerAuth.ts';
 
 const flush = async () => {
-    for (let i = 0; i < 10; i++) await Promise.resolve();
+    for (let i = 0; i < 10; i++) {
+        await Promise.resolve();
+    }
 };
 
 function fixture(fetch, blocked = false) {
@@ -25,9 +27,15 @@ function fixture(fetch, blocked = false) {
     form.removeAttribute = () => {};
     form.submissions = 0;
     form.requestSubmit = () => {
-        if (blocked) throw new Error('Navigation unavailable');
+        if (blocked) {
+            throw new Error('Navigation unavailable');
+        }
+
         const event = new Event('submit', { cancelable: true });
-        if (form.dispatchEvent(event)) form.submissions++;
+
+        if (form.dispatchEvent(event)) {
+            form.submissions++;
+        }
     };
     const status = {};
     const root = {
@@ -45,6 +53,7 @@ function fixture(fetch, blocked = false) {
     const win = new EventTarget();
     win.fetch = fetch;
     win.location = { reload() {} };
+
     return { doc, win, button, form, root, status };
 }
 
@@ -55,6 +64,7 @@ test('confirmed status automatically submits the existing CSRF form exactly once
         requests++;
         assert.equal(options.credentials, 'same-origin');
         assert.equal(options.cache, 'no-store');
+
         return { ok: true, json: async () => ({ data: { status: 'ready' } }) };
     });
     setupCustomerBotLogin(f.doc, f.win);
