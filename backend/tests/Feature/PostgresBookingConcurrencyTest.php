@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\Customer;
 use App\Models\NotificationOutbox;
 use App\Models\PricingSeason;
+use App\Models\RentalPolicy;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleOccupancy;
@@ -35,6 +36,8 @@ class PostgresBookingConcurrencyTest extends TestCase
     public function test_parallel_pending_requests_are_allowed_but_parallel_approval_has_one_winner(): void
     {
         $this->seed();
+        // This concurrency schedule deliberately uses three-day customer rentals.
+        RentalPolicy::query()->updateOrCreate(['id' => 1], ['minimum_days' => 3]);
         PricingCalendarSetup::activate();
         $category = Category::factory()->create();
         $vehicle = Vehicle::factory()->create([
