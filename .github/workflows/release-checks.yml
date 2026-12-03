@@ -1,4 +1,4 @@
-# Manual validation only. Artifact publication and deployment remain blocked.
+# Manual validation and ARM artifact upload only. Target activation remains blocked.
 name: reconciled-release-candidate
 on:
   workflow_dispatch:
@@ -183,8 +183,129 @@ jobs:
         run: |
           set -euo pipefail
           test "$(uname -m)" = aarch64
+          sha256sum backend/public/build/manifest.json
+          cat "$RUNNER_TEMP/build-graph.json"
           test "$(sha256sum backend/public/build/manifest.json | cut -d' ' -f1)" = "$EXPECTED_MANIFEST"
           echo 'Compatibility/build checks complete. Runtime artifact assembly and target promotion remain intentionally separate.'
-# No SSH credentials or deploy step. See CI-AND-ARTIFACT-CONTRACT.md before
-# enabling packaging, staging or production promotion. A successful check job
-# is NOT proof of a staged or deployed release.
+  package-arm:
+    needs: [eligibility, compatibility]
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 25
+    # Public runtime artifact only. No target access, delivery identity or provider secrets.
+    permissions:
+      contents: read
+    env:
+      APP_ENV: testing
+      GOOGLE_CALENDAR_ENABLED: 'false'
+      WEBSITE_BLOCK_OUTBOUND: 'true'
+      WEBSITE_ACCEPTING_REQUESTS: 'false'
+      WEBSITE_PLACES_REVIEWS_ENABLED: 'false'
+      WEBSITE_PLACES_REVIEW_CARDS_ENABLED: 'false'
+      MAIL_MAILER: array
+      QUEUE_CONNECTION: sync
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      LOG_CHANNEL: stderr
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: ${{ inputs.release_tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Recheck reviewed immutable source before packaging
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          REVIEWED_MANIFEST: ${{ inputs.reviewed_manifest_sha256 }}
+          RELEASE_BRANCH: ${{ vars.RELEASE_BRANCH }}
+        run: |
+          set -euo pipefail
+          test "$(uname -s)" = Linux
+          test "$(uname -m)" = aarch64
+          [[ "$RELEASE_TAG" =~ ^release-[0-9]{8}\.[0-9]+$ ]]
+          [[ "$REVIEWED_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$REVIEWED_MANIFEST" =~ ^[a-f0-9]{64}$ ]]
+          test "$(git rev-parse HEAD)" = "$REVIEWED_COMMIT"
+          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$REVIEWED_COMMIT"
+          test -n "$RELEASE_BRANCH"
+          git merge-base --is-ancestor HEAD "refs/remotes/origin/$RELEASE_BRANCH"
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.5'
+          extensions: gd, exif, fileinfo, pdo_pgsql, redis, mbstring, zip, intl, bcmath, pcntl, curl
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version: '24'
+      - name: Run artifact boundary checks
+        run: python3 -m unittest discover -s deploy/artifact -p 'test_*.py' -v
+      - name: Build frontend with temporary nonprivate configuration
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          composer install --no-interaction --no-progress --prefer-dist
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+          npm ci
+          npm run build
+      - name: Install fresh locked production dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse --show-toplevel)" = "$PWD"
+          # Fixed paths in the fresh disposable checkout; frontend build is retained.
+          rm -rf -- backend/vendor bot/node_modules
+          composer --working-dir=backend install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts --classmap-authoritative
+          composer --working-dir=backend check-platform-reqs --no-dev
+          composer --working-dir=backend audit --locked --no-dev --no-interaction
+          # Discard the development install's provider manifests before prod boot.
+          rm -f -- backend/bootstrap/cache/packages.php backend/bootstrap/cache/services.php
+          php backend/artisan package:discover --no-interaction
+          npm_home="$(mktemp -d)"
+          : > "$npm_home/user.npmrc"
+          : > "$npm_home/global.npmrc"
+          run_npm() {
+            env -i PATH="$PATH" HOME="$npm_home" NODE_ENV=production npm --prefix bot \
+              --cache "$npm_home/cache" --userconfig="$npm_home/user.npmrc" --globalconfig="$npm_home/global.npmrc" \
+              --registry=https://registry.npmjs.org --fund=false --update-notifier=false "$@"
+          }
+          run_npm ci --omit=dev --ignore-scripts --no-audit
+          run_npm audit --omit=dev
+          run_npm ls --omit=dev --all
+          test ! -d bot/node_modules/nodemon
+      - name: Package immutable runtime and full graph receipts
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+          REVIEWED_MANIFEST: ${{ inputs.reviewed_manifest_sha256 }}
+          RUN_ID_ATTEMPT: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 deploy/artifact/pack.py --root "$PWD" --output "$RUNNER_TEMP/arm-artifact" \
+            --commit "$REVIEWED_COMMIT" --tag "$RELEASE_TAG" \
+            --manifest-sha256 "$REVIEWED_MANIFEST" --run-id-attempt "$RUN_ID_ATTEMPT"
+      - name: Upload runtime candidate for separate review
+        id: runtime-upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arm-runtime-${{ inputs.release_tag }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/arm-artifact/runtime.tar.gz
+            ${{ runner.temp }}/arm-artifact/receipt.json
+            ${{ runner.temp }}/arm-artifact/build-graph.json
+            ${{ runner.temp }}/arm-artifact/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+          overwrite: false
+      - name: Record uploaded candidate identity
+        env:
+          ARTIFACT_ID: ${{ steps.runtime-upload.outputs.artifact-id }}
+          ARTIFACT_URL: ${{ steps.runtime-upload.outputs.artifact-url }}
+          ARTIFACT_DIGEST: ${{ steps.runtime-upload.outputs.artifact-digest }}
+        run: |
+          printf 'Candidate artifact ID: %s\nURL: %s\nGitHub wrapper SHA256: %s\nActivation: blocked; review receipt.archive.sha256 before promotion.\n' \
+            "$ARTIFACT_ID" "$ARTIFACT_URL" "$ARTIFACT_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+# No target access or activation. See docs/MANUAL_ARM_ARTIFACT.md for the
+# archive contract and the separately reviewed TEST/production promotion plan.

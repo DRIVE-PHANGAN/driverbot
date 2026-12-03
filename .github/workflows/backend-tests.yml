@@ -90,6 +90,9 @@ jobs:
       - name: Verify the complete compiled asset graph
         run: node ../scripts/check-build-graph.cjs > "$RUNNER_TEMP/build-graph.json"
 
+      - name: Check runtime artifact packaging boundaries
+        run: python3 -m unittest discover -s ../deploy/artifact -p 'test_*.py' -v
+
       - name: Run CI checks
         run: composer ci:check
 
