@@ -2,6 +2,7 @@
 
 use App\Domain\Bookings\Exceptions\BookingException;
 use App\Domain\CustomerAuth\Exceptions\CustomerAuthException;
+use App\Domain\CustomerAuth\Services\CustomerAuthReturn;
 use App\Domain\Integrations\Bot\Exceptions\BotApiException;
 use App\Domain\Pricing\Exceptions\PricingException;
 use App\Http\Controllers\HealthController;
@@ -88,6 +89,10 @@ return Application::configure(basePath: dirname(__DIR__))
             $locale = in_array($request->route('locale'), ['en', 'ru', 'uk'], true) ? $request->route('locale') : 'en';
             if ($request->routeIs('website.customer.login')) {
                 return response(__('customer_auth.unavailable', [], $locale), $exception->httpStatus);
+            }
+
+            if ($exception->errorCode === 'customer_sign_in_required' && $request->isMethod('GET')) {
+                app(CustomerAuthReturn::class)->remember($request, $request->getRequestUri());
             }
 
             return redirect()->to('/'.$locale.'/account/login')->withErrors(['auth' => __('customer_auth.failed', [], $locale)])

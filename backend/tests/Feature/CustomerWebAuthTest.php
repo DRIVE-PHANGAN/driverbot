@@ -138,11 +138,11 @@ class CustomerWebAuthTest extends TestCase
         $this->withCookie($adminCookie, $store->getId());
 
         $this->get($this->site.'/en/book/'.$vehicle->id)->assertOk()
-            ->assertDontSee('href="/en/account/login"', false)
+            ->assertDontSee('href="/en/account/login', false)
             ->assertDontSee('customer-access-note', false)
             ->assertDontSee('data-booking-form', false);
         $contact = $this->get($this->site.'/en/policies/contact')->assertOk()
-            ->assertDontSee('href="/en/account/login"', false)
+            ->assertDontSee('href="/en/account/login', false)
             ->assertCookieMissing($adminCookie);
         $cookie = $contact->getCookie($customerCookie, false);
         $this->assertNotNull($cookie);
@@ -443,6 +443,17 @@ class CustomerWebAuthTest extends TestCase
         $this->completeLogin($start)->assertRedirect('/en/account');
     }
 
+    public function test_oidc_callback_consumes_only_a_validated_session_destination(): void
+    {
+        $destination = '/en/vehicles/42-honda-click?starts_on=2026-12-10&ends_on=2026-12-15';
+        $this->request('GET', '/en/account/login?'.http_build_query(['return_to' => $destination]))->assertOk();
+        $start = $this->begin();
+        $this->sign($start);
+        $this->completeLogin($start)->assertRedirect($destination);
+        $this->request('POST', '/en/account/logout')->assertRedirect('/en/account/login');
+        $this->loginProvider('google');
+    }
+
     public function test_invalid_customer_host_configuration_never_disables_the_admin_guard(): void
     {
         config(['website.url' => 'https://admin.example.invalid', 'website.domain' => 'admin.example.invalid']);
@@ -463,7 +474,7 @@ class CustomerWebAuthTest extends TestCase
         $adminCookie = $store->getId();
         $this->withCookie($adminCookieName, $adminCookie);
         $this->getJson('https://admin.example.invalid/dashboard')->assertOk();
-        $this->get($this->site.'/en/cars')->assertOk()->assertSee('href="/en/account/login"', false);
+        $this->get($this->site.'/en/cars')->assertOk()->assertSee('href="/en/account/login?return_to=%2Fen%2Fcars"', false);
         $this->loginProvider('google');
         config(['customer_auth.providers.google.enabled' => false, 'customer_auth.providers.telegram.enabled' => false]);
         $this->get($this->site.'/en/cars')->assertOk()->assertSee('href="/en/account"', false);

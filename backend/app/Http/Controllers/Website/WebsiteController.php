@@ -9,6 +9,7 @@ use App\Domain\Bookings\Services\BookingService;
 use App\Domain\Bookings\Services\CustomerCancellationPolicy;
 use App\Domain\Bookings\Services\CustomerRentalPolicy;
 use App\Domain\CustomerAuth\Exceptions\CustomerAuthException;
+use App\Domain\CustomerAuth\Services\CustomerAuthReturn;
 use App\Domain\CustomerAuth\Services\CustomerBookingAccess;
 use App\Domain\CustomerAuth\Services\CustomerBotLogin;
 use App\Domain\CustomerAuth\Services\CustomerEmailAuth;
@@ -572,7 +573,7 @@ class WebsiteController extends Controller
             'customer_auth' => ['enabled' => $customerAuthenticated || $signInProviders->enabled('google') || $signInProviders->enabled('telegram')
                 || app(CustomerEmailAuth::class)->enabled() || app(CustomerBotLogin::class)->enabled(),
                 'authenticated' => $customerAuthenticated,
-                'login_url' => '/'.$locale.'/account/login', 'account_url' => '/'.$locale.'/account'],
+                'login_url' => app(CustomerAuthReturn::class)->loginUrl($request, $locale), 'account_url' => '/'.$locale.'/account'],
         ];
         if ($cmsSettings !== null) {
             $website['business'] = array_filter(array_intersect_key($cmsSettings['business'], array_flip(['legal_name', 'address', 'telephone'])));

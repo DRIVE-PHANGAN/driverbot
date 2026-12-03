@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Website;
 
+use App\Domain\CustomerAuth\Services\CustomerAuthReturn;
 use App\Domain\CustomerAuth\Services\CustomerBotLogin;
 use App\Domain\CustomerAuth\Services\CustomerEmailAuth;
 use App\Http\Controllers\Controller;
@@ -29,7 +30,7 @@ class CustomerNativeAuthController extends Controller
             'password' => ['required', 'string', 'max:128', $this->passwordBytes()]]);
         $email->login($request, $data['email'], $data['password']);
 
-        return redirect('/'.$locale.'/account');
+        return redirect(app(CustomerAuthReturn::class)->consume($request, $locale));
     }
 
     public function token(Request $request, string $locale, string $token, CustomerEmailAuth $email): Response
@@ -46,9 +47,11 @@ class CustomerNativeAuthController extends Controller
         $data = $request->validate(['password' => ['required', 'string', 'min:12', 'max:128', 'confirmed', $this->passwordBytes()]]);
         $email->choosePassword($request, $token, $data['password']);
         // Reset also invalidates this browser's old customer principal. Never auto-login.
+        $return = app(CustomerAuthReturn::class)->pending($request);
         Auth::guard('customer_web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        app(CustomerAuthReturn::class)->remember($request, $return);
 
         return redirect('/'.$locale.'/account/login')->with('native_auth_notice', 'password_saved');
     }
@@ -56,6 +59,9 @@ class CustomerNativeAuthController extends Controller
     public function botBegin(Request $request, string $locale, CustomerBotLogin $bot): Response
     {
         $link = $request->routeIs('website.customer.bot.link');
+        if ($link) {
+            app(CustomerAuthReturn::class)->remember($request, '/'.$locale.'/account');
+        }
 
         return app(WebsiteController::class)->customerPage($request, 'customer-bot-login', [
             'botChallenge' => $bot->begin($request, $locale, $link),
@@ -72,7 +78,7 @@ class CustomerNativeAuthController extends Controller
     {
         $bot->consume($request);
 
-        return redirect('/'.$locale.'/account');
+        return redirect(app(CustomerAuthReturn::class)->consume($request, $locale));
     }
 
     private function passwordBytes(): \Closure
