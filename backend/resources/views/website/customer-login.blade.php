@@ -18,7 +18,7 @@
             <form method="post" action="/{{ $locale }}/account/telegram/start">@csrf<button class="button button-primary" type="submit">{{ $a('bot_login') }}</button></form>
         @endif
         @if($emailEnabled ?? false)
-            <section aria-labelledby="email-login-heading">
+            <section class="customer-email-login" aria-labelledby="email-login-heading">
                 <h2 id="email-login-heading">{{ $a('email_login') }}</h2>
                 <form method="post" action="/{{ $locale }}/account/email/login">
                     @csrf
@@ -26,12 +26,12 @@
                     <div class="field"><label for="login-password">{{ $a('password_label') }}</label><input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128" required></div>
                     <button class="button button-primary" type="submit">{{ $a('email_login') }}</button>
                 </form>
-                <details class="contact-optional-disclosure" data-disclosure><summary aria-expanded="false">{{ $a('email_register') }}<span class="chevron" aria-hidden="true"></span></summary><div class="contact-optional-fields"><p>{{ $a('email_first_help') }}</p>
+                <details class="contact-optional-disclosure customer-auth-disclosure" data-auth-disclosure><summary aria-expanded="false">{{ $a('email_register') }}<span class="chevron" aria-hidden="true"></span></summary><div class="contact-optional-fields"><div class="customer-auth-disclosure-body"><p>{{ $a('email_first_help') }}</p>
                 <form method="post" action="/{{ $locale }}/account/email/request">@csrf<input type="hidden" name="purpose" value="register"><div class="field"><label for="register-email">{{ $a('email_label') }}</label><input id="register-email" name="email" type="email" autocomplete="email" maxlength="254" required></div><button class="button button-outline" type="submit">{{ $a('send_link') }}</button></form>
-                </div></details>
-                <details class="contact-optional-disclosure" data-disclosure><summary aria-expanded="false">{{ $a('forgot_password') }}<span class="chevron" aria-hidden="true"></span></summary><div class="contact-optional-fields">
+                </div></div></details>
+                <details class="contact-optional-disclosure customer-auth-disclosure" data-auth-disclosure><summary aria-expanded="false">{{ $a('forgot_password') }}<span class="chevron" aria-hidden="true"></span></summary><div class="contact-optional-fields"><div class="customer-auth-disclosure-body">
                 <form method="post" action="/{{ $locale }}/account/email/request">@csrf<input type="hidden" name="purpose" value="reset"><div class="field"><label for="reset-email">{{ $a('email_label') }}</label><input id="reset-email" name="email" type="email" autocomplete="email" maxlength="254" required></div><button class="button button-outline" type="submit">{{ $a('send_reset') }}</button></form>
-                </div></details>
+                </div></div></details>
             </section>
         @else
             <p class="field-help">{{ $a('email_unavailable') }} <a href="{{ $navigation['contact'] }}">{{ __('website.talk', [], $locale) }}</a></p>

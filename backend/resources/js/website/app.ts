@@ -5,6 +5,7 @@ import { setupPriceFilters } from './priceFilter';
 import { setupAnalytics } from './analytics';
 import { setupCustomerCancellation } from './cancellation';
 import { setupInformationPages } from './pages';
+import { setupCustomerBotLogin, setupAuthDisclosures } from './customerAuth';
 import { calendarState, applyCalendarResponse } from './calendarState';
 import { publicDayAvailability, dayUnavailable } from './dayAvailability';
 import type { PublicDayAvailability } from './dayAvailability';
@@ -1492,6 +1493,8 @@ setupCalendar();
 setupVehicleGalleries();
 setupCustomerCancellation();
 setupInformationPages();
+setupCustomerBotLogin();
+setupAuthDisclosures();
 document.querySelector<HTMLElement>('[data-error-summary]')?.focus();
 document
     .querySelectorAll<HTMLElement>('[data-contact-channel]')

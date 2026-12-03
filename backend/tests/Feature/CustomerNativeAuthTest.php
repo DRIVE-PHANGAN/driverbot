@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domain\CustomerAuth\Services\CustomerAuthReturn;
 use App\Domain\CustomerAuth\Services\CustomerEmailAuth;
 use App\Domain\CustomerAuth\Services\CustomerIdentityService;
 use App\Domain\CustomerAuth\Services\CustomerNativeSession;
@@ -314,7 +315,7 @@ class CustomerNativeAuthTest extends TestCase
         foreach (['en', 'ru', 'uk'] as $locale) {
             $login = $this->web('GET', '/'.$locale.'/account/login', [], false)->assertOk()
                 ->assertDontSee('data-provider="google"', false)->assertDontSee('data-provider="telegram"', false)
-                ->assertSee('data-disclosure', false);
+                ->assertSee('data-auth-disclosure', false);
             $bot = $this->web('POST', '/'.$locale.'/account/telegram/start', [], false)->assertOk();
             if (is_string($directory) && is_dir($directory)) {
                 file_put_contents($directory.'/login-'.$locale.'.html', $login->getContent());
@@ -345,6 +346,43 @@ class CustomerNativeAuthTest extends TestCase
     {
         $token = $this->emailLink('member@example.invalid');
         $this->web('POST', '/en/account/email/token/'.$token, ['password' => $this->password, 'password_confirmation' => $this->password])->assertRedirect('/en/account/login');
+    }
+
+    public function test_email_registration_preserves_validated_destination_without_auto_login(): void
+    {
+        $destination = '/en/book/42?starts_on=2026-12-10&ends_on=2026-12-15';
+        $this->web('GET', '/en/account/login?'.http_build_query(['return_to' => $destination]))->assertOk();
+        $this->register();
+        $this->assertGuest('customer_web');
+        cache()->flush();
+        $this->web('POST', '/en/account/email/login', ['email' => 'member@example.invalid', 'password' => $this->password])
+            ->assertRedirect($destination);
+        $this->assertNull(app(CustomerAuthReturn::class)->pending(request()));
+    }
+
+    public function test_confirmed_bot_returns_to_catalog_dates_once_and_failed_proof_does_not_consume_return(): void
+    {
+        $destination = '/ru/scooters?starts_on=2026-12-10&ends_on=2026-12-15&sort=price';
+        $this->web('GET', '/ru/account/login?'.http_build_query(['return_to' => $destination]))->assertOk();
+        [$token, $code] = $this->beginBot();
+        $this->web('POST', '/en/account/telegram/consume')->assertStatus(422);
+        $this->attest('inspect', $token, '100001')->assertOk();
+        $this->attest('confirm', $token, '100001', $code)->assertOk();
+        $this->web('GET', '/en/account/telegram/poll')->assertJsonPath('data.status', 'ready');
+        $this->assertGuest('customer_web');
+        $this->web('POST', '/en/account/telegram/consume')->assertRedirect($destination);
+        $this->assertNull(app(CustomerAuthReturn::class)->pending(request()));
+    }
+
+    public function test_invalid_return_clears_previous_destination_and_ignores_referer(): void
+    {
+        $this->register();
+        cache()->flush();
+        $this->web('GET', '/en/account/login?return_to=%2Fen%2Fbook%2F42')->assertOk();
+        $this->withHeader('Referer', 'https://evil.invalid/');
+        $this->web('GET', '/en/account/login?return_to=%2F%2Fevil.invalid')->assertOk();
+        $this->web('POST', '/en/account/email/login', ['email' => 'member@example.invalid', 'password' => $this->password])
+            ->assertRedirect('/en/account');
     }
 
     private function emailLink(string $email, string $purpose = 'register'): string

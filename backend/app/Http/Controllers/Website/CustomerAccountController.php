@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Website;
 use App\Domain\CustomerAuth\Exceptions\CustomerAuthException;
 use App\Domain\CustomerAuth\Presenters\CustomerAccountPresenter;
 use App\Domain\CustomerAuth\Services\CustomerAuthContext;
+use App\Domain\CustomerAuth\Services\CustomerAuthReturn;
 use App\Domain\CustomerAuth\Services\CustomerBookingAccess;
 use App\Domain\CustomerAuth\Services\CustomerBotLogin;
 use App\Domain\CustomerAuth\Services\CustomerEmailAuth;
@@ -25,6 +26,7 @@ class CustomerAccountController extends Controller
     public function login(Request $request, string $locale): Response
     {
         app(CustomerAuthContext::class)->assertWebsite($request);
+        app(CustomerAuthReturn::class)->capture($request);
 
         return $this->render($request, 'customer-login', ['providers' => $this->providers($locale), 'account' => null,
             'emailEnabled' => app(CustomerEmailAuth::class)->enabled(),
@@ -39,6 +41,8 @@ class CustomerAccountController extends Controller
 
     public function link(Request $request, string $locale, string $provider, CustomerOidcFlow $flow): RedirectResponse
     {
+        app(CustomerAuthReturn::class)->remember($request, '/'.$locale.'/account');
+
         return redirect()->away($flow->begin($request, $provider, $locale, $this->current($request)));
     }
 
@@ -46,7 +50,7 @@ class CustomerAccountController extends Controller
     {
         $flow->complete($request, $provider, $locale);
 
-        return redirect()->to('/'.$locale.'/account');
+        return redirect()->to(app(CustomerAuthReturn::class)->consume($request, $locale));
     }
 
     public function show(Request $request, string $locale, CustomerAccountPresenter $presenter): Response
