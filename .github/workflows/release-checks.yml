@@ -98,7 +98,7 @@ jobs:
           extensions: gd, exif, fileinfo, pdo_pgsql, redis, mbstring, zip, intl, bcmath, pcntl, curl
           tools: composer:v2
           coverage: none
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # existing repository pin
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # existing repository pin
         with:
           node-version: ${{ matrix.node }}
       - name: Secret and history boundary
@@ -236,7 +236,7 @@ jobs:
           extensions: gd, exif, fileinfo, pdo_pgsql, redis, mbstring, zip, intl, bcmath, pcntl, curl
           tools: composer:v2
           coverage: none
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
       - name: Run artifact boundary checks
