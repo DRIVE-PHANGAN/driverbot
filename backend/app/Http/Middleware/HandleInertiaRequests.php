@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Domain\Website\WebsitePreviewGuard;
+use App\Models\AdminDisplayPreference;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -57,6 +58,11 @@ class HandleInertiaRequests extends Middleware
                 'extend_bookings' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'extend_bookings'),
                 'view_timeline' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'view_timeline'),
             ],
+            // The signed-in administrator's own colours, colour schemes and section order.
+            'displayPreferences' => $actor === null ? [] : AdminDisplayPreference::query()
+                ->where('admin_user_id', $actor->id)
+                ->pluck('value', 'key')
+                ->all(),
             'websiteCms' => ['can_manage' => $this->canManageWebsite($request, $actor)],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

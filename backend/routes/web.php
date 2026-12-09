@@ -18,6 +18,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PricingPresets\PricingPresetController;
 use App\Http\Controllers\PricingPresets\PricingSeasonCalendarController;
 use App\Http\Controllers\PricingPresets\PricingToolsController;
+use App\Http\Controllers\Settings\DisplayPreferenceController;
 use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\TimelineMaintenanceController;
 use App\Http\Controllers\Vehicles\CategoryController;
@@ -40,6 +41,7 @@ Route::get('/', function (Request $request) {
 
 Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::put('display-preferences/{key}', [DisplayPreferenceController::class, 'update'])->name('display-preferences.update');
     Route::get('timeline', TimelineController::class)->name('timeline.index');
     Route::post('timeline/maintenance', [TimelineMaintenanceController::class, 'store'])->name('timeline.maintenance.store');
     Route::delete('timeline/maintenance/{occupancy}', [TimelineMaintenanceController::class, 'destroy'])->name('timeline.maintenance.destroy');

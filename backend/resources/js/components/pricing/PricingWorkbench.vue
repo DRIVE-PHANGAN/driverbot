@@ -10,6 +10,12 @@ import {
 import { Maximize2, Minimize2 } from '@lucide/vue';
 import PricingSeasonMonths from '@/components/pricing/PricingSeasonMonths.vue';
 import PricingCalendar from '@/components/pricing/PricingCalendar.vue';
+import ColorSchemeManager from '@/components/ColorSchemeManager.vue';
+import {
+    readDisplayPreference,
+    saveDisplayPreference,
+} from '@/lib/displayPreferences';
+import PanelMoveButtons from '@/components/pricing/PanelMoveButtons.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -120,7 +126,262 @@ const importPreview = ref<ImportPreview | null>(null);
 const mapping = ref<Record<string, number | null>>({});
 const presetTargets = ref<Record<string, number | null>>({});
 const fileInput = ref<HTMLInputElement | null>(null);
-const hovered = ref<{ row: string; column: string } | null>(null);
+type PriceHover = { table: string; row: string; column: string };
+const hovered = ref<PriceHover | null>(null);
+// Crosshair highlight: the row, the column and the cell under the pointer.
+function priceCellHover(table: string, row: string, column: string) {
+    const current = hovered.value;
+    const sameTable = current?.table === table;
+    const sameColumn = sameTable && current?.column === column;
+
+    return {
+        'price-hover-column': sameColumn,
+        'price-hover': sameColumn && current?.row === row,
+    };
+}
+function priceRowHover(table: string, row: string) {
+    return hovered.value?.table === table && hovered.value.row === row;
+}
+// Section order is a personal layout preference saved in the administrator's account.
+const PANEL_ORDER_KEY = 'pricing_panel_order';
+const defaultPanelOrder = [
+    'colors',
+    'presets',
+    'calculator',
+    'calendar',
+    'fleet',
+    'sheet',
+] as const;
+type PanelId = (typeof defaultPanelOrder)[number];
+const panelOrder = ref<PanelId[]>([...defaultPanelOrder]);
+function loadPanelOrder(): void {
+    const saved = readDisplayPreference(PANEL_ORDER_KEY);
+
+    // Accept only a complete permutation, so a renamed section never disappears.
+    if (
+        Array.isArray(saved) &&
+        saved.length === defaultPanelOrder.length &&
+        defaultPanelOrder.every((id) => saved.includes(id))
+    ) {
+        panelOrder.value = saved as PanelId[];
+    }
+}
+function panelStyle(id: PanelId) {
+    return { order: panelOrder.value.indexOf(id) + 1 };
+}
+function canMovePanel(id: PanelId, delta: -1 | 1): boolean {
+    const target = panelOrder.value.indexOf(id) + delta;
+
+    return target >= 0 && target < panelOrder.value.length;
+}
+function movePanel(id: PanelId, delta: -1 | 1): void {
+    if (!canMovePanel(id, delta)) {
+        return;
+    }
+
+    const next = [...panelOrder.value];
+    const index = next.indexOf(id);
+    [next[index], next[index + delta]] = [next[index + delta], next[index]];
+    panelOrder.value = next;
+
+    saveDisplayPreference(PANEL_ORDER_KEY, next);
+}
+// Table colours are a personal display preference saved in the administrator's account.
+const TABLE_COLORS_KEY = 'pricing_table_colors';
+const defaultTableColors = {
+    highlight: '#ffd27a',
+    seasonHigh: '#c44b53',
+    seasonMiddle: '#c29e41',
+    seasonLow: '#4ea063',
+    // An empty colour follows the admin theme.
+    background: '',
+    text: '',
+    muted: '',
+    lines: '',
+    divider: '',
+    row: 22,
+    column: 12,
+    cell: 45,
+    season: 30,
+    dividerWidth: 3,
+};
+type TableColors = typeof defaultTableColors;
+const fixedColorKeys = [
+    'highlight',
+    'seasonHigh',
+    'seasonMiddle',
+    'seasonLow',
+] as const;
+const themeColorKeys = [
+    'background',
+    'text',
+    'muted',
+    'lines',
+    'divider',
+] as const;
+type ThemeColorKey = (typeof themeColorKeys)[number];
+const numericColorKeys = [
+    'row',
+    'column',
+    'cell',
+    'season',
+    'dividerWidth',
+] as const;
+const themeColorSources: Record<ThemeColorKey, string> = {
+    background: '--card',
+    text: '--foreground',
+    muted: '--muted-foreground',
+    lines: '--border',
+    divider: '--foreground',
+};
+const colorControls = [
+    { key: 'background', label: 'Background' },
+    { key: 'text', label: 'Text' },
+    { key: 'muted', label: 'Secondary text' },
+    { key: 'lines', label: 'Grid lines' },
+    { key: 'divider', label: 'Season divider' },
+    { key: 'seasonHigh', label: 'High season' },
+    { key: 'seasonMiddle', label: 'Middle season' },
+    { key: 'seasonLow', label: 'Low season' },
+    { key: 'highlight', label: 'Highlight colour' },
+] as const;
+const strengthControls = [
+    { key: 'row', label: 'Row highlight', max: 60, unit: '%' },
+    { key: 'column', label: 'Column highlight', max: 60, unit: '%' },
+    { key: 'cell', label: 'Cell highlight', max: 90, unit: '%' },
+    { key: 'season', label: 'Season brightness', max: 70, unit: '%' },
+    { key: 'dividerWidth', label: 'Season divider width', max: 8, unit: 'px' },
+] as const;
+const tableColors = ref<TableColors>({ ...defaultTableColors });
+// What the colour pickers show while a colour still follows the theme.
+const themeColors = ref<Record<ThemeColorKey, string>>({
+    background: '#000000',
+    text: '#ffffff',
+    muted: '#999999',
+    lines: '#444444',
+    divider: '#ffffff',
+});
+const tableColorStyle = computed(() => {
+    const colors = tableColors.value;
+    const style: Record<string, string> = {
+        '--price-highlight': colors.highlight,
+        '--price-season-high': colors.seasonHigh,
+        '--price-season-middle': colors.seasonMiddle,
+        '--price-season-low': colors.seasonLow,
+        '--price-row-strength': `${colors.row}%`,
+        '--price-column-strength': `${colors.column}%`,
+        '--price-cell-strength': `${colors.cell}%`,
+        '--price-season-strength': `${colors.season}%`,
+        '--price-divider-width': `${colors.dividerWidth}px`,
+    };
+
+    for (const key of themeColorKeys) {
+        if (colors[key] !== '') {
+            style[`--price-table-${key}`] = colors[key];
+        }
+    }
+
+    return style;
+});
+function readThemeColors(): void {
+    try {
+        const context = document.createElement('canvas').getContext('2d', {
+            willReadFrequently: true,
+        });
+        const computedStyle = window.getComputedStyle(document.documentElement);
+
+        if (!context) {
+            return;
+        }
+
+        for (const key of themeColorKeys) {
+            const value = computedStyle
+                .getPropertyValue(themeColorSources[key])
+                .trim();
+
+            if (value === '') {
+                continue;
+            }
+
+            context.clearRect(0, 0, 1, 1);
+            context.fillStyle = value;
+            context.fillRect(0, 0, 1, 1);
+            const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+
+            themeColors.value[key] =
+                '#' +
+                [red, green, blue]
+                    .map((part) => part.toString(16).padStart(2, '0'))
+                    .join('');
+        }
+    } catch {
+        // The pickers keep their neutral starting colours.
+    }
+}
+function shownTableColor(key: (typeof colorControls)[number]['key']): string {
+    const value = tableColors.value[key];
+
+    if (value !== '') {
+        return value;
+    }
+
+    return themeColors.value[key as ThemeColorKey];
+}
+function setTableColor(
+    key: (typeof colorControls)[number]['key'],
+    event: Event,
+): void {
+    tableColors.value[key] = (event.target as HTMLInputElement).value;
+}
+// Saved values are checked one by one before use.
+function applyTableColors(saved: unknown): void {
+    if (saved === null || typeof saved !== 'object') {
+        return;
+    }
+
+    const source = saved as Record<string, unknown>;
+    const next = { ...defaultTableColors };
+
+    const isHex = (value: unknown): value is string =>
+        typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+
+    for (const key of fixedColorKeys) {
+        if (isHex(source[key])) {
+            next[key] = source[key];
+        }
+    }
+
+    for (const key of themeColorKeys) {
+        if (isHex(source[key])) {
+            next[key] = source[key];
+        }
+    }
+
+    for (const key of numericColorKeys) {
+        const value = source[key];
+
+        if (typeof value === 'number' && value >= 0 && value <= 100) {
+            next[key] = Math.round(value);
+        }
+    }
+
+    tableColors.value = next;
+}
+function loadTableColors(): void {
+    applyTableColors(readDisplayPreference(TABLE_COLORS_KEY));
+}
+function seasonEdge(tierIndex: number): Record<string, boolean> {
+    return {
+        'season-start': tierIndex === 0,
+        'season-end': tierIndex === pricingTiers.length - 1,
+    };
+}
+function resetTableColors(): void {
+    tableColors.value = { ...defaultTableColors };
+}
+watch(tableColors, (value) => saveDisplayPreference(TABLE_COLORS_KEY, value), {
+    deep: true,
+});
 let calculationGeneration = 0;
 let workbenchDisposed = false;
 const draggedPreset = ref<number | null>(null);
@@ -607,6 +868,9 @@ watch([start, end, days, season, quoteMode], () => {
     calculationGeneration++;
 });
 onMounted(() => {
+    readThemeColors();
+    loadTableColors();
+    loadPanelOrder();
     void run(async () => {
         await loadFleet();
         await calculate();
@@ -615,7 +879,10 @@ onMounted(() => {
 </script>
 
 <template>
-    <div class="pricing-workbench mt-6 space-y-5">
+    <div
+        class="pricing-workbench mt-6 flex flex-col gap-5"
+        :style="tableColorStyle"
+    >
         <p
             v-if="error"
             role="alert"
@@ -631,6 +898,67 @@ onMounted(() => {
         <p v-if="status" role="status" class="rounded-lg border p-3 text-sm">
             {{ status }}
         </p>
+        <details
+            class="pricing-panel table-colors-panel"
+            data-table-colors
+            data-panel="colors"
+            :style="panelStyle('colors')"
+        >
+            <summary>
+                {{ t('Table colours') }}
+                <PanelMoveButtons
+                    :can-up="canMovePanel('colors', -1)"
+                    :can-down="canMovePanel('colors', 1)"
+                    @up="movePanel('colors', -1)"
+                    @down="movePanel('colors', 1)"
+                />
+            </summary>
+            <p class="mt-2 text-sm text-muted-foreground">
+                {{ t('Applies to both price tables. Saved in your account.') }}
+            </p>
+            <div class="table-colors-grid">
+                <label v-for="control in colorControls" :key="control.key">
+                    <span>{{ t(control.label) }}</span>
+                    <input
+                        type="color"
+                        :value="shownTableColor(control.key)"
+                        :data-table-color="control.key"
+                        @input="setTableColor(control.key, $event)"
+                    />
+                </label>
+            </div>
+            <div class="table-colors-grid">
+                <label v-for="control in strengthControls" :key="control.key">
+                    <span
+                        >{{ t(control.label) }}
+                        <output
+                            >{{ tableColors[control.key]
+                            }}{{ control.unit }}</output
+                        ></span
+                    >
+                    <input
+                        v-model.number="tableColors[control.key]"
+                        type="range"
+                        min="0"
+                        :max="control.max"
+                        step="1"
+                        :data-table-color="control.key"
+                    />
+                </label>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    @click="resetTableColors"
+                    >{{ t('Reset colours') }}</Button
+                >
+            </div>
+            <ColorSchemeManager
+                storage-key="pricing_table_color_schemes"
+                :values="tableColors"
+                @apply="applyTableColors"
+            />
+        </details>
         <dialog
             ref="pricesDialog"
             class="prices-fullscreen-dialog"
@@ -638,10 +966,23 @@ onMounted(() => {
             @cancel.prevent="closePricesFullscreen()"
         />
         <Teleport :to="pricesDialog ?? 'body'" :disabled="!pricesFullscreen">
-            <details ref="pricesPanel" class="pricing-panel prices-panel" open>
+            <details
+                ref="pricesPanel"
+                class="pricing-panel prices-panel"
+                data-panel="presets"
+                :style="panelStyle('presets')"
+                open
+            >
                 <summary id="prices-panel-title">
-                    {{ t('Bike group price presets')
-                    }}<button
+                    {{ t('Bike group price presets') }}
+                    <PanelMoveButtons
+                        v-if="!pricesFullscreen"
+                        class="beside-fullscreen"
+                        :can-up="canMovePanel('presets', -1)"
+                        :can-down="canMovePanel('presets', 1)"
+                        @up="movePanel('presets', -1)"
+                        @down="movePanel('presets', 1)"
+                    /><button
                         type="button"
                         class="fullscreen-toggle"
                         data-prices-fullscreen-toggle
@@ -747,7 +1088,7 @@ onMounted(() => {
                                     v-for="s in pricingSeasons"
                                     :key="s"
                                     colspan="5"
-                                    :class="`season-${s}`"
+                                    :class="`season-${s} season-start season-end`"
                                     :data-price-season="s"
                                 >
                                     {{ t(pricingSeasonLabels[s]) }}
@@ -759,9 +1100,14 @@ onMounted(() => {
                             <tr>
                                 <template v-for="s in pricingSeasons" :key="s"
                                     ><th
-                                        v-for="tier in pricingTiers"
+                                        v-for="(
+                                            tier, tierIndex
+                                        ) in pricingTiers"
                                         :key="tier"
-                                        :class="`season-${s}`"
+                                        :class="[
+                                            `season-${s}`,
+                                            seasonEdge(tierIndex),
+                                        ]"
                                     >
                                         {{ t(pricingTierLabels[tier]) }}
                                     </th></template
@@ -783,6 +1129,10 @@ onMounted(() => {
                                 :class="{
                                     'selected-price-row':
                                         preset.id === activeId,
+                                    'price-hover-row': priceRowHover(
+                                        'presets',
+                                        String(preset.id),
+                                    ),
                                 }"
                             >
                                 <td>{{ index + 1 }}</td>
@@ -806,17 +1156,17 @@ onMounted(() => {
                                         :key="tier"
                                         :class="[
                                             `season-${s}`,
-                                            {
-                                                'price-hover':
-                                                    hovered?.row ===
-                                                        String(preset.id) &&
-                                                    hovered?.column ===
-                                                        `${s}:${tier}`,
-                                            },
+                                            seasonEdge(tierIndex),
+                                            priceCellHover(
+                                                'presets',
+                                                String(preset.id),
+                                                `${s}:${tier}`,
+                                            ),
                                         ]"
                                         :title="`${format(Math.round(shown(preset).prices[s][tier] / [1, 7, 14, 21, 30][tierIndex]))} THB/${t('day')}`"
                                         @pointerover="
                                             hovered = {
+                                                table: 'presets',
                                                 row: String(preset.id),
                                                 column: `${s}:${tier}`,
                                             }
@@ -967,8 +1317,19 @@ onMounted(() => {
             </div>
         </section>
 
-        <details class="pricing-panel" open>
+        <details
+            class="pricing-panel"
+            data-panel="calculator"
+            :style="panelStyle('calculator')"
+            open
+        >
             <summary>
+                <PanelMoveButtons
+                    :can-up="canMovePanel('calculator', -1)"
+                    :can-down="canMovePanel('calculator', 1)"
+                    @up="movePanel('calculator', -1)"
+                    @down="movePanel('calculator', 1)"
+                />
                 {{ t('Daily prices and rental period calculator') }}
             </summary>
             <div class="my-4 max-w-md">
@@ -1042,7 +1403,10 @@ onMounted(() => {
                         </thead>
                         <tbody>
                             <template v-for="s in pricingSeasons" :key="s"
-                                ><tr :class="`season-${s}`">
+                                ><tr
+                                    :class="`season-${s}`"
+                                    class="season-first-row"
+                                >
                                     <th>{{ t(pricingSeasonLabels[s]) }}</th>
                                     <td
                                         v-for="(amount, index) in matrix[s]"
@@ -1234,8 +1598,21 @@ onMounted(() => {
             </template>
         </details>
 
-        <details class="pricing-panel" open>
-            <summary>{{ t('Season calendar: months and seasons') }}</summary>
+        <details
+            class="pricing-panel"
+            data-panel="calendar"
+            :style="panelStyle('calendar')"
+            open
+        >
+            <summary>
+                {{ t('Season calendar: months and seasons') }}
+                <PanelMoveButtons
+                    :can-up="canMovePanel('calendar', -1)"
+                    :can-down="canMovePanel('calendar', 1)"
+                    @up="movePanel('calendar', -1)"
+                    @down="movePanel('calendar', 1)"
+                />
+            </summary>
             <PricingSeasonMonths
                 :calendar="seasonCalendar"
                 :state="calendarState"
@@ -1248,8 +1625,21 @@ onMounted(() => {
                 }}
             </p>
         </details>
-        <details class="pricing-panel" open>
-            <summary>{{ t('Current fleet and preset assignments') }}</summary>
+        <details
+            class="pricing-panel"
+            data-panel="fleet"
+            :style="panelStyle('fleet')"
+            open
+        >
+            <summary>
+                {{ t('Current fleet and preset assignments') }}
+                <PanelMoveButtons
+                    :can-up="canMovePanel('fleet', -1)"
+                    :can-down="canMovePanel('fleet', 1)"
+                    @up="movePanel('fleet', -1)"
+                    @down="movePanel('fleet', 1)"
+                />
+            </summary>
             <p class="my-3 text-sm text-muted-foreground">
                 {{
                     t(
@@ -1386,8 +1776,20 @@ onMounted(() => {
             </div>
         </details>
 
-        <details class="pricing-panel">
-            <summary>{{ t('Fleet price sheet') }}</summary>
+        <details
+            class="pricing-panel"
+            data-panel="sheet"
+            :style="panelStyle('sheet')"
+        >
+            <summary>
+                {{ t('Fleet price sheet') }}
+                <PanelMoveButtons
+                    :can-up="canMovePanel('sheet', -1)"
+                    :can-down="canMovePanel('sheet', 1)"
+                    @up="movePanel('sheet', -1)"
+                    @down="movePanel('sheet', 1)"
+                />
+            </summary>
             <p class="my-3 text-sm text-muted-foreground">
                 {{
                     t(
@@ -1396,7 +1798,10 @@ onMounted(() => {
                 }}
             </p>
             <div class="pricing-scroll">
-                <table class="preset-price-table fleet-package-price-table">
+                <table
+                    class="preset-price-table fleet-package-price-table"
+                    @pointerleave="hovered = null"
+                >
                     <colgroup>
                         <col class="preset-index-column" />
                         <col class="preset-model-column" />
@@ -1414,7 +1819,7 @@ onMounted(() => {
                                 v-for="s in pricingSeasons"
                                 :key="s"
                                 colspan="5"
-                                :class="`season-${s}`"
+                                :class="`season-${s} season-start season-end`"
                             >
                                 {{ t(pricingSeasonLabels[s]) }}
                             </th>
@@ -1422,9 +1827,12 @@ onMounted(() => {
                         <tr>
                             <template v-for="s in pricingSeasons" :key="s"
                                 ><th
-                                    v-for="tier in pricingTiers"
+                                    v-for="(tier, tierIndex) in pricingTiers"
                                     :key="tier"
-                                    :class="`season-${s}`"
+                                    :class="[
+                                        `season-${s}`,
+                                        seasonEdge(tierIndex),
+                                    ]"
                                 >
                                     {{ t(pricingTierLabels[tier]) }}
                                 </th></template
@@ -1435,6 +1843,12 @@ onMounted(() => {
                         <tr
                             v-for="(vehicle, index) in filteredFleet"
                             :key="vehicle.id"
+                            :class="{
+                                'price-hover-row': priceRowHover(
+                                    'fleet',
+                                    String(vehicle.id),
+                                ),
+                            }"
                         >
                             <td>{{ index + 1 }}</td>
                             <th>
@@ -1451,7 +1865,22 @@ onMounted(() => {
                                 ><td
                                     v-for="(tier, i) in pricingTiers"
                                     :key="tier"
-                                    :class="`season-${s}`"
+                                    :class="[
+                                        `season-${s}`,
+                                        seasonEdge(i),
+                                        priceCellHover(
+                                            'fleet',
+                                            String(vehicle.id),
+                                            `${s}:${tier}`,
+                                        ),
+                                    ]"
+                                    @pointerover="
+                                        hovered = {
+                                            table: 'fleet',
+                                            row: String(vehicle.id),
+                                            column: `${s}:${tier}`,
+                                        }
+                                    "
                                     :title="`${format(vehicle.prices[s][tier].package_total == null ? null : Math.round(vehicle.prices[s][tier].package_total! / [1, 7, 14, 21, 30][i]))} THB/${t('day')}`"
                                 >
                                     {{
@@ -1605,7 +2034,9 @@ onMounted(() => {
     max-width: 100%;
     max-height: 580px;
     overflow: auto;
-    border: 1px solid var(--border);
+    background: var(--price-table-background, transparent);
+    color: var(--price-table-text, inherit);
+    border: 1px solid var(--price-table-lines, var(--border));
     border-radius: 6px;
 }
 .pricing-scroll table {
@@ -1618,8 +2049,8 @@ onMounted(() => {
 .pricing-scroll td,
 .pricing-scroll th {
     padding: 9px;
-    border-right: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--price-table-lines, var(--border));
+    border-bottom: 1px solid var(--price-table-lines, var(--border));
     text-align: center;
     font-variant-numeric: tabular-nums;
 }
@@ -1627,7 +2058,7 @@ onMounted(() => {
     position: sticky;
     top: 0;
     z-index: 5;
-    background: var(--card);
+    background: var(--price-table-background, var(--card));
 }
 .preset-price-table {
     --preset-model-width: 168px;
@@ -1680,7 +2111,7 @@ onMounted(() => {
     position: sticky;
     left: 32px;
     z-index: 3;
-    background: var(--card);
+    background: var(--price-table-background, var(--card));
     white-space: normal;
     overflow-wrap: anywhere;
 }
@@ -1690,7 +2121,7 @@ onMounted(() => {
     left: 0;
     z-index: 4;
     width: 32px;
-    background: var(--card);
+    background: var(--price-table-background, var(--card));
 }
 @media (max-width: 639px) {
     .preset-price-table thead tr:first-child th:nth-child(2),
@@ -1701,24 +2132,85 @@ onMounted(() => {
     }
 }
 .pricing-scroll tbody th {
-    background: var(--card);
+    background: var(--price-table-background, var(--card));
     text-align: left;
 }
 .pricing-scroll small {
     display: block;
     font-weight: 400;
     font-size: 11px;
-    color: var(--muted-foreground);
+    color: var(--price-table-muted, var(--muted-foreground));
     margin-top: 4px;
 }
 .season-high {
-    background: color-mix(in srgb, #c44b53 18%, var(--card));
+    background: color-mix(
+        in srgb,
+        var(--price-season-high, #c44b53) var(--price-season-strength, 30%),
+        var(--price-table-background, var(--card))
+    );
 }
 .season-middle {
-    background: color-mix(in srgb, #c29e41 18%, var(--card));
+    background: color-mix(
+        in srgb,
+        var(--price-season-middle, #c29e41) var(--price-season-strength, 30%),
+        var(--price-table-background, var(--card))
+    );
 }
 .season-low {
-    background: color-mix(in srgb, #4ea063 18%, var(--card));
+    background: color-mix(
+        in srgb,
+        var(--price-season-low, #4ea063) var(--price-season-strength, 30%),
+        var(--price-table-background, var(--card))
+    );
+}
+/* Hard separators between the season blocks. */
+.pricing-scroll .season-start {
+    border-left: var(--price-divider-width, 3px) solid
+        var(--price-table-divider, var(--foreground));
+}
+.pricing-scroll .season-end {
+    border-right: var(--price-divider-width, 3px) solid
+        var(--price-table-divider, var(--foreground));
+}
+.pricing-scroll .season-end + .season-start {
+    border-left-width: 0;
+}
+.pricing-scroll tr.season-first-row > * {
+    border-top: var(--price-divider-width, 3px) solid
+        var(--price-table-divider, var(--foreground));
+}
+.beside-fullscreen {
+    margin-right: 52px;
+}
+.table-colors-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    align-items: end;
+    gap: 14px 18px;
+    margin-top: 14px;
+}
+.table-colors-grid label {
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+}
+.table-colors-grid label span {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted-foreground);
+}
+.table-colors-grid input[type='range'] {
+    width: 100%;
+    accent-color: var(--price-highlight);
+}
+.table-colors-grid input[type='color'] {
+    width: 56px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
 }
 .daily-price-table {
     min-width: 2120px;
@@ -1731,7 +2223,7 @@ onMounted(() => {
 }
 .daily-price-table .average-row {
     font-size: 11px;
-    color: var(--muted-foreground);
+    color: var(--price-table-muted, var(--muted-foreground));
 }
 .milestone {
     font-weight: 700;
@@ -1741,12 +2233,39 @@ onMounted(() => {
     outline: 2px solid #c29e41;
     outline-offset: -2px;
 }
-.pricing-scroll tbody tr:hover > td {
-    filter: brightness(0.95);
+/* A tint laid over the cell keeps working on any season colour and in both themes. */
+.pricing-scroll tbody tr.price-hover-row > * {
+    box-shadow:
+        inset 0 1px 0 var(--price-highlight),
+        inset 0 -1px 0 var(--price-highlight),
+        inset 0 0 0 999px
+            color-mix(
+                in srgb,
+                var(--price-highlight) var(--price-row-strength),
+                transparent
+            );
 }
+.pricing-scroll .price-hover-column {
+    box-shadow:
+        inset 1px 0 0 var(--price-highlight),
+        inset -1px 0 0 var(--price-highlight),
+        inset 0 0 0 999px
+            color-mix(
+                in srgb,
+                var(--price-highlight) var(--price-column-strength),
+                transparent
+            );
+}
+.pricing-scroll tbody tr.price-hover-row > .price-hover,
 .pricing-scroll .price-hover {
-    outline: 2px solid #c29e41;
+    outline: 2px solid var(--price-highlight);
     outline-offset: -2px;
+    box-shadow: inset 0 0 0 999px
+        color-mix(
+            in srgb,
+            var(--price-highlight) var(--price-cell-strength),
+            transparent
+        );
 }
 .pricing-link {
     display: inline-flex;
