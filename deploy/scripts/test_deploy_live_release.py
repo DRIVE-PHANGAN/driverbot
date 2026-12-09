@@ -80,16 +80,17 @@ class Security(unittest.TestCase):
  def test_writer_failure_retains_guard_label(self):
   with patch.object(m,'_runtime_units_once',side_effect=m.Guard('extra-or-missing-writer-pids')),patch.object(m.time,'monotonic',side_effect=[0,0,11]),patch.object(m.time,'sleep'):
    with self.assertRaisesRegex(m.Guard,'extra-or-missing-writer-pids'):m.runtime_units(['one'],Path('/stage'),Path('/before'))
- def test_independent_stop_and_file_fence_even_when_maintenance_and_one_stop_fail(self):
+ def test_independent_fpm_and_writer_stops_even_when_maintenance_and_one_stop_fail(self):
   with tempfile.TemporaryDirectory()as d:
    root=Path(d);(root/'framework').mkdir();calls=[]
    def run(args,*unused,**kw):
     calls.append(args)
     if 'artisan'in args or args[-1]=='one':raise m.Guard('controlled-command-failure')
-   # Windows has no O_NOFOLLOW; patch only the exclusive private writer in this mock test.
-   with patch.object(m,'private',side_effect=lambda p,b:p.write_bytes(b)):
-    failures=m.fail_closed(run,'php',{'storage':str(root),'units':['one','two']},root)
-   self.assertEqual([x[-1]for x in calls if x[:2]==['systemctl','stop']],['one','two']);self.assertEqual(json.loads((root/'framework/down').read_text())['status'],503);self.assertEqual(len(failures),2)
+   stopped=[{'Id':name,'ActiveState':'inactive','MainPID':'0'}for name in ['one','two']]
+   fpm={'Id':m.FPM_UNIT,'ActiveState':'inactive','MainPID':'0','ControlGroup':'','cgroup_task_count':0}
+   with patch.object(m,'fpm_facts',return_value=fpm),patch.object(m,'units',return_value=stopped):
+    recovery=m.fail_closed(run,'php',{'storage':str(root),'units':['one','two']},root)
+   self.assertEqual([x[-1]for x in calls if x[:2]==['systemctl','stop']],[m.FPM_UNIT,'one','two']);self.assertFalse((root/'framework/down').exists());self.assertEqual(len(recovery['attempt_failures']),2);self.assertTrue(recovery['contained'])
 class PersistentBot(unittest.TestCase):
  def profile(self):return{'bot_environment':{'path':'/etc/drive-phangan-bot/bot.env','unit_path':'/etc/systemd/system/drive-phangan-bot.service','unit_sha256':m.sha(b'unit')}}
  def properties(self,extra=''):return types.SimpleNamespace(returncode=0,stdout=('FragmentPath=/etc/systemd/system/drive-phangan-bot.service\nDropInPaths=\nExecStart=/usr/bin/node --require dotenv/config index.js\nEnvironment=NODE_ENV=production DOTENV_CONFIG_PATH=/etc/drive-phangan-bot/bot.env\n'+extra).encode())
