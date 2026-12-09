@@ -40,6 +40,7 @@ export type VehicleListItem = {
     photos_count: number;
     bookings_count: number;
     primary_photo: VehiclePhoto | null;
+    icon_url?: string | null;
     updated_at: string | null;
 };
 

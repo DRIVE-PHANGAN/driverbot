@@ -589,6 +589,23 @@ function formError(errors: object, key: string): string | undefined {
                                     >
                                         #{{ shortBookingId(booking.public_id) }}
                                     </Link>
+                                    <Link
+                                        v-if="booking.vehicle.icon_url"
+                                        :href="`/bookings/${booking.public_id}`"
+                                        class="mt-1.5 block"
+                                        tabindex="-1"
+                                        aria-hidden="true"
+                                    >
+                                        <img
+                                            :src="booking.vehicle.icon_url"
+                                            alt=""
+                                            loading="lazy"
+                                            width="84"
+                                            height="56"
+                                            class="h-14 w-21 object-contain"
+                                            data-booking-vehicle-icon
+                                        />
+                                    </Link>
                                 </td>
                                 <td class="px-4 py-3">
                                     <BookingStatusBadge
@@ -827,7 +844,17 @@ function formError(errors: object, key: string): string | undefined {
                             class="block px-4 py-4 hover:bg-muted/30"
                         >
                             <div class="flex items-start justify-between gap-3">
-                                <div class="min-w-0">
+                                <img
+                                    v-if="booking.vehicle.icon_url"
+                                    :src="booking.vehicle.icon_url"
+                                    alt=""
+                                    loading="lazy"
+                                    width="72"
+                                    height="48"
+                                    class="h-12 w-18 shrink-0 object-contain"
+                                    data-booking-vehicle-icon
+                                />
+                                <div class="min-w-0 flex-1">
                                     <p class="truncate font-medium">
                                         {{ booking.customer.name }}
                                     </p>

@@ -83,6 +83,7 @@ export type BookingListItem = {
         name: string;
         type: string;
         inventory_code: string | null;
+        icon_url?: string | null;
     };
     starts_on: string;
     ends_on: string;

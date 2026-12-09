@@ -3,6 +3,7 @@
 namespace App\Domain\Vehicles\Presenters;
 
 use App\Domain\Pricing\Services\VehiclePricingService;
+use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Domain\Vehicles\Services\VehiclePhotoService;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
@@ -46,6 +47,7 @@ class AdminVehiclePresenter
             'photos_count' => (int) ($vehicle->getAttribute('photos_count') ?? $vehicle->photos->count()),
             'bookings_count' => (int) ($vehicle->getAttribute('bookings_count') ?? 0),
             'primary_photo' => $primary instanceof VehiclePhoto ? $this->photo($primary) : null,
+            'icon_url' => app(VehicleIconService::class)->url($vehicle),
             'updated_at' => $vehicle->updated_at?->toIso8601String(),
         ];
     }
