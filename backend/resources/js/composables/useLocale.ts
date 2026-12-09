@@ -635,6 +635,10 @@ const russianMessages: Record<string, string> = {
         'Пакетные суммы сохраняются точно. Между пакетами применяется интерполяция с выбранным шагом округления. Полный календарный месяц оплачивается по месячному тарифу.',
     'Seasonal discounts and package rounding':
         'Сезонные скидки и округление пакетов',
+    'The rounding increment applies to the automatic total, not the average per day.':
+        'Шаг округления применяется к автоматической полной сумме, а не к средней цене за день.',
+    'These increments round linked middle- and low-season packages. High-season packages are entered exactly.':
+        'Эти шаги округляют пакеты среднего и низкого сезонов, рассчитанные из высокого. Пакеты высокого сезона задаются точно.',
     'Calculate middle season from high season':
         'Считать средний сезон от высокого',
     'Calculate low season from high season': 'Считать низкий сезон от высокого',
