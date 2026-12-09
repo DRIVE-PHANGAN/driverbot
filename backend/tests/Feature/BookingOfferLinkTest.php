@@ -3,10 +3,15 @@
 namespace Tests\Feature;
 
 use App\Domain\Bookings\Data\BookingActor;
+use App\Domain\Bookings\Data\ChangeBookingDatesData;
 use App\Domain\Bookings\Data\CreateBookingData;
 use App\Domain\Bookings\Enums\BookingSource;
 use App\Domain\Bookings\Enums\BookingStatus;
+use App\Domain\Bookings\Exceptions\BookingException;
+use App\Domain\Bookings\Services\BookingDetailsService;
+use App\Domain\Bookings\Services\BookingOfferLinkService;
 use App\Domain\Bookings\Services\BookingService;
+use App\Domain\Pricing\Services\BookingPriceSnapshotService;
 use App\Domain\Pricing\Services\VehiclePricingService;
 use App\Models\Booking;
 use App\Models\BookingOfferLink;
@@ -76,7 +81,8 @@ class BookingOfferLinkTest extends TestCase
         $this->post($path, ['terms_version' => 'TEST-1'])->assertSessionHasErrors('terms_accepted');
         $this->assertSame(BookingStatus::Pending, $booking->refresh()->bookingStatus());
 
-        $this->post($path, ['terms_accepted' => '1', 'terms_version' => 'TEST-1'])->assertRedirect($path)->assertSessionHas('offer_confirmed');
+        $confirmation = $this->confirmationData($path);
+        $this->post($path, $confirmation)->assertRedirect($path)->assertSessionHas('offer_confirmed');
         $booking->refresh();
         $this->assertSame(BookingStatus::Approved, $booking->bookingStatus());
         $this->assertSame('TEST-1', $booking->terms_version);
@@ -88,7 +94,7 @@ class BookingOfferLinkTest extends TestCase
 
         $this->get($path)->assertOk()->assertSee('data-offer-state="confirmed"', false)->assertDontSee('data-offer-confirm', false);
         // A repeated submit is harmless.
-        $this->post($path, ['terms_accepted' => '1', 'terms_version' => 'TEST-1'])->assertSessionHasNoErrors();
+        $this->post($path, $confirmation)->assertSessionHasNoErrors();
     }
 
     public function test_vehicle_taken_by_someone_else_keeps_request_pending(): void
@@ -146,6 +152,114 @@ class BookingOfferLinkTest extends TestCase
         $booking = $this->request();
         $this->postJson("/bookings/{$booking->public_id}/offer-link")->assertUnauthorized();
         $this->assertSame(0, BookingOfferLink::query()->count());
+    }
+
+    public function test_offer_and_error_responses_keep_secret_urls_private(): void
+    {
+        $booking = $this->request();
+        $path = (string) parse_url($this->issue($booking), PHP_URL_PATH);
+        foreach ([$path, '/en/offer/'.str_repeat('a', 64), '/ru/offer/short', '/zz/offer/'.str_repeat('b', 64)] as $url) {
+            $response = $this->get($url);
+            $response->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+            $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        }
+        $this->app->instance('env', 'production');
+        $this->post($path, [])->assertStatus(419)->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->app->instance('env', 'testing');
+    }
+
+    public function test_enabled_reviews_and_analytics_never_mount_on_offer(): void
+    {
+        config(['website.indexable' => true, 'website.block_outbound' => false,
+            'website.places_reviews.enabled' => true, 'website.places_reviews.budget_scope' => 'test',
+            'website.places_reviews.browser_key' => 'AIza'.str_repeat('x', 35), 'website.places_reviews.place_id' => 'synthetic-place-id',
+            'website_analytics.enabled' => true, 'website_analytics.stream_reviewed' => true, 'website_analytics.measurement_id' => 'G-SYNTHETIC']);
+        $path = (string) parse_url($this->issue($this->request()), PHP_URL_PATH);
+        $this->get($path)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertDontSee('data-website-analytics', false)->assertDontSee('maps.googleapis.com/maps/api/js', false);
+    }
+
+    public function test_stale_dates_cannot_be_confirmed_but_refresh_can_confirm_current_offer(): void
+    {
+        $booking = $this->request();
+        $path = (string) parse_url($this->issue($booking), PHP_URL_PATH);
+        $form = $this->confirmationData($path);
+        app(BookingService::class)->changeDates($booking, new ChangeBookingDatesData('2026-08-12', '2026-08-15', rentalPolicyOverride: true, rentalPolicyOverrideReason: 'Synthetic changed offer'), BookingActor::admin($this->admin->id));
+        $this->post($path, $form)->assertSessionHasErrors('offer');
+        $this->assertSame(BookingStatus::Pending, $booking->refresh()->bookingStatus());
+        $this->post($path, $this->confirmationData($path))->assertSessionHasNoErrors();
+        $this->assertSame(BookingStatus::Approved, $booking->refresh()->bookingStatus());
+        $this->assertSame('2026-08-12', substr((string) $booking->getRawOriginal('starts_on'), 0, 10));
+    }
+
+    public function test_stale_price_and_payment_conditions_cannot_be_confirmed(): void
+    {
+        $booking = $this->request();
+        $path = (string) parse_url($this->issue($booking), PHP_URL_PATH);
+        $form = $this->confirmationData($path);
+        app(BookingPriceSnapshotService::class)->override($booking, 2321, 'Synthetic changed offer price', $this->admin);
+        $this->post($path, $form)->assertSessionHasErrors('offer');
+        $this->assertSame(BookingStatus::Pending, $booking->refresh()->bookingStatus());
+        $form = $this->confirmationData($path);
+        app(BookingDetailsService::class)->update($booking, ['expected_details_version' => (int) $booking->details_version,
+            'payments' => ['prepayment' => ['amount' => '700', 'currency' => 'THB', 'received' => false],
+                'deposit' => ['amount' => '500', 'currency' => 'USD', 'received' => false]]], $this->admin);
+        $this->post($path, $form)->assertSessionHasErrors('offer');
+        $this->assertSame(BookingStatus::Pending, $booking->refresh()->bookingStatus());
+        $this->post($path, $this->confirmationData($path))->assertSessionHasNoErrors();
+        $this->assertSame(BookingStatus::Approved, $booking->refresh()->bookingStatus());
+    }
+
+    public function test_missing_invalid_or_foreign_revision_cannot_approve(): void
+    {
+        $booking = $this->request();
+        $path = (string) parse_url($this->issue($booking), PHP_URL_PATH);
+        $foreign = $this->confirmationData((string) parse_url($this->issue($this->request()), PHP_URL_PATH));
+        foreach ([null, ['unexpected'], str_repeat('a', 64), $foreign['offer_revision']] as $revision) {
+            $this->post($path, ['terms_accepted' => '1', 'terms_version' => 'TEST-1', 'offer_revision' => $revision])->assertSessionHasErrors('offer');
+            $this->assertSame(BookingStatus::Pending, $booking->refresh()->bookingStatus());
+        }
+        $this->assertFalse(NotificationOutbox::query()->where('event_type', 'booking.confirmed_by_client')->exists());
+    }
+
+    public function test_revocation_after_initial_find_is_rechecked_before_approval(): void
+    {
+        $booking = $this->request();
+        $path = (string) parse_url($this->issue($booking), PHP_URL_PATH);
+        $form = $this->confirmationData($path);
+        $token = basename($path);
+        $actual = app(BookingOfferLinkService::class);
+        $race = $this->getMockBuilder(BookingOfferLinkService::class)->setConstructorArgs([app(BookingService::class)])->onlyMethods(['find'])->getMock();
+        $race->expects($this->once())->method('find')->willReturnCallback(function (string $value) use ($actual, $booking) {
+            $stale = $actual->find($value);
+            $actual->issue($booking, $this->admin->id);
+
+            return $stale;
+        });
+        try {
+            $race->confirm($token, 'TEST-1', null, $form['offer_revision']);
+            $this->fail('A token revoked after the first read must not approve the request.');
+        } catch (BookingException $exception) {
+            $this->assertSame('offer_link_invalid', $exception->errorCode);
+        }
+        $this->assertSame(BookingStatus::Pending, $booking->refresh()->bookingStatus());
+    }
+
+    public function test_reviewer_cannot_issue_an_offer_link(): void
+    {
+        $booking = $this->request();
+        $reviewer = User::factory()->create(['role' => 'booking_reviewer']);
+        $this->actingAs($reviewer)->postJson('/bookings/'.$booking->public_id.'/offer-link')->assertForbidden();
+        $this->assertDatabaseCount('booking_offer_links', 0);
+    }
+
+    /** @return array{terms_accepted: string, terms_version: string, offer_revision: string} */
+    private function confirmationData(string $path): array
+    {
+        $html = $this->get($path)->assertOk()->getContent();
+        preg_match('/name="offer_revision" value="([a-f0-9]{64})"/', $html, $match);
+
+        return ['terms_accepted' => '1', 'terms_version' => 'TEST-1', 'offer_revision' => $match[1] ?? ''];
     }
 
     private function issue(Booking $booking, ?string $locale = null): string

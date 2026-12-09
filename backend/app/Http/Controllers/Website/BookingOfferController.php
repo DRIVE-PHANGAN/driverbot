@@ -19,8 +19,11 @@ class BookingOfferController extends Controller
         $link = $links->find($token);
         abort_if($link === null, 404);
 
+        $offer = $this->present($link);
+        $offer['revision'] = $links->revision($link, $offer['payments']);
+
         return app(WebsiteController::class)->customerPage($request, 'offer', [
-            'offer' => $this->present($link),
+            'offer' => $offer,
             'confirmUrl' => route('website.offer.confirm', ['locale' => $locale, 'token' => $token]),
         ]);
     }
@@ -35,11 +38,16 @@ class BookingOfferController extends Controller
         if (! hash_equals((string) config('website.terms_version'), (string) $request->input('terms_version'))) {
             return $back->withErrors(['offer' => __('website.offer_terms_changed', [], $locale)]);
         }
+        $revision = $request->input('offer_revision');
+        if (! is_string($revision) || preg_match('/\A[a-f0-9]{64}\z/', $revision) !== 1) {
+            return $back->withErrors(['offer' => __('website.offer_terms_changed', [], $locale)]);
+        }
         try {
-            $links->confirm($token, (string) config('website.terms_version'), $request->attributes->get('request_id'));
+            $links->confirm($token, (string) config('website.terms_version'), $request->attributes->get('request_id'), $revision);
         } catch (BookingException $exception) {
             $key = match ($exception->errorCode) {
                 'vehicle_unavailable' => 'offer_vehicle_taken',
+                'booking_offer_changed', 'booking_changed' => 'offer_terms_changed',
                 'booking_request_expired', 'invalid_booking_transition' => 'offer_closed',
                 default => 'offer_failed',
             };
