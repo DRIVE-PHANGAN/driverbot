@@ -536,6 +536,88 @@ class WebsiteTest extends TestCase
         $this->app->instance(WebsitePreviewGuard::class, $guard);
     }
 
+    public function test_booking_phone_validation_redirect_renders_a_fresh_quote_for_preserved_dates(): void
+    {
+        $path = '/en/book/'.$this->vehicle->id;
+        $payload = [...$this->payload(), 'phone' => 'abc', 'ends_on' => '2026-11-15',
+            'client_comment' => 'Preserved booking comment', 'final_total' => 1];
+        $this->get($path.'?starts_on=2026-11-10&ends_on=2026-11-15')->assertOk()
+            ->assertViewHas('quote', fn (?array $quote): bool => $quote['final_total'] === 5000);
+        $this->post($path, $payload)->assertRedirect(url($path))->assertSessionHasErrors('phone')
+            ->assertSessionHasInput('name', $payload['name'])
+            ->assertSessionHasInput('phone', 'abc')
+            ->assertSessionHasInput('client_comment', $payload['client_comment'])
+            ->assertSessionHasInput('idempotency_key', $payload['idempotency_key'])
+            ->assertSessionHasInput('terms_version', $payload['terms_version']);
+        $this->get($path)->assertOk()
+            ->assertViewHas('dates', ['starts_on' => '2026-11-10', 'ends_on' => '2026-11-15'])
+            ->assertViewHas('quote', fn (?array $quote): bool => $quote !== null && $quote['final_total'] === 5000 && $quote['total_days'] === 5)
+            ->assertSee('class="quote-total">5,000 THB', false)
+            ->assertSee('value="abc"', false)->assertSee($payload['name'])->assertSee($payload['client_comment'])
+            ->assertSee('value="'.$payload['idempotency_key'].'"', false)
+            ->assertSee('name="terms_version" value="TEST-1"', false);
+        $this->assertDatabaseCount('customers', 0);
+        $this->assertDatabaseCount('bookings', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_booking_preserved_date_pair_wins_over_different_query_dates_in_russian(): void
+    {
+        config(['website.policies.terms.ru' => 'Test terms', 'website.policies.privacy.ru' => 'Test privacy']);
+        $path = '/ru/book/'.$this->vehicle->id;
+        $payload = [...$this->payload(), 'phone' => 'abc', 'ends_on' => '2026-11-15'];
+        $this->post($path, $payload)->assertRedirect(url($path))->assertSessionHasErrors('phone');
+        $this->get($path.'?starts_on=2026-11-20&ends_on=2026-11-30')->assertOk()
+            ->assertViewHas('dates', ['starts_on' => '2026-11-10', 'ends_on' => '2026-11-15'])
+            ->assertViewHas('quote', fn (?array $quote): bool => $quote !== null && $quote['final_total'] === 5000)
+            ->assertSee('class="quote-total">5,000 THB', false)
+            ->assertSee('value="2026-11-10"', false)->assertSee('value="2026-11-15"', false);
+        $this->assertDatabaseCount('bookings', 0);
+    }
+
+    public function test_booking_invalid_preserved_dates_do_not_quote_or_fall_back_to_query_dates(): void
+    {
+        $path = '/en/book/'.$this->vehicle->id;
+        foreach ([['starts_on' => 'not-a-date', 'ends_on' => '2026-11-15'],
+            ['starts_on' => '2026-11-10', 'ends_on' => ''],
+            ['starts_on' => '2026-11-10', 'ends_on' => '2026-11-09'],
+            ['starts_on' => '2026-11-01', 'ends_on' => '2026-11-15']] as $dates) {
+            $payload = [...$this->payload(), ...$dates, 'phone' => 'abc'];
+            $this->post($path, $payload)->assertRedirect(url($path))->assertSessionHasErrors();
+            $this->get($path.'?starts_on=2026-11-20&ends_on=2026-11-25')->assertOk()
+                ->assertViewHas('quote', null)->assertDontSee('class="quote-total"', false);
+        }
+        $this->assertDatabaseCount('customers', 0);
+        $this->assertDatabaseCount('bookings', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_booking_validation_return_rechecks_availability_instead_of_reusing_a_quote(): void
+    {
+        $path = '/en/book/'.$this->vehicle->id;
+        $payload = [...$this->payload(), 'phone' => 'abc', 'ends_on' => '2026-11-15'];
+        $this->get($path.'?starts_on=2026-11-10&ends_on=2026-11-15')->assertOk()
+            ->assertViewHas('quote', fn (?array $quote): bool => $quote['final_total'] === 5000);
+        $this->post($path, $payload)->assertRedirect(url($path))->assertSessionHasErrors('phone');
+        VehicleOccupancy::query()->create(['vehicle_id' => $this->vehicle->id, 'type' => 'maintenance',
+            'starts_on' => '2026-11-11', 'ends_on' => '2026-11-12', 'blocks_availability' => true]);
+        $this->get($path)->assertOk()->assertViewHas('quote', null)
+            ->assertViewHas('quoteError', 'vehicle_unavailable')->assertDontSee('class="quote-total"', false);
+        $this->assertDatabaseCount('bookings', 0);
+    }
+
+    public function test_booking_without_old_dates_keeps_normal_query_and_undated_landing_behavior(): void
+    {
+        $path = '/en/book/'.$this->vehicle->id;
+        $this->get($path)->assertOk()->assertViewHas('quote', null)
+            ->assertViewHas('dates', ['starts_on' => null, 'ends_on' => null]);
+        $this->get($path.'?starts_on=2026-11-10&ends_on=2026-11-15')->assertOk()
+            ->assertViewHas('dates', ['starts_on' => '2026-11-10', 'ends_on' => '2026-11-15'])
+            ->assertViewHas('quote', fn (?array $quote): bool => $quote !== null && $quote['final_total'] === 5000)
+            ->assertSee('class="quote-total">5,000 THB', false);
+        $this->assertDatabaseCount('bookings', 0);
+    }
+
     private function payload(): array
     {
         return ['idempotency_key' => (string) Str::uuid(), 'name' => 'PERSONAL-NAME', 'phone' => '+12025550123', 'phone_country' => 'US', 'preferred_contact_channel' => 'telegram_username',
