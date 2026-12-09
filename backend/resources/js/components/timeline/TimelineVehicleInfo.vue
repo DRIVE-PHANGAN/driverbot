@@ -13,9 +13,14 @@ import { Button } from '@/components/ui/button';
 import { useLocale } from '@/composables/useLocale';
 import type { TimelineVehicle } from '@/types';
 
-withDefaults(defineProps<{ vehicle: TimelineVehicle; zoom?: number }>(), {
-    zoom: 1,
-});
+withDefaults(
+    defineProps<{
+        vehicle: TimelineVehicle;
+        zoom?: number;
+        canEdit?: boolean;
+    }>(),
+    { zoom: 1, canEdit: true },
+);
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
 const { t } = useLocale();
 </script>
@@ -93,6 +98,7 @@ const { t } = useLocale();
                     </dd>
                 </dl>
                 <Link
+                    v-if="canEdit"
                     :href="`/vehicles/${vehicle.id}/edit`"
                     class="mt-4 inline-flex min-h-9 items-center text-sm font-medium underline underline-offset-4"
                 >

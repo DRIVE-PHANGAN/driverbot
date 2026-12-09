@@ -21,6 +21,10 @@ class RequireAdminCapability
         if ($request->routeIs('bookings.create', 'bookings.store', 'bookings.customers.search')) {
             $capability = 'create_bookings';
         }
+        // Operators may read the schedule; maintenance blocks stay behind 'manage'.
+        if ($request->routeIs('timeline.index')) {
+            $capability = 'view_timeline';
+        }
         if ($request->routeIs('bookings.quote')) {
             $capability = 'quote_for_admin';
         }

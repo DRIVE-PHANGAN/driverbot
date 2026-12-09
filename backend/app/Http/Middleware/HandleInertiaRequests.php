@@ -55,6 +55,7 @@ class HandleInertiaRequests extends Middleware
                 'manual_price_on_create' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'manual_price_on_create'),
                 'complete_rentals' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'complete_rentals'),
                 'extend_bookings' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'extend_bookings'),
+                'view_timeline' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'view_timeline'),
             ],
             'websiteCms' => ['can_manage' => $this->canManageWebsite($request, $actor)],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
