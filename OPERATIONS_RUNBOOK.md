@@ -1,8 +1,8 @@
 # Operations runbook
 
-Дата актуализации топологии: 2026-12-03. Команды первоначальной установки ниже сохраняются как справка; перед повторным выпуском проверяйте фактические службы, текущий release и настройки целевого сервера.
+Актуальный порядок работы от 9 декабря 2026: [инструкция по выпуску](docs/owner/DEPLOYMENT_GUIDE_RU.md), [карта проекта](docs/owner/PROJECT_MAP_RU.md), [старт агенту](docs/owner/AGENT_START_HERE_RU.md). Обычный production-выпуск запускается workflow «Выпустить production» из общего GitHub после CI. Обязательного TEST-этапа нет. Команды первоначальной установки ниже сохраняются как техническая история, их нельзя повторять вместо текущего workflow.
 
-Для текущего ARM64-сервера применяется отдельный [live-release helper](deploy/scripts/deploy-live-release.py) с [проверенным профилем](deploy/profiles/drive-phangan-live.json): pinned source ZIP → `prepare` → ревью приватного плана → `apply`. Он сохраняет действующий Nginx и проверяет его hashes; production backup и допустимые additive migrations предшествуют смене release. Управляются четыре явные службы, а не неустановленный generic target. При ошибке cutover остаётся maintenance fence и требуется проверенный forward fix; автоматического отката схемы нет.
+Для текущего ARM64-сервера GitHub-клиент `deploy/scripts/release-production.py` обращается к ограниченному серверному gateway, который использует доверенные [live-release helper](deploy/scripts/deploy-live-release.py) и [профиль](deploy/profiles/drive-phangan-live.json). Он сохраняет действующий Nginx и проверяет его hashes; production backup и разрешённые additive migrations предшествуют смене release. Управляются четыре явные службы. При ошибке cutover требуется разбор квитанции и проверенный forward fix; автоматического отката схемы нет.
 
 [Текущая публичная конфигурация Nginx](deploy/nginx/current/README.md) сохранена отдельно от старого landing bootstrap ниже. Не переустанавливайте legacy `deploy/nginx/drive-phangan.conf` поверх действующего сайта. Reference исключает частный tunnel и требует отдельного сравнения перед установкой.
 
@@ -20,9 +20,9 @@
 - Node.js Telegram-бот в long polling режиме;
 - локальные persistent files: публичные фото и приватные документы.
 
-Рабочий primary — сервер заказчика `2.29.18.203` (ARM64). `test.drivephangan.com` — отдельное приложение, БД, Redis и конфигурация под Basic Auth. Старый `2.26.60.62` временно работает только как reverse proxy; его writers остановлены и fenced. Старые инструкции по откату не разрешают запускать два бота или возвращать старую БД после появления новых записей.
+Рабочий сервер заказчика: `2.29.18.203` (ARM64). Прежняя TEST-среда была отдельным приложением, БД, Redis и конфигурацией на этом же сервере; её публичный endpoint закрывается с сохранением данных. Старый `2.26.60.62` изолирован и не используется как TEST, источник БД или резервный бот. Старые инструкции по откату не разрешают запускать два бота или возвращать старую БД после появления новых записей.
 
-Действующие unit names: `drive-phangan-bot`, `drive-phangan-scheduler`, `drive-phangan-worker-default`, `drive-phangan-worker-notifications`. Ежедневный backup unit `drive-phangan-backup` запускается timer в 02:15 Asia/Bangkok; копии в `/var/backups/drive-phangan`, retention 14 дней. Внешняя копия ещё не подключена.
+Действующие unit names: `drive-phangan-bot`, `drive-phangan-scheduler`, `drive-phangan-worker-default`, `drive-phangan-worker-notifications`. Ежедневный backup unit `drive-phangan-backup` запускается timer в 02:15 Asia/Bangkok; копии в `/var/backups/drive-phangan`, retention 14 дней. Владелец делает свои копии; их внешнее хранение и восстановление здесь не проверялись.
 
 Публичный доступ и наличие установленного кода — разные состояния. Проверяйте `CUSTOMER_EMAIL_ENABLED`, `CUSTOMER_EMAIL_DELIVERY_READY`, `CUSTOMER_BOT_LOGIN_ENABLED`, `WEBSITE_ACCEPTING_REQUESTS` и `WEBSITE_INDEXABLE`, а также эффективную конфигурацию после сборки cache. Для писем используется Resend по SMTP с проверенным доменом; для нового входа Google OAuth не требуется. Письма TEST ведут только на TEST; использованный или просроченный token не восстанавливается. Тексты условий не меняются при переключении flags.
 
@@ -57,10 +57,12 @@ backup завершится ошибкой, а неполный архив не 
   releases/
   shared/backend/.env
   shared/backend/storage/
-  shared/bot/.env
+  docs/                    # постоянная копия docs/owner из GitHub
   shared/landing/
   backups/
 ```
+
+Конфигурация backend хранится в `/srv/drive-phangan/shared/backend/.env`. Бот читает `/etc/drive-phangan-bot/bot.env` через `DOTENV_CONFIG_PATH` и preload `dotenv/config`; `current/bot/.env` не требуется. Эти источники сохраняются отдельно. Дальнейшие bootstrap-команды и типовые пути являются историческими примерами, а не разрешением менять рабочий env или systemd.
 
 Код release неизменяемый. Между release сохраняются только `.env`, Laravel `storage` и
 backup. Каждый release содержит `release-manifest.env` с UTC ID, Git revision и ref; source
