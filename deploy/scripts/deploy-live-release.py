@@ -6,7 +6,7 @@ cutover failure, maintenance is attempted independently of stopping PHP-FPM and
 writers; verified containment is reported for a reviewed manual forward fix.
 The existing generation rollback guard is never bypassed.
 """
-import argparse,importlib.util,base64,datetime,fcntl,grp,hashlib,json,os,pwd,re,shlex,shutil,socket,stat,subprocess,sys,time,urllib.error,urllib.request,zipfile
+import argparse,importlib.util,base64,datetime,fcntl,grp,hashlib,json,os,pwd,re,shlex,shutil,socket,stat,subprocess,sys,time,urllib.error,urllib.request,urllib.parse,zipfile
 from pathlib import Path,PurePosixPath
 P=Path
 LEGACY_SQL_PATH='bot/update_bikes_prices.sql'
@@ -67,8 +67,22 @@ def verify_maintenance(php, backends, active, expected=None):
     need(all(snapshot['active'] is active for snapshot in snapshots), 'maintenance-active-required' if active else 'maintenance-inactive-required')
     return contracts[0]
 
+RUNTIME_USER = 'drive-phangan'
+RUNTIME_GROUP = 'drive-phangan'
+
+def maintenance_runtime_options():
+    user = pwd.getpwnam(RUNTIME_USER)
+    group = grp.getgrnam(RUNTIME_GROUP)
+    need(user.pw_uid > 0 and group.gr_gid > 0 and user.pw_gid == group.gr_gid, 'fixed-maintenance-runtime-principal')
+    # Do not inherit APP_* cache/storage overrides, builder settings or credentials.
+    return {'env': {'PATH':'/usr/bin:/bin', 'LANG':'C.UTF-8', 'HOME':user.pw_dir}, 'umask':0o027}
+
+def maintenance_process(args, cwd, timeout):
+    return subprocess.run(['/usr/sbin/runuser','-u',RUNTIME_USER,'--',*args], cwd=cwd,
+                          input=b'', capture_output=True, timeout=timeout, **maintenance_runtime_options())
+
 def maintenance_down_gate(run, php, binary, before, stage, contract):
-    run([binary,'artisan','down','--retry=30'], before/'backend')
+    run([binary,'artisan','down','--retry=30'], before/'backend', runtime=True)
     verify_maintenance(php, [before/'backend',stage/'backend'], True, contract)
     return smoke({'smoke':[['https://drivephangan.com/ru/book/1',503],['https://admin.drivephangan.com/login',503]]})
 
@@ -157,7 +171,7 @@ def fail_closed(run,php,q,current):
             failures.append({'step':label,'class':type(error).__name__})
     # Close PHP HTTP first, even if Redis/bootstrap or a writer stop is broken.
     attempt('stop-php8.5-fpm', lambda:run(['systemctl','stop',FPM_UNIT],timeout=45))
-    attempt('maintenance-command', lambda:run([php,'artisan','down','--retry=30'],current.resolve()/'backend',timeout=10))
+    attempt('maintenance-command', lambda:run([php,'artisan','down','--retry=30'],current.resolve()/'backend',timeout=10,runtime=True))
     for name in q['units']:
         attempt('stop-'+name, lambda name=name:run(['systemctl','stop',name],timeout=45))
     fpm = observe(fpm_facts)
@@ -200,6 +214,10 @@ def scoped_pids(roots):
  return result
 class NoRedirect(urllib.request.HTTPRedirectHandler):
  def redirect_request(self,request,fp,code,msg,headers,newurl):return None
+def smoke_path(url):
+ path=urllib.parse.unquote(urllib.parse.urlsplit(url).path)
+ return re.sub(r'(?<=/)[A-Za-z0-9_-]{32,}(?=/|$)','[redacted]',path)[:200]
+
 def smoke(profile):
  opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
  headers={'Cache-Control':'no-cache, no-store','Pragma':'no-cache'}
@@ -213,11 +231,11 @@ def smoke(profile):
    try:
     try:response=opener.open(urllib.request.Request(url,headers=headers),timeout=min(2,max(.1,deadline-time.monotonic())) )
     except urllib.error.HTTPError as e:response=e
-    last.append({'path':urllib.request.urlparse(url).path if hasattr(urllib.request,'urlparse')else url.split('/',3)[-1],'status':response.code,'passed':response.code==expected});response.close()
-   except Exception as e:last.append({'passed':False,'class':type(e).__name__})
+    last.append({'path':smoke_path(url),'status':response.code,'expected':expected,'passed':response.code==expected});response.close()
+   except Exception as e:last.append({'path':smoke_path(url),'expected':expected,'passed':False,'class':type(e).__name__})
   if all(v['passed']for v in last):return last
   time.sleep(min(.2,max(0,deadline-time.monotonic())))
- raise Guard('bounded-http-smoke-failed')
+ raise Guard('bounded-http-smoke-failed:'+json.dumps(last,separators=(',',':')))
 def _runtime_units_once(names,stage,before):
  facts=units(names);need(len(facts)==len(names)and all(v['ActiveState']=='active'and int(v['MainPID'])>0 for v in facts),'writers-not-active')
  need(len({v['MainPID']for v in facts})==len(names),'duplicate-main-pid')
@@ -241,14 +259,16 @@ def runtime_units(names,stage,before):
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('action',choices=['prepare','apply']);ap.add_argument('--profile',required=True);ap.add_argument('--profile-sha256',required=True);ap.add_argument('--scope',choices=['production'],default='production');ap.add_argument('--artifact');ap.add_argument('--artifact-sha256');ap.add_argument('--commit');ap.add_argument('--tree');ap.add_argument('--expected-current');ap.add_argument('--plan');ap.add_argument('--plan-sha256');a=ap.parse_args()
  os.umask(0o077);raw=P(a.profile).read_bytes();need(sha(raw)==a.profile_sha256,'reviewed-profile');c=json.loads(raw);q=c[a.scope];root=P(q['root']);current=root/'current';need(os.geteuid()==0 and socket.gethostname()==c['hostname']and c['fpm_service']=='php8.5-fpm','fixed-root-host')
+ need(c['app_group']==RUNTIME_GROUP and c['builder_user']!=RUNTIME_USER,'fixed-runtime-profile');maintenance_runtime_options()
  lock=os.open(root/'.deploy.lock',os.O_CREAT|os.O_WRONLY|os.O_NOFOLLOW,0o600);fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
  before=current.resolve();need(before.is_relative_to(root/'releases'),'current-release-root');need(not(root/'shared/cutover.blocked').exists(),'not-fenced-primary')
  protected={p:sha(P(p).read_bytes())for p in c['protected_files']};need(protected['/etc/nginx/sites-available/drive-phangan-production-pending-20261203']==q['ingress_sha256'],'booking-ingress-pin')
  state=None;phase='preflight';cutover=False;receipt={}
- def run(args,cwd=None,timeout=120,builder=False,readonly=False):
+ def run(args,cwd=None,timeout=120,builder=False,readonly=False,runtime=False):
+  need(not runtime or not (builder or readonly), 'exclusive-runtime-command')
   if builder:args=['runuser','-u',c['builder_user'],'--',*args]
   environment={**os.environ,'PGOPTIONS':'-c default_transaction_read_only=on -c statement_timeout=5000'}if readonly else None
-  p=subprocess.run(args,cwd=cwd,input=b'',capture_output=True,timeout=timeout,env=environment)
+  p=maintenance_process(args,cwd,timeout) if runtime else subprocess.run(args,cwd=cwd,input=b'',capture_output=True,timeout=timeout,env=environment)
   if state:
    with open(state/'commands.private.log','ab')as log:log.write(p.stdout+p.stderr)
   need(p.returncode==0,'command-'+P(args[0]).name);return p.stdout

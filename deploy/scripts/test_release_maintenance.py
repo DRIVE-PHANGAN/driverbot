@@ -41,8 +41,8 @@ class Maintenance(unittest.TestCase):
     def test_down_requires_real_http_503_after_both_modes_active(self):
         calls=[]
         with patch.object(m,'smoke',return_value=[{'status':503}])as http:
-            result=m.maintenance_down_gate(lambda args,*a,**kw:calls.append(args),self.php([self.snapshot(True),self.snapshot(True)]),'php',Path('/old'),Path('/stage'),self.contract())
-        self.assertEqual(calls[0],['php','artisan','down','--retry=30']);self.assertEqual([v[1]for v in http.call_args.args[0]['smoke']],[503,503]);self.assertEqual(result,[{'status':503}])
+            result=m.maintenance_down_gate(lambda args,*a,**kw:calls.append((args,kw)),self.php([self.snapshot(True),self.snapshot(True)]),'php',Path('/old'),Path('/stage'),self.contract())
+        self.assertEqual(calls[0],(['php','artisan','down','--retry=30'],{'runtime':True}));self.assertEqual([v[1]for v in http.call_args.args[0]['smoke']],[503,503]);self.assertEqual(result,[{'status':503}])
     def test_failed_http_gate_never_proceeds(self):
         proceeded=[]
         with patch.object(m,'smoke',side_effect=m.Guard('bounded-http-smoke-failed')),self.assertRaises(m.Guard):
@@ -58,13 +58,14 @@ class Maintenance(unittest.TestCase):
             (storage/'framework/maintenance.php').write_bytes(b'unknown-existing-hook')
             with self.assertRaisesRegex(m.Guard,'preexisting-preboot'):m.verify_no_preboot_maintenance(storage)
     def test_failure_fpm_first_all_writers_attempted_despite_down_stop_and_probe_errors(self):
-        calls=[];names=['one','two','three','four']
+        calls=[];runtime_calls=[];names=['one','two','three','four']
         def run(args,*unused,**kw):
             calls.append(args)
+            if 'artisan'in args:runtime_calls.append(kw)
             if 'artisan'in args or args[-1]=='two':raise RuntimeError('synthetic-error')
         with patch.object(m,'fpm_facts',side_effect=RuntimeError('redis-or-systemd-unavailable')),patch.object(m,'units',side_effect=RuntimeError('facts-unavailable')):
             result=m.fail_closed(run,'php',{'units':names},Path('/current'))
-        self.assertEqual(calls[0],['systemctl','stop',m.FPM_UNIT]);self.assertEqual([args[-1]for args in calls if args[:2]==['systemctl','stop']],[m.FPM_UNIT,*names]);self.assertFalse(result['contained']);self.assertTrue(result['fpm']['unavailable']);self.assertTrue(result['writer_facts']['unavailable'])
+        self.assertEqual(calls[0],['systemctl','stop',m.FPM_UNIT]);self.assertEqual([args[-1]for args in calls if args[:2]==['systemctl','stop']],[m.FPM_UNIT,*names]);self.assertFalse(result['contained']);self.assertTrue(result['fpm']['unavailable']);self.assertTrue(result['writer_facts']['unavailable']);self.assertEqual(runtime_calls,[{'timeout':10,'runtime':True}])
     def test_malformed_writer_facts_never_throw_or_claim_containment(self):
         fpm={'Id':m.FPM_UNIT,'ActiveState':'inactive','MainPID':'0','ControlGroup':'','cgroup_task_count':0}
         for malformed in [None,{},'unexpected',{'Id':'one','ActiveState':'inactive','MainPID':'not-numeric'}]:
