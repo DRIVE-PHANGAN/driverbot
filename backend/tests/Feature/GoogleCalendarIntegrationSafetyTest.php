@@ -179,8 +179,8 @@ class GoogleCalendarIntegrationSafetyTest extends TestCase
             [BookingStatus::Active, 'ACTIVE'], [BookingStatus::Completed, 'COMPLETED'], [BookingStatus::NoShow, 'NO SHOW']] as [$status, $label]) {
             $booking = $this->fixture($status);
             $payload = app(GoogleCalendarEventPayloadBuilder::class)->build($booking, GoogleCalendarEventType::Pickup);
-            $this->assertSame('Status: '.$label, $payload['description']);
-            $this->assertStringContainsString('['.$label.']', $payload['summary']);
+            $this->assertStringStartsWith('Status: '.$label."\n", $payload['description']);
+            $this->assertStringEndsWith('| 🏍 '.$label, $payload['summary']);
             $this->assertSame(['date' => '2026-08-10'], $payload['start']);
             DB::table('bookings')->where('id', $booking->id)->update(['pickup_time' => '10:00:00']);
             $timed = app(GoogleCalendarEventPayloadBuilder::class)->build($booking->fresh(), GoogleCalendarEventType::Pickup);
@@ -245,7 +245,7 @@ class GoogleCalendarIntegrationSafetyTest extends TestCase
         $this->assertSame($before, array_intersect_key($restored->getRawOriginal(), array_flip($fields)));
         $this->assertSame($ids, GoogleCalendarEvent::query()->where('booking_id', $booking->id)->orderBy('event_type')->pluck('google_event_id')->all());
         $this->assertSame(2, GoogleCalendarEvent::query()->where('booking_id', $booking->id)->where('last_requested_revision', 4)->count());
-        $this->assertSame('Status: ACTIVE', app(GoogleCalendarEventPayloadBuilder::class)->build($restored, GoogleCalendarEventType::Pickup)['description']);
+        $this->assertStringStartsWith("Status: ACTIVE\n", app(GoogleCalendarEventPayloadBuilder::class)->build($restored, GoogleCalendarEventType::Pickup)['description']);
         $service->restoreCompletion($restored, $actor, 'Synthetic repeated restore', $token, 'synthetic-restore-repeat');
         $this->assertSame(8, GoogleCalendarOutbox::query()->where('booking_id', $booking->id)->count());
     }
