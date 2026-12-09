@@ -321,9 +321,12 @@ const chip =
 
 <template>
     <Head :title="tr('Website design', 'Дизайн сайта')" />
-    <div class="flex flex-col gap-6 p-4 xl:flex-row" data-website-design>
+    <div
+        class="flex flex-col gap-6 p-4 lg:h-[calc(100dvh-5rem)] lg:flex-row lg:overflow-hidden"
+        data-website-design
+    >
         <section
-            class="w-full shrink-0 space-y-6 xl:w-[380px]"
+            class="w-full shrink-0 space-y-6 lg:w-[360px] lg:overflow-y-auto lg:overscroll-contain lg:pr-3 xl:w-[380px]"
             :aria-label="tr('Design settings', 'Настройки дизайна')"
         >
             <div class="space-y-1">
@@ -759,7 +762,7 @@ const chip =
         </section>
 
         <section
-            class="min-w-0 flex-1 space-y-3"
+            class="flex min-w-0 flex-1 flex-col gap-3"
             :aria-label="tr('Live preview', 'Живое превью')"
         >
             <div
@@ -816,14 +819,14 @@ const chip =
             </div>
             <div
                 v-if="previewUrl"
-                class="flex justify-center overflow-hidden rounded-lg border bg-muted"
+                class="flex min-h-0 flex-1 justify-center overflow-hidden rounded-lg border bg-muted"
             >
                 <iframe
                     ref="frame"
                     :key="previewUrl"
                     :src="previewUrl"
                     :title="tr('Website preview', 'Превью сайта')"
-                    class="h-[78vh] bg-white transition-[width] duration-[350ms] motion-reduce:transition-none"
+                    class="h-[78vh] bg-white transition-[width] duration-[350ms] motion-reduce:transition-none lg:h-full"
                     :class="previewWidth === 'phone' ? 'w-[390px]' : 'w-full'"
                     @load="sendTheme"
                 />
