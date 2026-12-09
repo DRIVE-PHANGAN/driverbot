@@ -1,5 +1,5 @@
 """Pure/mock security regression checks; never contacts or changes a server."""
-import importlib.util,json,os,stat,sys,tempfile,types,unittest,zipfile
+import base64,importlib.util,json,os,shutil,stat,subprocess,sys,tempfile,types,unittest,zipfile
 from pathlib import Path
 from unittest.mock import patch
 for name in ['fcntl','pwd','grp']:
@@ -100,4 +100,45 @@ class Security(unittest.TestCase):
    with patch.object(m,'private',side_effect=lambda p,b:p.write_bytes(b)):
     failures=m.fail_closed(run,'php',{'storage':str(root),'units':['one','two']},root)
    self.assertEqual([x[-1]for x in calls if x[:2]==['systemctl','stop']],['one','two']);self.assertEqual(json.loads((root/'framework/down').read_text())['status'],503);self.assertEqual(len(failures),2)
+class BuildViews(unittest.TestCase):
+ def php(self,code,args=()):
+  binary=shutil.which('php');self.assertIsNotNone(binary,'PHP is required for build-cache config regression tests')
+  result=subprocess.run([binary,'-d','display_errors=0','-r',code,*map(str,args)],capture_output=True,timeout=10)
+  self.assertEqual(result.returncode,0,result.stderr.decode(errors='replace'));return result.stdout
+ def write_config(self,backend,config):
+  path=backend/'bootstrap/cache/config.php';path.parent.mkdir(parents=True,exist_ok=True)
+  body=base64.b64encode(json.dumps(config).encode()).decode();path.write_text("<?php return json_decode(base64_decode('"+body+"'),true);",encoding='utf-8')
+ def read_config(self,backend):return json.loads(self.php("echo json_encode(require $argv[1]);",[backend/'bootstrap/cache/config.php']))
+ def fixture(self,root):
+  before=root/'before/backend';backend=root/'stage/backend';shared=root/'shared/views';shared.mkdir(parents=True)
+  config={'view':{'compiled':str(shared),'paths':['synthetic/views']},'logging':{'default':'single'},'app':{'key':'synthetic-private-key'},'mail':{'password':'synthetic-private-password'}}
+  self.write_config(before,config);self.write_config(backend,config);return before,backend,shared,config
+ def test_build_cache_changes_only_the_copied_view_path(self):
+  with tempfile.TemporaryDirectory()as d:
+   root=Path(d);before,backend,shared,config=self.fixture(root);old=(before/'bootstrap/cache/config.php').read_bytes();sentinel=shared/'runtime.php';sentinel.write_bytes(b'runtime-unchanged')
+   views=m.prepare_build_views(self.php,backend);actual=self.read_config(backend)
+   self.assertEqual(actual,{**config,'view':{**config['view'],'compiled':str(views)}})
+   self.assertEqual((before/'bootstrap/cache/config.php').read_bytes(),old);self.assertEqual(sentinel.read_bytes(),b'runtime-unchanged');self.assertTrue(views.is_dir())
+   if os.name!='nt':self.assertEqual(stat.S_IMODE(views.stat().st_mode),0o700)
+ def test_runtime_config_must_leave_build_cache_and_restore_equivalent_shared_path(self):
+  with tempfile.TemporaryDirectory()as d:
+   root=Path(d);before,backend,shared,config=self.fixture(root);views=m.prepare_build_views(self.php,backend)
+   with self.assertRaisesRegex(m.Guard,'runtime-view-cache-restored'):m.assert_runtime_views_restored(self.php,backend,before,views)
+   # Simulate fresh config:cache; canonicalisation accepts equivalent runtime paths.
+   restored={**config,'view':{**config['view'],'compiled':str(shared.parent/'views/../views')}};self.write_config(backend,restored)
+   m.assert_runtime_views_restored(self.php,backend,before,views)
+   if os.name!='nt':
+    alias=root/'old-release-view-alias';alias.symlink_to(shared,target_is_directory=True);restored['view']['compiled']=str(alias);self.write_config(backend,restored);m.assert_runtime_views_restored(self.php,backend,before,views)
+   restored['view']['compiled']=str(root/'different-cache');self.write_config(backend,restored)
+   with self.assertRaisesRegex(m.Guard,'runtime-view-cache-restored'):m.assert_runtime_views_restored(self.php,backend,before,views)
+ def test_cleanup_removes_only_bound_build_directory(self):
+  with tempfile.TemporaryDirectory()as d:
+   root=Path(d);before,backend,shared,config=self.fixture(root);stage=backend.parent;views=m.prepare_build_views(self.php,backend);(views/'compiled.php').write_bytes(b'build-only');sentinel=shared/'runtime.php';sentinel.write_bytes(b'keep')
+   with self.assertRaisesRegex(m.Guard,'build-views-path'):m.remove_build_views(stage,shared)
+   self.assertTrue(sentinel.is_file());m.remove_build_views(stage,views);self.assertFalse(views.exists());self.assertEqual(sentinel.read_bytes(),b'keep')
+   if os.name!='nt':
+    views.symlink_to(shared,target_is_directory=True)
+    with self.assertRaisesRegex(m.Guard,'build-views-path'):m.remove_build_views(stage,views)
+    self.assertEqual(sentinel.read_bytes(),b'keep')
+
 if __name__=='__main__':unittest.main()
