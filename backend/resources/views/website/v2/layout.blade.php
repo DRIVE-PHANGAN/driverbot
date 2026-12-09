@@ -44,7 +44,7 @@
     @if ($website['demo'])<div class="demo-notice" role="note">{{ $t('demo') }}</div>@endif
     <header class="v2-scope v2-hdr" data-v2-header>
         <div class="v2-wrap">
-            <a class="v2-brand" href="{{ $navigation['home'] }}" aria-label="{{ $website['name'] }}"><span class="v2-brand-mark"><img src="/website/images/v2/logo-mark.webp" alt="" width="58" height="58"></span><img class="v2-brand-word" src="/website/images/v2/brand-word-2026.webp" alt="Drive Phangan" width="123" height="46"></a>
+            <a class="v2-brand" href="{{ $navigation['home'] }}" aria-label="{{ $website['name'] }}"><img class="v2-brand-logo" src="/website/images/v2/brand-logo.svg" alt="Drive Phangan" width="292" height="77"></a>
             <nav class="v2-nav" aria-label="{{ $v('menu') }}">
                 @foreach ($v2Nav as $key => $label)
                     <a href="{{ $navLink($key) }}" @if($currentUrl === $navLink($key)) aria-current="page" @endif>{{ $label }}</a>
@@ -90,7 +90,7 @@
         </div>
         <div class="v2-ftr-bar"><div class="v2-wrap">
             <div class="v2-ftr-grid">
-                <a class="v2-brand" href="{{ $navigation['home'] }}" aria-label="{{ $website['name'] }}"><span class="v2-brand-mark"><img src="/website/images/v2/logo-mark.webp" alt="" width="58" height="58" loading="lazy"></span><img class="v2-brand-word" src="/website/images/v2/brand-word-2026.webp" alt="Drive Phangan" width="123" height="46" loading="lazy"></a>
+                <a class="v2-brand" href="{{ $navigation['home'] }}" aria-label="{{ $website['name'] }}"><img class="v2-brand-logo" src="/website/images/v2/brand-logo.svg" alt="Drive Phangan" width="292" height="77" loading="lazy"></a>
                 <nav aria-label="{{ $t('menu') }}">
                     @foreach ($v2Nav as $key => $label)
                         <a href="{{ $navLink($key) }}">{{ $label }}</a>

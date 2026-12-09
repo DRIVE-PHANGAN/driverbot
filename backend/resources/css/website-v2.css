@@ -234,24 +234,9 @@ body.design-v2::before {
     text-decoration: none;
     flex: none;
 }
-.v2-brand-mark {
-    position: relative;
+.v2-brand-logo {
     display: block;
-    flex: none;
-    width: 58px;
-    height: 58px;
-    border-radius: 50%;
-    overflow: hidden;
-}
-.v2-brand-mark img {
-    position: absolute;
-    max-width: none;
-    width: 132%;
-    left: -15.26%;
-    top: -14.53%;
-}
-.v2-brand-word {
-    height: 46px;
+    height: 77px;
     width: auto;
 }
 .v2-nav {
@@ -1236,11 +1221,7 @@ body.design-v2::before {
         padding-left: max(16px, env(safe-area-inset-left, 0px));
         padding-right: max(16px, env(safe-area-inset-right, 0px));
     }
-    .v2-brand-word {
-        height: 36px;
-    }
-    .v2-brand-mark {
-        width: 46px;
+    .v2-brand-logo {
         height: 46px;
     }
     .v2-hdr .v2-wrap {
@@ -3030,4 +3011,18 @@ body.design-v2 .select-options {
 }
 .v2-mnav {
     background: color-mix(in srgb, var(--tp-card) 92%, transparent);
+}
+/* full-width vector logo: give the menu room on mid-size screens */
+@media (min-width: 1081px) and (max-width: 1320px) {
+    .v2-hdr .v2-brand-logo {
+        height: 56px;
+    }
+    .v2-hdr .v2-wrap {
+        gap: 16px;
+    }
+}
+@media (min-width: 1081px) and (max-width: 1200px) {
+    .v2-hdr .v2-brand-logo {
+        height: 48px;
+    }
 }
