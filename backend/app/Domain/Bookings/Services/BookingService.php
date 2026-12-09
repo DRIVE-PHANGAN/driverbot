@@ -208,6 +208,41 @@ class BookingService
         ], requestId: $requestId);
     }
 
+    /**
+     * The customer confirms a request the team prepared and sent as a link.
+     * Same checks as an admin approval: the request must still be open and the vehicle free.
+     */
+    public function confirmByCustomer(Booking $booking, BookingActor $actor, string $termsVersion, ?string $requestId = null): Booking
+    {
+        $this->assertActor($actor, ActorType::Customer);
+
+        try {
+            return DB::transaction(function () use ($booking, $actor, $termsVersion, $requestId): Booking {
+                $locked = $this->lockBooking($booking);
+                if ($actor->customerId !== (int) $locked->customer_id) {
+                    throw new BookingException('booking_customer_mismatch', 'The booking belongs to another customer.', 403);
+                }
+                if ($locked->bookingStatus() === BookingStatus::Approved) {
+                    return $locked;
+                }
+
+                return $this->transitionLocked($locked, BookingStatus::Approved, $actor, [
+                    'approved_at' => now(),
+                    'pending_expires_at' => null,
+                    'terms_accepted_at' => now(),
+                    'terms_version' => $termsVersion,
+                ], requestId: $requestId);
+            }, 3);
+        } catch (QueryException $exception) {
+            $this->availability->rethrowAsBookingConflict(
+                $exception,
+                (int) $booking->vehicle_id,
+                $this->dateValue($booking, 'starts_on'),
+                $this->dateValue($booking, 'ends_on'),
+            );
+        }
+    }
+
     public function activate(Booking $booking, BookingActor $actor, ?string $requestId = null): Booking
     {
         $this->assertActor($actor, ActorType::Admin);

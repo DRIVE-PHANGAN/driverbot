@@ -455,7 +455,7 @@ class WebsiteController extends Controller
     /** @param array<string,mixed> $data */
     public function customerPage(Request $request, string $view, array $data): Response
     {
-        abort_unless(in_array($view, ['customer-login', 'customer-account', 'customer-email-password', 'customer-bot-login'], true), 404);
+        abort_unless(in_array($view, ['customer-login', 'customer-account', 'customer-email-password', 'customer-bot-login', 'offer'], true), 404);
 
         return $this->page($request, $view, $data);
     }
@@ -515,7 +515,7 @@ class WebsiteController extends Controller
             $languages[] = ['locale' => $language, 'url' => route($pageRoute, [...$pageParameters, ...$languageQuery, 'locale' => $language])];
         }
         $contactValidation = $request->attributes->get('website_contact_private') === true;
-        $private = $contactValidation || ($view === 'policy' && $data['policy'] === 'privacy') || in_array($view, ['booking', 'status'], true) || str_starts_with($view, 'customer-') || $request->routeIs('website.contact.prepare');
+        $private = $contactValidation || ($view === 'policy' && $data['policy'] === 'privacy') || in_array($view, ['booking', 'status', 'offer'], true) || str_starts_with($view, 'customer-') || $request->routeIs('website.contact.prepare');
         $path = $request->routeIs('website.contact.prepare') ? '/'.$locale.'/policies/contact' : '/'.ltrim($request->path(), '/');
         if (str_starts_with($view, 'customer-')) {
             $path = '/'.$locale.($view === 'customer-account' ? '/account' : '/account/login');

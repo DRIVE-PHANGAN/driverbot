@@ -243,7 +243,11 @@ export type BookingDetail = BookingListItem & {
         | 'recalculate_price'
         | 'override_price',
         boolean
-    > & { restore_completion?: boolean; extend?: boolean };
+    > & {
+        restore_completion?: boolean;
+        extend?: boolean;
+        offer_link?: boolean;
+    };
 };
 
 export type BookingReviewDetail = BookingListItem &

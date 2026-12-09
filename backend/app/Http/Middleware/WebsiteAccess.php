@@ -30,10 +30,10 @@ class WebsiteAccess
             $response->headers->set('Cache-Control', 'private, no-store');
         }
         if (! WebsiteSettings::indexable()
-            || $contactValidation || $request->query() !== [] || $request->routeIs('website.booking*', 'website.status', 'website.quote', 'website.availability', 'website.contact.prepare')) {
+            || $contactValidation || $request->query() !== [] || $request->routeIs('website.booking*', 'website.status', 'website.offer*', 'website.quote', 'website.availability', 'website.contact.prepare')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
-        if ($contactValidation || $request->routeIs('website.booking*', 'website.status', 'website.quote', 'website.availability', 'website.contact.prepare')) {
+        if ($contactValidation || $request->routeIs('website.booking*', 'website.status', 'website.offer*', 'website.quote', 'website.availability', 'website.contact.prepare')) {
             $response->headers->set('Cache-Control', 'private, no-store');
         }
 
