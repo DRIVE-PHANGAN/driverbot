@@ -25,6 +25,10 @@
         $sourcePage !== '' ? 'source-page source-page-'.$sourcePage : null,
         View::hasSection('v2-body-class') ? trim(View::getSection('v2-body-class')) : null,
     ]);
+    $theme = app(\App\Domain\Website\WebsiteTheme::class)->current();
+    $themeFonts = \App\Domain\Website\WebsiteTheme::fontsUrl($theme);
+    $themeCss = \App\Domain\Website\WebsiteTheme::css($theme);
+    $previewOrigin = \App\Domain\Website\WebsiteThemePreview::requested(request()) ? \App\Domain\Website\WebsiteThemePreview::adminOrigin() : null;
     $footerImage = View::hasSection('v2-footer-image') ? trim(View::getSection('v2-footer-image')) : 'footer-road';
 @endphp
 <!DOCTYPE html>
@@ -32,14 +36,18 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#0A0E18">
+    <meta name="theme-color" content="{{ $theme['bg'] }}">
     @include('website.partials.head-meta')
     @vite(['resources/css/website.css', 'resources/css/website-v2.css', 'resources/js/website/app.ts', 'resources/js/website/v2.ts'])
+    @if ($themeFonts)
+        <link rel="stylesheet" href="{{ $themeFonts }}">
+    @endif
+    <style nonce="{{ Vite::cspNonce() }}" data-website-theme>{!! $themeCss !!}</style>
     @if ($analytics)
         <script type="application/json" data-website-analytics nonce="{{ Vite::cspNonce() }}">{!! json_encode($analytics, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) !!}</script>
     @endif
 </head>
-<body class="{{ implode(' ', $bodyClasses) }}" data-source-page="{{ $sourcePage }}" data-website data-design="v2" data-analytics-enabled="{{ $analytics ? 'true' : 'false' }}" data-locale="{{ $locale }}" data-today-date="{{ $website['today_date'] ?? '' }}" data-earliest-pickup-date="{{ $website['earliest_pickup_date'] ?? '' }}">
+<body class="{{ implode(' ', $bodyClasses) }}" data-source-page="{{ $sourcePage }}" data-website data-design="v2" @if ($previewOrigin) data-design-preview-origin="{{ $previewOrigin }}" @endif data-analytics-enabled="{{ $analytics ? 'true' : 'false' }}" data-locale="{{ $locale }}" data-today-date="{{ $website['today_date'] ?? '' }}" data-earliest-pickup-date="{{ $website['earliest_pickup_date'] ?? '' }}">
     <a class="skip-link" href="#main">{{ $t('skip') }}</a>
     @if ($website['demo'])<div class="demo-notice" role="note">{{ $t('demo') }}</div>@endif
     <header class="v2-scope v2-hdr" data-v2-header>

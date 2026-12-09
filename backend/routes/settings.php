@@ -5,6 +5,7 @@ use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\TelegramController;
 use App\Http\Controllers\Settings\TimelineColorsController;
+use App\Http\Controllers\Settings\WebsiteDesignController;
 /* @chisel-password-confirmation */
 use App\Http\Middleware\RequireAdminCapability;
 /* @end-chisel-password-confirmation */
@@ -39,6 +40,11 @@ Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::c
 
     Route::get('settings/timeline-colors', [TimelineColorsController::class, 'edit'])->name('timeline-colors.edit');
     Route::patch('settings/timeline-colors', [TimelineColorsController::class, 'update'])->name('timeline-colors.update');
+
+    Route::get('settings/website-design', [WebsiteDesignController::class, 'edit'])->name('website-design.edit');
+    Route::patch('settings/website-design', [WebsiteDesignController::class, 'update'])->name('website-design.update');
+    Route::post('settings/website-design/presets', [WebsiteDesignController::class, 'storePreset'])->middleware('throttle:20,1')->name('website-design.presets.store');
+    Route::delete('settings/website-design/presets/{preset}', [WebsiteDesignController::class, 'destroyPreset'])->whereNumber('preset')->name('website-design.presets.destroy');
 
     Route::middleware(RequirePassword::class)->group(function (): void {
         Route::get('settings/telegram', [TelegramController::class, 'edit'])

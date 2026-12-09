@@ -9,6 +9,7 @@ import {
     LayoutDashboard,
     Users,
     Globe,
+    Palette,
 } from '@lucide/vue';
 import { computed, watch } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -65,6 +66,11 @@ const mainNavItems: NavItem[] = [
         title: 'Bot texts',
         href: '/settings/bot-texts',
         icon: Bot,
+    },
+    {
+        title: 'Website design',
+        href: '/settings/website-design',
+        icon: Palette,
     },
 ];
 const page = usePage();

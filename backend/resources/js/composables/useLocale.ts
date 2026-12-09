@@ -6,6 +6,7 @@ const STORAGE_KEY = 'admin_locale';
 const COOKIE_KEY = 'admin_locale';
 
 const russianMessages: Record<string, string> = {
+    'Website design': 'Дизайн сайта',
     'Passport held as deposit': 'Паспорт оставлен в залог',
     'Incident amount, THB (optional)': 'Сумма инцидента, THB (необязательно)',
     'Saved separately. The rental total does not change.':

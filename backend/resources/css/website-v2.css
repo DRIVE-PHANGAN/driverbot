@@ -3026,3 +3026,20 @@ body.design-v2 .select-options {
         height: 48px;
     }
 }
+
+/* ===== 5. Admin "Website design" theme: heading weight follows the chosen display font ===== */
+:root {
+    --tp-display-weight: 400;
+}
+.v2-h1,
+.v2-h2,
+.v2-about-title,
+.v2-ride h3,
+.v2-tp-num,
+.v2-terms-doc h2,
+.v2-terms-doc summary > span:first-child,
+.v2-reviews-band h2,
+body.design-v2 h1,
+body.design-v2 h2 {
+    font-weight: var(--tp-display-weight);
+}

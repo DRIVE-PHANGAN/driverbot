@@ -1,3 +1,11 @@
+import {
+    normalizeTheme,
+    PREVIEW_MESSAGE,
+    themeFontsUrl,
+    themeVariables,
+} from '@/lib/websiteTheme';
+import type { WebsiteTheme } from '@/lib/websiteTheme';
+
 // Behaviour of the new public design (WEBSITE_DESIGN=v2), ported from the owner's mockup.
 // Language switching is done by real links (/en, /ru, /uk), so there is no client-side dictionary.
 
@@ -315,7 +323,92 @@ function setupContacts(): void {
     });
 }
 
+// Live preview inside the admin "Website design" page: the unsaved theme arrives by postMessage
+// from the admin origin only; values are re-checked before they touch the page.
+function setupThemePreview(): void {
+    const origin = document.body.dataset.designPreviewOrigin;
+
+    if (!origin || window.parent === window) {
+        return;
+    }
+
+    const mobile = window.matchMedia('(max-width: 760px)');
+    let current: WebsiteTheme | null = null;
+    const apply = () => {
+        if (!current) {
+            return;
+        }
+
+        const vars = themeVariables(current);
+        vars['--tp-h1-size'] =
+            `${mobile.matches ? Math.round(current.h1 * 0.7) : current.h1}px`;
+        const targets = [
+            document.documentElement,
+            ...document.querySelectorAll<HTMLElement>('.v2-tp'),
+        ];
+
+        for (const target of targets) {
+            for (const [name, value] of Object.entries(vars)) {
+                target.style.setProperty(name, value);
+            }
+        }
+
+        const fonts = themeFontsUrl(current);
+        const link = document.querySelector<HTMLLinkElement>(
+            'link[data-theme-preview-fonts]',
+        );
+
+        if (fonts && link?.href !== fonts) {
+            link?.remove();
+            const next = document.createElement('link');
+            next.rel = 'stylesheet';
+            next.href = fonts;
+            next.dataset.themePreviewFonts = '';
+            document.head.append(next);
+        }
+
+        void document.fonts?.ready.then(() => {
+            fitHeroTitle();
+            fitFooter();
+        });
+    };
+    window.addEventListener('message', (event) => {
+        const data = event.data as { type?: unknown; theme?: unknown } | null;
+
+        if (
+            event.origin !== origin ||
+            event.source !== window.parent ||
+            data?.type !== PREVIEW_MESSAGE
+        ) {
+            return;
+        }
+
+        current = normalizeTheme(data.theme);
+        apply();
+    });
+    mobile.addEventListener('change', apply);
+    // Keep the next pages inside the preview frame too.
+    document.addEventListener('click', (event) => {
+        const link = (
+            event.target as Element | null
+        )?.closest<HTMLAnchorElement>('a[href]');
+
+        if (!link || link.origin !== window.location.origin) {
+            return;
+        }
+
+        const url = new URL(link.href);
+        url.searchParams.set('design-preview', '1');
+        link.href = url.toString();
+    });
+    window.parent.postMessage(
+        { type: `${PREVIEW_MESSAGE}:ready`, path: window.location.pathname },
+        origin,
+    );
+}
+
 if (document.body.dataset.design === 'v2') {
+    setupThemePreview();
     setupLanguages();
     setupMobileMenu();
     setupRidePicker();
