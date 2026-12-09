@@ -22,7 +22,8 @@
     "allowed_pending_migrations": [
       "2026_12_09_000001_add_vehicle_icon_path",
       "2026_12_08_000001_add_admin_finance_access",
-      "2026_12_09_000002_create_vehicle_finance_tables"
+      "2026_12_09_000002_create_vehicle_finance_tables",
+      "2026_12_10_000001_create_booking_offer_links"
     ],
     "smoke": [
       [
@@ -49,41 +50,20 @@
     "accepted_risks": [
       "admin.two_factor"
     ],
-    "risk_reason": "Owner explicitly authorized operator id3 without 2FA on 2026-12-09; other admins unchanged."
-  },
-  "test": {
-    "root": "/srv/drive-phangan-test",
-    "env": "/srv/drive-phangan-test/shared/backend/.env",
-    "storage": "/srv/drive-phangan-test/shared/backend/storage",
-    "units": [],
-    "database": "drive_phangan_test_20261203",
-    "allowed_pending_migrations": [
-      "2026_12_09_000001_add_vehicle_icon_path",
-      "2026_12_09_000003_create_admin_display_preferences",
-      "2026_12_08_000001_add_admin_finance_access",
-      "2026_12_09_000002_create_vehicle_finance_tables"
-    ],
-    "basic_secret": "/var/lib/drive-phangan-test-20261203/basic-auth.secret",
-    "basic_username": "operator",
-    "smoke": [
-      [
-        "https://test.drivephangan.com/ru/book/1",
-        200
-      ],
-      [
-        "https://test.drivephangan.com/ru/account/login",
-        200
-      ]
-    ]
+    "risk_reason": "Owner explicitly authorized operator id3 without 2FA on 2026-12-09; other admins unchanged.",
+    "ingress_sha256": "df80aa29a996f6e32256a7e2f4d3790971b086bd7cd99f05858ff59afd528633"
   },
   "protected_files": [
     "/etc/nginx/sites-available/drive-phangan-production-pending-20261203",
-    "/etc/nginx/sites-available/drive-phangan-test-20261203",
     "/etc/nginx/snippets/drive-phangan-public-get.conf",
     "/etc/nginx/snippets/drive-phangan-public-fastcgi.conf",
     "/etc/drive-phangan-bot/bot.env",
     "/srv/drive-phangan/shared/backend/google-calendar.json",
-    "/srv/drive-phangan/shared/backend/.env",
-    "/srv/drive-phangan-test/shared/backend/.env"
-  ]
+    "/srv/drive-phangan/shared/backend/.env"
+  ],
+  "bot_environment": {
+    "path": "/etc/drive-phangan-bot/bot.env",
+    "unit_path": "/etc/systemd/system/drive-phangan-bot.service",
+    "unit_sha256": "a6e2ba37bee7456199e93c4ced129845025e56fd01af7d43fa2259273cc6e91b"
+  }
 }

@@ -63,16 +63,6 @@ class Security(unittest.TestCase):
   with patch.object(m.urllib.request,'build_opener',return_value=opener)as build:
    m.smoke({'smoke':[['https://test.drivephangan.com/ru/book/1',200]]})
   args=build.call_args.args;self.assertTrue(any(isinstance(v,m.NoRedirect)for v in args));self.assertTrue(any(isinstance(v,m.urllib.request.ProxyHandler)and v.proxies=={}for v in args))
- def test_private_clone_exact_content_and_metadata(self):
-  expected={'sha256':'aaa','uid':991,'gid':991,'mode':0o600}
-  with patch.object(m,'file_meta',side_effect=[expected,expected]):m.verify_private_clone(Path('/before'),Path('/stage'),expected)
- def test_builder_cannot_change_private_clone(self):
-  expected={'sha256':'aaa','uid':991,'gid':991,'mode':0o600}
-  for changed in [{**expected,'sha256':'bbb'},{**expected,'uid':1000},{**expected,'mode':0o644}]:
-   with self.subTest(changed=changed),patch.object(m,'file_meta',side_effect=[expected,changed]),self.assertRaises(m.Guard):m.verify_private_clone(Path('/before'),Path('/stage'),expected)
- def test_original_private_env_change_during_build_rejected(self):
-  expected={'sha256':'aaa','uid':991,'gid':991,'mode':0o600}
-  with patch.object(m,'file_meta',return_value={**expected,'sha256':'bbb'}),self.assertRaises(m.Guard):m.verify_private_clone(Path('/before'),Path('/stage'),expected)
  def test_private_plan_requires_root_0600_regular_single_link(self):
   with tempfile.TemporaryDirectory()as d:
    p=Path(d)/'plan.json';body=b'{}';p.write_bytes(body)
@@ -100,6 +90,23 @@ class Security(unittest.TestCase):
    with patch.object(m,'private',side_effect=lambda p,b:p.write_bytes(b)):
     failures=m.fail_closed(run,'php',{'storage':str(root),'units':['one','two']},root)
    self.assertEqual([x[-1]for x in calls if x[:2]==['systemctl','stop']],['one','two']);self.assertEqual(json.loads((root/'framework/down').read_text())['status'],503);self.assertEqual(len(failures),2)
+class PersistentBot(unittest.TestCase):
+ def profile(self):return{'bot_environment':{'path':'/etc/drive-phangan-bot/bot.env','unit_path':'/etc/systemd/system/drive-phangan-bot.service','unit_sha256':m.sha(b'unit')}}
+ def properties(self,extra=''):return types.SimpleNamespace(returncode=0,stdout=('FragmentPath=/etc/systemd/system/drive-phangan-bot.service\nDropInPaths=\nExecStart=/usr/bin/node --require dotenv/config index.js\nEnvironment=NODE_ENV=production DOTENV_CONFIG_PATH=/etc/drive-phangan-bot/bot.env\n'+extra).encode())
+ def call(self,metadata=None,properties=None,exists=False,expected=None):
+  metadata=metadata or{'sha256':'secret-not-printed','uid':0,'gid':983,'mode':0o440}
+  with patch.object(m,'file_meta',return_value=metadata),patch.object(Path,'read_bytes',return_value=b'unit'),patch.object(Path,'exists',return_value=exists),patch.object(Path,'is_symlink',return_value=False),patch.object(m.subprocess,'run',return_value=properties or self.properties()):return m.bot_environment(self.profile(),Path('/stage'),expected)
+ def test_persistent_preload_without_release_env_is_valid(self):self.assertEqual(self.call()['persistent']['mode'],0o440)
+ def test_loader_path_change_or_dropin_rejected(self):
+  for extra in ['Environment=DOTENV_CONFIG_PATH=/other.env\n','DropInPaths=/etc/override.conf\n','ExecStart=/usr/bin/node index.js\n']:
+   with self.subTest(extra=extra),self.assertRaises(m.Guard):self.call(properties=self.properties(extra))
+ def test_release_local_env_is_rejected(self):
+  with self.assertRaisesRegex(m.Guard,'no-release-local-bot-env'):self.call(exists=True)
+ def test_builder_never_receives_or_copies_persistent_bot_file(self):
+  expected=self.call();self.call(expected=expected)
+  for change in [{'sha256':'changed'},{'uid':1000},{'mode':0o644}]:
+   with self.subTest(change=change),self.assertRaises(m.Guard):self.call(metadata={**expected['persistent'],**change},expected=expected)
+
 class BuildViews(unittest.TestCase):
  def php(self,code,args=()):
   binary=shutil.which('php');self.assertIsNotNone(binary,'PHP is required for build-cache config regression tests')
