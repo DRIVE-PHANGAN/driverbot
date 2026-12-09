@@ -8,6 +8,8 @@ fix; the existing generation rollback guard is never bypassed.
 import argparse,importlib.util,base64,datetime,fcntl,grp,hashlib,json,os,pwd,re,shutil,socket,stat,subprocess,sys,time,urllib.error,urllib.request,zipfile
 from pathlib import Path,PurePosixPath
 P=Path
+LEGACY_SQL_PATH='bot/update_bikes_prices.sql'
+LEGACY_SQL_SHA='6eb5b5466309d0a7b655bca9827937f216e368ff69a347bd5bbd84079b1daa9f'
 class Guard(RuntimeError):pass
 def need(ok,label):
  if not ok:raise Guard(label)
@@ -16,11 +18,12 @@ def readjson(p):return json.loads(P(p).read_text())
 def private(p,b):
  fd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
  with os.fdopen(fd,'wb')as f:f.write(b);f.flush();os.fsync(f.fileno())
-def safe_member(info):
+def safe_member(info,body=None):
  name=info.filename;parts=PurePosixPath(name).parts;mode=info.external_attr>>16
  need(parts and not name.startswith('/')and'\\'not in name and not re.match(r'^[A-Za-z]:',name)and'..'not in parts,'unsafe-artifact-path')
  need(not stat.S_ISLNK(mode)and not any(x in parts for x in ['.git','node_modules','vendor','.env']),'private-or-generated-artifact-member')
- need(not name.endswith(('.sql','.dump','.backup','.sql.gz')),'database-artifact-forbidden')
+ if name.endswith(('.sql','.dump','.backup','.sql.gz')):
+  need(name==LEGACY_SQL_PATH and isinstance(body,bytes)and sha(body)==LEGACY_SQL_SHA,'database-artifact-forbidden')
  need(str(PurePosixPath(name))==name.rstrip('/'),'noncanonical-artifact-path')
  return name
 def source_manifest(root):
@@ -149,7 +152,7 @@ def main():
    ident=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+a.commit[:12];stage=root/'releases'/ident;stage.mkdir(mode=0o755)
    state=P('/var/lib/drive-phangan-releases')/(a.scope+'-'+ident);state.mkdir(parents=True,mode=0o700);os.chmod(state,0o700)
    with zipfile.ZipFile(artifact)as z:
-    need(len(z.infolist())<=15000 and sum(v.file_size for v in z.infolist())<=400*1024**2,'artifact-bounds');names=[safe_member(v)for v in z.infolist()];need(len(names)==len(set(names)),'duplicate-artifact-path');z.extractall(stage)
+    need(len(z.infolist())<=15000 and sum(v.file_size for v in z.infolist())<=400*1024**2,'artifact-bounds');names=[safe_member(v,z.read(v)if v.filename==LEGACY_SQL_PATH else None)for v in z.infolist()];need(len(names)==len(set(names)),'duplicate-artifact-path');z.extractall(stage)
    need(sha((stage/'deploy/scripts/deploy-live-release.py').read_bytes())==sha(P(__file__).read_bytes())and sha((stage/'deploy/profiles'/P(a.profile).name).read_bytes())==a.profile_sha256,'artifact-operational-code-profile-matches-reviewed-runner')
    original=source_manifest(stage);private(state/'source-files.json',json.dumps(original,sort_keys=True).encode())
    need((stage/'backend/artisan').is_file()and(stage/'bot/package-lock.json').is_file(),'complete-source-artifact')

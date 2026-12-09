@@ -29,6 +29,15 @@ class Security(unittest.TestCase):
  def test_database_artifacts_forbidden(self):
   for name in ['db.sql','private.dump','backup.backup','data.sql.gz']:
    with self.subTest(name=name),self.assertRaises(m.Guard):self.member(name)
+ def test_reviewed_legacy_sql_exact_git_bytes_allowed(self):
+  body=(Path(__file__).parents[2]/m.LEGACY_SQL_PATH).read_bytes();v=zipfile.ZipInfo(m.LEGACY_SQL_PATH)
+  self.assertEqual(m.safe_member(v,body),m.LEGACY_SQL_PATH)
+ def test_reviewed_legacy_sql_changed_content_rejected(self):
+  body=(Path(__file__).parents[2]/m.LEGACY_SQL_PATH).read_bytes()
+  with self.assertRaises(m.Guard):m.safe_member(zipfile.ZipInfo(m.LEGACY_SQL_PATH),body+b'\nSELECT 1;')
+ def test_legacy_sql_same_basename_elsewhere_rejected(self):
+  body=(Path(__file__).parents[2]/m.LEGACY_SQL_PATH).read_bytes()
+  with self.assertRaises(m.Guard):m.safe_member(zipfile.ZipInfo('backend/update_bikes_prices.sql'),body)
  def test_authored_subset_survives_generated_additions(self):
   with tempfile.TemporaryDirectory()as d:
    root=Path(d);(root/'source.php').write_bytes(b'original');before=m.source_manifest(root);(root/'generated.ts').write_bytes(b'generated');m.verify_authored(root,before)
