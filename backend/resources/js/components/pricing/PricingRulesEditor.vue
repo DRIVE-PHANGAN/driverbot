@@ -180,9 +180,23 @@ function override(day: number, event: Event): void {
                 )
             }}
         </p>
+        <p class="text-sm text-muted-foreground">
+            {{
+                t(
+                    'The rounding increment applies to the automatic total, not the average per day.',
+                )
+            }}
+        </p>
         <h3 class="font-semibold">
             {{ t('Seasonal discounts and package rounding') }}
         </h3>
+        <p class="text-sm text-muted-foreground">
+            {{
+                t(
+                    'These increments round linked middle- and low-season packages. High-season packages are entered exactly.',
+                )
+            }}
+        </p>
         <div class="flex flex-wrap gap-4">
             <label
                 ><input
@@ -230,7 +244,15 @@ function override(day: number, event: Event): void {
                                     type="number"
                                     min="1"
                                     max="100000"
-                                    :disabled="disabled"
+                                    :disabled="
+                                        disabled ||
+                                        season === 'high' ||
+                                        !settings.prefs[
+                                            season === 'middle'
+                                                ? 'linkMiddle'
+                                                : 'linkLow'
+                                        ]
+                                    "
                                     :aria-label="`${t(pricingSeasonLabels[season])} ${t(pricingTierLabels[tier])} ${t('Rounding, THB')}`"
                                     @change="emit('recalculate')"
                             /></label>

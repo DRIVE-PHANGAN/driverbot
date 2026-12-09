@@ -36,6 +36,7 @@
             <form method="post" action="{{ $confirmUrl }}" class="offer-confirm-form">
                 @csrf
                 <input type="hidden" name="terms_version" value="{{ $website['terms_version'] }}">
+                <input type="hidden" name="offer_revision" value="{{ $offer['revision'] }}">
                 <label class="terms-check"><input type="checkbox" name="terms_accepted" value="1" required><span>{{ $t('terms_accept') }}. <a href="{{ $navigation['terms'] }}" target="_blank" rel="noopener">{{ $t('terms') }}</a>@if($website['privacy_available']) · <a href="{{ $navigation['privacy'] }}" target="_blank" rel="noopener">{{ $t('privacy') }}</a>@endif</span></label>
                 @if($errors->has('terms_accepted'))<p class="field-error" role="alert">{{ $errors->first('terms_accepted') }}</p>@endif
                 <button type="submit" class="button button-primary" data-offer-confirm>{{ $t('offer_confirm') }}</button>

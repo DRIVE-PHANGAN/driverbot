@@ -216,5 +216,6 @@ test('catalog prices use backend day/month or selected-period values in original
     assert.match(card, /\$cardQuote\['average_daily'\]/);
     assert.match(card, /\$cardQuote\['final_total'\]/);
     assert.match(card, /\$t\('days', \['count' => \$periodDays\]\)/);
-    assert.doesNotMatch(card, /preview_minimum|preview_month_days|preview_note|card-context/);
+    assert.doesNotMatch(card, /preview_month_days|preview_note|card-context/);
+    assert.match(card, /@if\(\$hasPreview && .*?preview_minimum', \['count' => \$pricePreview\['day'\]\['total_days'\]\]/);
 });

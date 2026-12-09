@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Pinned artifact -> isolated build/plan -> reviewed TEST or production cutover.
+"""Pinned artifact -> isolated build/plan -> production cutover.
 
 No secrets in profiles/manifests/stdout. Migrations are forward-only. A post-cutover
 failure keeps the new code in maintenance and stops writers for a reviewed forward
 fix; the existing generation rollback guard is never bypassed.
 """
-import argparse,importlib.util,base64,datetime,fcntl,grp,hashlib,json,os,pwd,re,shutil,socket,stat,subprocess,sys,time,urllib.error,urllib.request,zipfile
+import argparse,importlib.util,base64,datetime,fcntl,grp,hashlib,json,os,pwd,re,shlex,shutil,socket,stat,subprocess,sys,time,urllib.error,urllib.request,zipfile
 from pathlib import Path,PurePosixPath
 P=Path
 LEGACY_SQL_PATH='bot/update_bikes_prices.sql'
@@ -87,8 +87,17 @@ def assets(root):
  return {p.relative_to(root).as_posix():sha(p.read_bytes())for p in (root/'backend/public/build').rglob('*')if p.is_file()and not p.is_symlink()}
 def file_meta(p):
  st=p.lstat();need(stat.S_ISREG(st.st_mode)and not p.is_symlink(),'private-env-regular');return {'sha256':sha(p.read_bytes()),'uid':st.st_uid,'gid':st.st_gid,'mode':stat.S_IMODE(st.st_mode)}
-def verify_private_clone(before,stage,expected):
- need(file_meta(before)==expected and file_meta(stage)==expected,'copied-bot-env-content-and-metadata')
+def bot_environment(profile,root,expected=None):
+ q=profile['bot_environment'];path=P(q['path']);unit=P(q['unit_path']);metadata=file_meta(path)
+ need(metadata['uid']==0 and metadata['mode']==0o440 and path==P('/etc/drive-phangan-bot/bot.env'),'persistent-bot-environment')
+ need(sha(unit.read_bytes())==q['unit_sha256'],'reviewed-bot-unit')
+ p=subprocess.run(['systemctl','show','drive-phangan-bot.service','--property=Environment,ExecStart,DropInPaths,FragmentPath'],capture_output=True,timeout=8)
+ need(p.returncode==0,'bot-loader-properties');v=dict(l.split('=',1)for l in p.stdout.decode().splitlines()if'='in l)
+ need(v.get('FragmentPath')==q['unit_path']and not v.get('DropInPaths')and'dotenv/config'in v.get('ExecStart','')and'DOTENV_CONFIG_PATH='+q['path']in shlex.split(v.get('Environment','')),'persistent-bot-loader')
+ need(not(root/'bot/.env').exists()and not(root/'bot/.env').is_symlink(),'no-release-local-bot-env')
+ proof={'persistent':metadata,'unit_sha256':q['unit_sha256']}
+ if expected is not None:need(proof==expected,'persistent-bot-environment-unchanged')
+ return proof
 def scoped_pids(roots):
  inodes={(os.stat(p).st_dev,os.stat(p).st_ino) for r in roots for p in [r/'backend',r/'bot']if p.is_dir()};result=set()
  for p in P('/proc').iterdir():
@@ -141,11 +150,11 @@ def runtime_units(names,stage,before):
   time.sleep(.2)
  raise Guard('bounded-writer-proof-'+last)
 def main():
- ap=argparse.ArgumentParser();ap.add_argument('action',choices=['prepare','apply']);ap.add_argument('--profile',required=True);ap.add_argument('--profile-sha256',required=True);ap.add_argument('--scope',choices=['test','production'],required=True);ap.add_argument('--artifact');ap.add_argument('--artifact-sha256');ap.add_argument('--commit');ap.add_argument('--tree');ap.add_argument('--expected-current');ap.add_argument('--plan');ap.add_argument('--plan-sha256');a=ap.parse_args()
+ ap=argparse.ArgumentParser();ap.add_argument('action',choices=['prepare','apply']);ap.add_argument('--profile',required=True);ap.add_argument('--profile-sha256',required=True);ap.add_argument('--scope',choices=['production'],default='production');ap.add_argument('--artifact');ap.add_argument('--artifact-sha256');ap.add_argument('--commit');ap.add_argument('--tree');ap.add_argument('--expected-current');ap.add_argument('--plan');ap.add_argument('--plan-sha256');a=ap.parse_args()
  os.umask(0o077);raw=P(a.profile).read_bytes();need(sha(raw)==a.profile_sha256,'reviewed-profile');c=json.loads(raw);q=c[a.scope];root=P(q['root']);current=root/'current';need(os.geteuid()==0 and socket.gethostname()==c['hostname'],'fixed-root-host')
  lock=os.open(root/'.deploy.lock',os.O_CREAT|os.O_WRONLY|os.O_NOFOLLOW,0o600);fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
  before=current.resolve();need(before.is_relative_to(root/'releases'),'current-release-root');need(not(root/'shared/cutover.blocked').exists(),'not-fenced-primary')
- protected={p:sha(P(p).read_bytes())for p in c['protected_files']};need(protected['/etc/nginx/sites-available/drive-phangan-production-pending-20261203']=='df80aa29a996f6e32256a7e2f4d3790971b086bd7cd99f05858ff59afd528633','booking-ingress-pin')
+ protected={p:sha(P(p).read_bytes())for p in c['protected_files']};need(protected['/etc/nginx/sites-available/drive-phangan-production-pending-20261203']==q['ingress_sha256'],'booking-ingress-pin')
  state=None;phase='preflight';cutover=False;receipt={}
  def run(args,cwd=None,timeout=120,builder=False):
   if builder:args=['runuser','-u',c['builder_user'],'--',*args]
@@ -163,7 +172,7 @@ def main():
  try:
   if a.action=='prepare':
    need(a.expected_current and str(before)==a.expected_current,'exact-current-before');need(re.fullmatch(r'[a-f0-9]{40}',a.commit or'')and re.fullmatch(r'[a-f0-9]{40}',a.tree or''),'source-commit-tree')
-   before_initial=source_manifest(before);before_cache_initial=sha((before/'backend/bootstrap/cache/config.php').read_bytes());before_assets_initial=assets(before);bot_initial=file_meta(before/'bot/.env')if a.scope=='production'else None
+   before_initial=source_manifest(before);before_cache_initial=sha((before/'backend/bootstrap/cache/config.php').read_bytes());before_assets_initial=assets(before);bot_initial=bot_environment(c,before)
    artifact=P(a.artifact);need(not artifact.is_symlink()and sha(artifact.read_bytes())==a.artifact_sha256,'reviewed-artifact');need(shutil.disk_usage(root).free>=3*1024**3,'three-gib-build-capacity')
    ident=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+a.commit[:12];stage=root/'releases'/ident;stage.mkdir(mode=0o755)
    state=P('/var/lib/drive-phangan-releases')/(a.scope+'-'+ident);state.mkdir(parents=True,mode=0o700);os.chmod(state,0o700)
@@ -177,8 +186,6 @@ def main():
     if p.is_dir():need(not p.is_symlink()and p.resolve().is_relative_to(stage),'stage-directory-only');shutil.rmtree(p)
     elif p.exists():p.unlink()
     p.symlink_to(target)
-   if a.scope=='production':
-    old=before/'bot/.env';need(old.is_file()and not old.is_symlink(),'preserve-live-bot-env-mechanism');shutil.copy2(old,stage/'bot/.env');os.chown(stage/'bot/.env',old.stat().st_uid,old.stat().st_gid)
    cache=stage/'backend/bootstrap/cache';cache.mkdir(parents=True,exist_ok=True);shutil.copy2(before/'backend/bootstrap/cache/config.php',cache/'config.php')
    build_views=prepare_build_views(php,stage/'backend')
    user=pwd.getpwnam(c['builder_user'])
@@ -193,7 +200,6 @@ def main():
    run(['npm','audit','--omit=dev'],stage/'backend',120,True);run(['npm','audit','--omit=dev'],stage/'bot',120,True);run(['node','scripts/check-build-graph.cjs'],stage,120,True)
    need((stage/'backend/node_modules').resolve().is_relative_to(stage),'build-modules-path');shutil.rmtree(stage/'backend/node_modules')
    phase='fresh-cache-contract';run([c['php'],'artisan','config:cache','--no-ansi'],stage/'backend')
-   if a.scope=='test':php("$p=$argv[1].'/bootstrap/cache/config.php';$c=require $p;$old=require $argv[2].'/bootstrap/cache/config.php';$c['mail']['to']=$old['mail']['to']??null;file_put_contents($p,'<?php return '.var_export($c,true).';');",[stage/'backend',before/'backend'])
    assert_runtime_views_restored(php,stage/'backend',before/'backend',build_views);remove_build_views(stage,build_views)
    need(php("$c=require $argv[1].'/bootstrap/cache/config.php';echo ($c['app']['maintenance']['driver']??'file')==='file'?'ok':'no';",[stage/'backend'])==b'ok','file-maintenance-driver');oldcrit=critical(before/'backend');newcrit=critical(stage/'backend');need(oldcrit==newcrit,'critical-config-diff-'+','.join(k for k in oldcrit if oldcrit[k]!=newcrit[k]))
    run([c['php'],'artisan','route:cache','--no-ansi'],stage/'backend');migrations=pending(stage/'backend');need(set(migrations)<=set(q['allowed_pending_migrations']),'unreviewed-pending-migration')
@@ -202,23 +208,26 @@ def main():
     for name in files:
      p=P(folder,name)
      if not p.is_symlink()and p!=stage/'bot/.env':os.chown(p,0,0);os.chmod(p,0o755 if name.endswith('.sh')else 0o644)
-   if a.scope=='production':old=before/'bot/.env';os.chown(stage/'bot/.env',old.stat().st_uid,old.stat().st_gid);os.chmod(stage/'bot/.env',stat.S_IMODE(old.stat().st_mode))
    os.chown(cache/'config.php',0,grp.getgrnam(c['app_group']).gr_gid);os.chmod(cache/'config.php',0o640)
    verify_authored(stage,original)
    need(current.resolve()==before and source_manifest(before)==before_initial and sha((before/'backend/bootstrap/cache/config.php').read_bytes())==before_cache_initial and assets(before)==before_assets_initial and {p:sha(P(p).read_bytes())for p in protected}==protected,'current-unchanged-during-build')
-   if bot_initial:verify_private_clone(before/'bot/.env',stage/'bot/.env',bot_initial)
-   bot_env={'before':file_meta(before/'bot/.env'),'stage':file_meta(stage/'bot/.env')}if a.scope=='production'else None
+   bot_environment(c,before,bot_initial);bot_environment(c,stage,bot_initial);bot_env=bot_initial
    plan={'original_authored_manifest':original,'generated_source_files':sorted(set(source_manifest(stage))-set(original)),'before_cache_sha256':sha((before/'backend/bootstrap/cache/config.php').read_bytes()),'before_assets':assets(before),'stage_assets':assets(stage),'bot_env':bot_env,'scope':a.scope,'stage':str(stage),'state':str(state),'before':str(before),'source_commit':a.commit,'source_tree':a.tree,'artifact_sha256':a.artifact_sha256,'profile_sha256':a.profile_sha256,'protected':protected,'before_manifest':source_manifest(before),'stage_manifest':source_manifest(stage),'critical_contract':newcrit,'pending_migrations':migrations,'stage_cache_sha256':sha((cache/'config.php').read_bytes())}
    private(state/'plan.json',json.dumps(plan,sort_keys=True).encode());receipt={'prepared':True,'scope':a.scope,'plan':str(state/'plan.json'),'plan_sha256':sha((state/'plan.json').read_bytes()),'source_commit':a.commit,'pending_migrations':migrations,'critical_contract_equal':True,'current_unchanged':current.resolve()==before,'manual_provider_sends':0};private(state/'prepare-receipt.json',json.dumps(receipt).encode());print(json.dumps(receipt));return
   need(a.plan,'explicit-plan-path');plan=private_plan(a.plan,a.plan_sha256);need(plan['scope']==a.scope and plan['profile_sha256']==a.profile_sha256 and plan['protected']==protected and plan['before']==str(before),'fresh-plan-before-pins');stage=P(plan['stage']);state=P(plan['state']);need(stage.resolve()==stage and state.resolve()==state and stage.is_relative_to(root/'releases')and state.is_relative_to('/var/lib/drive-phangan-releases')and P(a.plan).resolve().parent==state,'managed-real-stage-state');need(state.stat().st_uid==0 and stat.S_IMODE(state.stat().st_mode)==0o700,'private-root-state')
   need(not(state/'apply-claim').exists()and source_manifest(before)==plan['before_manifest']and source_manifest(stage)==plan['stage_manifest']and sha((stage/'backend/bootstrap/cache/config.php').read_bytes())==plan['stage_cache_sha256'],'fresh-source-and-cache-pins');need(sha((before/'backend/bootstrap/cache/config.php').read_bytes())==plan['before_cache_sha256']and assets(before)==plan['before_assets']and assets(stage)==plan['stage_assets'],'fresh-cache-and-assets-pins')
   verify_authored(stage,plan['original_authored_manifest'])
-  if plan['bot_env']:need(file_meta(before/'bot/.env')==plan['bot_env']['before']and file_meta(stage/'bot/.env')==plan['bot_env']['stage'],'fresh-private-bot-env-pins')
+  bot_environment(c,before,plan['bot_env']);bot_environment(c,stage,plan['bot_env'])
   need(pending(stage/'backend')==plan['pending_migrations'],'same-pending-migrations');need(not(P(q['storage'])/'framework/down').exists(),'not-already-maintenance');private(state/'apply-claim',b'one reviewed apply\n')
   if q['units']:runtime_units(q['units'],before,before)
+  if not plan['pending_migrations']:
+   phase='early-strict-production-release-preflight';arguments=[c['php'],'artisan','operations:release-preflight','--strict','--json'];arguments += ['--accept-risk='+v for v in q.get('accepted_risks',[])]
+   if q.get('risk_reason'):arguments += ['--risk-reason='+q['risk_reason']]
+   need(json.loads(run(arguments,stage/'backend',90)).get('passed')is True,'early-strict-release-preflight')
   if a.scope=='production':
    need(sha(P('/usr/local/libexec/drive-phangan-backup.py').read_bytes())==q['backup_helper_sha256']and sha(P('/etc/systemd/system/drive-phangan-backup.service').read_bytes())==q['backup_service_sha256'],'accepted-backup-pins');phase='production-backup';need(run(['systemctl','show',q['backup_service'],'--value','--property=ActiveState']).strip()==b'inactive','backup-not-already-running');backup_started=time.time();run(['systemctl','start',q['backup_service']],timeout=1800);need(run(['systemctl','show',q['backup_service'],'--value','--property=Result']).strip()==b'success','backup-unit-result');backup_proof=validate_backup(backup_started)
   need(current.resolve()==before and source_manifest(before)==plan['before_manifest']and sha((before/'backend/bootstrap/cache/config.php').read_bytes())==plan['before_cache_sha256']and {p:sha(P(p).read_bytes())for p in protected}==protected,'fresh-post-backup-before-cutover')
+  bot_environment(c,before,plan['bot_env']);bot_environment(c,stage,plan['bot_env'])
   phase='maintenance-and-stop';cutover=True;run([c['php'],'artisan','down','--retry=30'],before/'backend')
   if q['units']:run(['systemctl','stop',*q['units']],timeout=100);need(all(int(v['MainPID'])==0 and v['ActiveState']=='inactive'for v in units(q['units'])),'all-four-stopped');need(not scoped_pids([before,stage]),'orphan-writers-after-stop')
   phase='additive-migrations';run([c['php'],'artisan','migrate','--force','--no-ansi'],stage/'backend',120)
@@ -231,7 +240,7 @@ def main():
   env='FORMAT_VERSION=1\nRELEASE_ID='+stage.name+'\nCREATED_AT='+marker['created_at']+'\nSOURCE_REVISION='+plan['source_commit']+'\nSOURCE_REF=reviewed-artifact\nSOURCE_DIRTY=false\n';private(stage/'release-manifest.env',env.encode());os.chmod(stage/'release-manifest.env',0o644)
   run([c['php'],'artisan','up'],stage/'backend');run(['systemctl','reload',c['fpm_service']])
   if q['units']:run(['systemctl','start',*q['units']],timeout=100)
-  phase='post-start-proof';proof=smoke(q);facts=runtime_units(q['units'],stage,before)if q['units']else[];need({p:sha(P(p).read_bytes())for p in protected}==protected,'protected-files-unchanged');need(critical(stage/'backend')==plan['critical_contract'],'effective-config-unchanged')
+  phase='post-start-proof';proof=smoke(q);facts=runtime_units(q['units'],stage,before)if q['units']else[];bot_environment(c,stage,plan['bot_env']);need({p:sha(P(p).read_bytes())for p in protected}==protected,'protected-files-unchanged');need(critical(stage/'backend')==plan['critical_contract'],'effective-config-unchanged')
   receipt={'applied':True,'scope':a.scope,'source_commit':plan['source_commit'],'current':str(current.resolve()),'http':proof,'units':facts,'protected_unchanged':True,'schema_forward_only':True,'automatic_rollback':False,'backup':backup_proof if a.scope=='production'else None};private(state/'apply-receipt.json',json.dumps(receipt).encode());print(json.dumps(receipt))
  except BaseException as e:
   recovery=[]
