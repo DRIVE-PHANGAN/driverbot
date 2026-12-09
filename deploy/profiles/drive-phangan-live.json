@@ -51,7 +51,7 @@
       "admin.two_factor"
     ],
     "risk_reason": "Owner explicitly authorized operator id3 without 2FA on 2026-12-09; other admins unchanged.",
-    "ingress_sha256": "df80aa29a996f6e32256a7e2f4d3790971b086bd7cd99f05858ff59afd528633"
+    "ingress_sha256": "4f6506cd53f51a47c395c815d6f8648575bd601c3df97f553c4eee33eccf97af"
   },
   "protected_files": [
     "/etc/nginx/sites-available/drive-phangan-production-pending-20261203",
