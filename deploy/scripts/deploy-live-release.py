@@ -172,7 +172,7 @@ def main():
      if not p.is_symlink():os.chown(p,user.pw_uid,user.pw_gid)
    phase='locked-build';run(['composer','install','--no-dev','--no-interaction','--no-progress','--prefer-dist','--optimize-autoloader','--classmap-authoritative','--no-scripts'],stage/'backend',600,True)
    run(['composer','check-platform-reqs','--no-dev'],stage/'backend',120,True);run(['composer','audit','--locked','--no-dev','--no-interaction'],stage/'backend',120,True)
-   run([c['php'],'artisan','package:discover','--no-ansi'],stage/'backend');run(['npm','ci','--no-audit','--no-fund'],stage/'backend',600,True);run(['npm','run','build'],stage/'backend',600,True);run(['npm','ci','--omit=dev','--no-audit','--no-fund'],stage/'bot',300,True)
+   run([c['php'],'artisan','package:discover','--no-ansi'],stage/'backend',builder=True);run(['npm','ci','--no-audit','--no-fund'],stage/'backend',600,True);run(['npm','run','build'],stage/'backend',600,True);run(['npm','ci','--omit=dev','--no-audit','--no-fund'],stage/'bot',300,True)
    run(['npm','audit','--omit=dev'],stage/'backend',120,True);run(['npm','audit','--omit=dev'],stage/'bot',120,True);run(['node','scripts/check-build-graph.cjs'],stage,120,True)
    need((stage/'backend/node_modules').resolve().is_relative_to(stage),'build-modules-path');shutil.rmtree(stage/'backend/node_modules')
    phase='fresh-cache-contract';run([c['php'],'artisan','config:cache','--no-ansi'],stage/'backend')
