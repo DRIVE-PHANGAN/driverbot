@@ -15,6 +15,8 @@ use App\Http\Controllers\Bookings\CustomerLookupController;
 use App\Http\Controllers\Customers\CustomerController;
 use App\Http\Controllers\Customers\CustomerDocumentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Finance\FinanceDashboardController;
+use App\Http\Controllers\Finance\VehicleFinanceController;
 use App\Http\Controllers\PricingPresets\PricingPresetController;
 use App\Http\Controllers\PricingPresets\PricingSeasonCalendarController;
 use App\Http\Controllers\PricingPresets\PricingToolsController;
@@ -42,6 +44,10 @@ Route::get('/', function (Request $request) {
 
 Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::get('finance', FinanceDashboardController::class)->name('finance.index');
+    Route::put('finance/vehicles/{vehicle}/purchase', [VehicleFinanceController::class, 'updatePurchase'])->name('finance.vehicles.purchase');
+    Route::post('finance/vehicles/{vehicle}/service-records', [VehicleFinanceController::class, 'storeServiceRecord'])->name('finance.service-records.store');
+    Route::delete('finance/service-records/{record}', [VehicleFinanceController::class, 'destroyServiceRecord'])->name('finance.service-records.destroy');
     Route::put('display-preferences/{key}', [DisplayPreferenceController::class, 'update'])->name('display-preferences.update');
     Route::get('timeline', TimelineController::class)->name('timeline.index');
     Route::post('timeline/maintenance', [TimelineMaintenanceController::class, 'store'])->name('timeline.maintenance.store');

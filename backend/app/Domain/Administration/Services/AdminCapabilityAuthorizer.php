@@ -25,6 +25,10 @@ class AdminCapabilityAuthorizer
         if ($admin->email_verified_at === null) {
             return false;
         }
+        // Private owner area: the role alone is not enough, the account needs the explicit flag.
+        if ($capability === 'view_finance') {
+            return $admin->role === 'full_admin' && $admin->can_view_finance;
+        }
 
         return $admin->role === 'full_admin' || in_array($capability, [
             'review_bookings', 'create_bookings', 'quote_for_admin',
