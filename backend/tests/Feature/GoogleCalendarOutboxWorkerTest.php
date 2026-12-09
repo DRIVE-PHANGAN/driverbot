@@ -381,7 +381,7 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
         $this->assertSame('2026-08-11T10:00:00+07:00', $completedRequest->eventPayload['start']['dateTime']);
         $this->assertSame(BookingStatus::Completed, $completed->fresh()->bookingStatus());
         $this->assertNotNull($noShowRequest);
-        $this->assertSame('Status: NO SHOW', $noShowRequest->eventPayload['description']);
+        $this->assertStringStartsWith("Status: NO SHOW\n", $noShowRequest->eventPayload['description']);
         $this->assertSame(BookingStatus::NoShow, $noShow->fresh()->bookingStatus());
         $this->assertNotContains(GoogleCalendarOperation::Delete,
             collect($processor->requests)->pluck('operation')->all());
@@ -632,8 +632,8 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
         $noShowRequests = array_values(array_filter($processor->requests, fn (GoogleCalendarOperationRequest $request): bool => $request->bookingPublicId === $noShow->public_id));
         $this->assertCount(2, $completedRequests);
         $this->assertCount(2, $noShowRequests);
-        $this->assertSame('Status: COMPLETED', $completedRequests[0]->eventPayload['description']);
-        $this->assertSame('Status: NO SHOW', $noShowRequests[0]->eventPayload['description']);
+        $this->assertStringStartsWith("Status: COMPLETED\n", $completedRequests[0]->eventPayload['description']);
+        $this->assertStringStartsWith("Status: NO SHOW\n", $noShowRequests[0]->eventPayload['description']);
     }
 
     #[DataProvider('payloadCases')]
@@ -651,8 +651,11 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
         $payload = app(GoogleCalendarEventPayloadBuilder::class)->build($booking->fresh(), GoogleCalendarEventType::Pickup);
         $returnPayload = app(GoogleCalendarEventPayloadBuilder::class)->build($booking->fresh(), GoogleCalendarEventType::ReturnEvent);
 
-        $this->assertSame("🏍 [{$expectedDescription}] {$this->vehicle->name} | #{$booking->public_id} | Customer Name", $payload['summary']);
-        $this->assertSame('Status: '.$expectedDescription, $payload['description']);
+        $this->assertSame("{$this->vehicle->name} | Customer Name | https://t.me/private_handle | 🏍 {$expectedDescription}", $payload['summary']);
+        $this->assertSame(
+            "Status: {$expectedDescription}\nPickup · #{$booking->public_id}\nTelegram: https://t.me/private_handle\nWhatsApp: https://wa.me/66000000000",
+            $payload['description'],
+        );
         $this->assertSame($allDay, array_key_exists('date', $payload['start']));
         if ($allDay) {
             $this->assertSame('2026-08-10', $payload['start']['date']);
@@ -662,10 +665,10 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
             $this->assertStringContainsString('+07:00', $payload['start']['dateTime']);
         }
         $serialized = json_encode($payload, JSON_THROW_ON_ERROR);
-        $this->assertStringNotContainsString('+66000000000', $serialized);
-        $this->assertStringNotContainsString('private_handle', $serialized);
+        // Owner decision: chat links are shown, but nothing else from the customer profile.
         $this->assertStringNotContainsString('passport', strtolower($serialized));
-        $this->assertSame("↩️ [{$expectedDescription}] {$this->vehicle->name} | #{$booking->public_id} | Customer Name", $returnPayload['summary']);
+        $this->assertSame("{$this->vehicle->name} | Customer Name | https://t.me/private_handle | ↩️ {$expectedDescription}", $returnPayload['summary']);
+        $this->assertStringContainsString("\nReturn · #{$booking->public_id}\n", $returnPayload['description']);
     }
 
     public function test_nonblank_booking_contact_name_takes_precedence_and_is_trimmed(): void
@@ -674,7 +677,8 @@ class GoogleCalendarOutboxWorkerTest extends TestCase
         $booking->forceFill(['contact_name' => '  Booking Contact  '])->save();
         $payload = app(GoogleCalendarEventPayloadBuilder::class)->build($booking->fresh(), GoogleCalendarEventType::Pickup);
 
-        $this->assertSame("🏍 [PENDING APPROVAL / AWAITING CONFIRMATION] {$this->vehicle->name} | #{$booking->public_id} | Booking Contact", $payload['summary']);
+        $this->assertStringStartsWith("{$this->vehicle->name} | Booking Contact | ", $payload['summary']);
+        $this->assertStringEndsWith('| 🏍 PENDING APPROVAL / AWAITING CONFIRMATION', $payload['summary']);
     }
 
     public function test_remote_event_identity_is_stable_per_booking_and_event_type(): void

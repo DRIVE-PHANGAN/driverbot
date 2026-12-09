@@ -90,7 +90,8 @@ class AdminBookingHistoryExtensionTest extends TestCase
         $this->assertSame(450, $booking->latestPriceSnapshot->final_total);
         $this->assertSame(1, $booking->latestPriceSnapshot->total_days);
         $this->actingAs($this->reviewer)->post('/bookings/'.$booking->public_id.'/price-overrides', ['manual_total' => 1, 'reason' => 'Forbidden'])->assertForbidden();
-        $this->actingAs($this->reviewer)->get('/timeline')->assertForbidden();
+        $this->actingAs($this->reviewer)->get('/timeline')->assertOk();
+        $this->actingAs($this->reviewer)->post('/timeline/maintenance', [])->assertForbidden();
     }
 
     public function test_completed_history_is_atomic_manual_and_silent_without_occupancy_or_payment_receipts(): void

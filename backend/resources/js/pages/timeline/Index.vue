@@ -37,6 +37,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { getActiveLocale, useLocale } from '@/composables/useLocale';
 import { lockBodyScroll } from '@/lib/bodyScrollLock';
 import { formatDateTime } from '@/lib/bookings';
@@ -162,6 +163,8 @@ let restoringScroll = false;
 let restoreRevision = 0;
 let resizeObserver: ResizeObserver | undefined;
 const vehicleInfoOpen = ref(false);
+// Operators see the schedule; fleet edits and maintenance blocks stay with the owner.
+const { canManage } = useAdminCapabilities();
 let pointerGesture: {
     id: number;
     x: number;
@@ -1023,6 +1026,10 @@ function handleBookingSheetOpen(open: boolean): void {
 }
 
 function toggleMaintenanceMode(): void {
+    if (!canManage.value) {
+        return;
+    }
+
     clearTimelineSelection();
     maintenanceMode.value = !maintenanceMode.value;
 }
@@ -1031,6 +1038,10 @@ function openMaintenance(
     row: TimelineVehicle,
     occupancy: TimelineOccupancy,
 ): void {
+    if (!canManage.value) {
+        return;
+    }
+
     bookingSelection.value = {
         vehicleId: row.id,
         vehicleName: row.name,
@@ -1366,7 +1377,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                 </div>
             </div>
             <div class="flex items-center gap-2 self-end sm:self-auto">
-                <Button variant="outline" as-child>
+                <Button v-if="canManage" variant="outline" as-child>
                     <Link
                         href="/settings/timeline-colors"
                         data-timeline-colors-link
@@ -1832,6 +1843,7 @@ function formatRange(startsOn: string, endsOn: string): string {
         >
             <div class="flex flex-wrap items-center gap-3 border-b px-4 py-3">
                 <Button
+                    v-if="canManage"
                     type="button"
                     :variant="maintenanceMode ? 'default' : 'outline'"
                     :aria-pressed="maintenanceMode"
@@ -2291,6 +2303,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                             >
                                 <div class="min-w-0 flex-1">
                                     <Link
+                                        v-if="canManage"
                                         :href="`/vehicles/${row.id}/edit`"
                                         class="timeline-name block w-full min-w-0 text-xs font-bold whitespace-nowrap"
                                         :title="row.name"
@@ -2303,6 +2316,14 @@ function formatRange(startsOn: string, endsOn: string): string {
                                             :name="row.name"
                                             :stacked="narrowVehicleColumn"
                                     /></Link>
+                                    <span
+                                        v-else
+                                        class="timeline-name block w-full min-w-0 text-xs font-bold whitespace-nowrap"
+                                        :title="row.name"
+                                        ><TimelineVehicleName
+                                            :name="row.name"
+                                            :stacked="narrowVehicleColumn"
+                                    /></span>
                                     <span
                                         v-if="
                                             display.compact &&
@@ -2323,6 +2344,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                                     v-if="display.compact"
                                     :vehicle="row"
                                     :zoom="zoom"
+                                    :can-edit="canManage"
                                     @update:open="vehicleInfoOpen = $event"
                                 />
                                 <div
@@ -2363,6 +2385,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                                     <TimelineVehicleInfo
                                         :vehicle="row"
                                         :zoom="zoom"
+                                        :can-edit="canManage"
                                         @update:open="vehicleInfoOpen = $event"
                                     />
                                 </div>
@@ -2485,7 +2508,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                                 }}</span>
                             </Link>
                             <button
-                                v-else
+                                v-else-if="canManage"
                                 type="button"
                                 class="timeline-occupancy absolute z-10 flex items-center overflow-hidden rounded-sm border px-2 text-xs font-semibold shadow-xs transition-colors duration-[350ms] hover:underline focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
                                 :class="[
@@ -2503,6 +2526,19 @@ function formatRange(startsOn: string, endsOn: string): string {
                                     occupancy.label
                                 }}</span>
                             </button>
+                            <div
+                                v-else
+                                class="timeline-occupancy absolute z-10 flex items-center overflow-hidden rounded-sm border px-2 text-xs font-semibold shadow-xs"
+                                :class="occupancyClass(occupancy)"
+                                :style="occupancyStyle(occupancy)"
+                                :title="occupancyTitle(occupancy)"
+                                :data-timeline-status="occupancy.status"
+                                data-maintenance-readonly
+                            >
+                                <span class="truncate">{{
+                                    occupancy.label
+                                }}</span>
+                            </div>
                         </template>
                     </div>
                 </div>

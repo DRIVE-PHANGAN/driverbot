@@ -56,6 +56,7 @@ class HandleInertiaRequests extends Middleware
                 'manual_price_on_create' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'manual_price_on_create'),
                 'complete_rentals' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'complete_rentals'),
                 'extend_bookings' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'extend_bookings'),
+                'view_timeline' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'view_timeline'),
             ],
             // The signed-in administrator's own colours, colour schemes and section order.
             'displayPreferences' => $actor === null ? [] : AdminDisplayPreference::query()

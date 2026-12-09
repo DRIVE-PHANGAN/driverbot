@@ -4,6 +4,7 @@ namespace App\Domain\Integrations\GoogleCalendar\Services;
 
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Presenters\BookingContactPresenter;
+use App\Domain\Customers\Enums\ContactType;
 use App\Domain\Integrations\GoogleCalendar\Enums\GoogleCalendarEventType;
 use App\Models\Booking;
 use Carbon\CarbonImmutable;
@@ -33,9 +34,26 @@ class GoogleCalendarEventPayloadBuilder
         }
 
         $prefix = $eventType === GoogleCalendarEventType::Pickup ? '🏍' : '↩️';
+        $links = $this->contactLinks($booking);
+        // Owner's format: vehicle first, then customer, then a chat link, then pickup/return and status.
+        $summaryParts = [trim((string) $booking->vehicle->name), $customerName];
+        $firstLink = reset($links);
+        if (is_string($firstLink)) {
+            $summaryParts[] = $firstLink;
+        }
+        $summaryParts[] = $prefix.' '.$statusText;
+
+        $descriptionLines = [
+            'Status: '.$statusText,
+            ($eventType === GoogleCalendarEventType::Pickup ? 'Pickup' : 'Return').' · #'.$booking->public_id,
+        ];
+        foreach ($links as $label => $link) {
+            $descriptionLines[] = $label.': '.$link;
+        }
+
         $payload = [
-            'summary' => sprintf('%s [%s] %s | #%s | %s', $prefix, $statusText, trim((string) $booking->vehicle->name), (string) $booking->public_id, $customerName),
-            'description' => 'Status: '.$statusText,
+            'summary' => implode(' | ', array_filter($summaryParts, fn (string $part): bool => $part !== '')),
+            'description' => implode("\n", $descriptionLines),
         ];
 
         if ($time === null) {
@@ -64,6 +82,30 @@ class GoogleCalendarEventPayloadBuilder
             'start' => ['dateTime' => $start->toIso8601String(), 'timeZone' => self::TIMEZONE],
             'end' => ['dateTime' => $end->toIso8601String(), 'timeZone' => self::TIMEZONE],
         ];
+    }
+
+    /**
+     * Chat links for the booking contact: Telegram first, then WhatsApp.
+     *
+     * @return array<string, string>
+     */
+    private function contactLinks(Booking $booking): array
+    {
+        $contacts = app(BookingContactPresenter::class);
+        $links = [];
+
+        $telegram = ltrim(trim((string) $contacts->value($booking, ContactType::TelegramUsername)), '@');
+        if (preg_match('/^[A-Za-z0-9_]{3,64}$/', $telegram) === 1) {
+            $links['Telegram'] = 'https://t.me/'.$telegram;
+        }
+
+        $phone = $contacts->value($booking, ContactType::WhatsApp) ?? $contacts->value($booking, ContactType::Phone);
+        $digits = preg_replace('/\D+/', '', (string) $phone) ?? '';
+        if (strlen($digits) >= 8 && strlen($digits) <= 15) {
+            $links['WhatsApp'] = 'https://wa.me/'.$digits;
+        }
+
+        return $links;
     }
 
     private function statusText(BookingStatus $status): string

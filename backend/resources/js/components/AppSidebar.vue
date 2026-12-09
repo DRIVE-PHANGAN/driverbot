@@ -78,12 +78,14 @@ watch(isMobile, (mobile) => {
         setOpenMobile(false);
     }
 });
-const { canManage, canReviewBookings } = useAdminCapabilities();
+const { canManage, canReviewBookings, canViewTimeline } =
+    useAdminCapabilities();
 const visibleNavItems = computed(() =>
     mainNavItems.filter(
         (item) =>
             canManage.value ||
-            (canReviewBookings.value && item.href === '/bookings'),
+            (canReviewBookings.value && item.href === '/bookings') ||
+            (canViewTimeline.value && item.href === '/timeline'),
     ),
 );
 const homeHref = computed(() => (canManage.value ? dashboard() : '/bookings'));

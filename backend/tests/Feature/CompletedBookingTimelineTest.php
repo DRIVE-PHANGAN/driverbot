@@ -164,7 +164,9 @@ class CompletedBookingTimelineTest extends TestCase
                 ->assertOk()->assertInertia(fn (Assert $page) => $page->where('summary.completed', 1)->where('summary.active', 1)
                 ->where('bookings.total', 1)->where('bookings.data.0.public_id', $completed->public_id));
         }
-        $this->get(route('timeline.index'))->assertForbidden();
+        // Operators read the schedule but stay out of owner-only pages.
+        $this->get(route('timeline.index'))->assertOk();
+        $this->get(route('vehicles.index'))->assertForbidden();
     }
 
     public function test_completed_history_query_count_stays_constant_as_rows_grow(): void
