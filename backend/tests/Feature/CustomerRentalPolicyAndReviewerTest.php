@@ -27,6 +27,7 @@ use App\Models\PricingSeason;
 use App\Models\RentalPolicy;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleOccupancy;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -259,7 +260,7 @@ class CustomerRentalPolicyAndReviewerTest extends TestCase
         $this->actingAs($this->reviewer);
         $this->get(route('bookings.create'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('adminCapabilities.create_bookings', true)->where('adminCapabilities.manage', false));
-        foreach (['bookings.export', 'vehicles.index', 'categories.index', 'pricing-presets.index', 'customers.index', 'timeline.index'] as $route) {
+        foreach (['bookings.export', 'vehicles.index', 'categories.index', 'pricing-presets.index', 'customers.index', 'timeline-colors.edit'] as $route) {
             $this->get(route($route))->assertForbidden();
         }
         foreach (['cancel', 'activate', 'no-show', 'price-recalculations', 'price-overrides'] as $action) {
@@ -296,6 +297,24 @@ class CustomerRentalPolicyAndReviewerTest extends TestCase
         User::query()->whereKey($this->owner->id)->update(['role' => 'booking_reviewer']);
         $this->get(route('vehicles.index'))->assertForbidden();
         $this->assertSame(1, $booking->priceSnapshots()->count());
+    }
+
+    public function test_reviewer_reads_timeline_but_cannot_change_maintenance_blocks(): void
+    {
+        $this->create();
+        app(MaintenanceService::class)->create($this->vehicle->id, '2026-11-20', '2026-11-22', 'Oil change', BookingActor::admin($this->owner->id));
+        $occupancy = VehicleOccupancy::query()->where('vehicle_id', $this->vehicle->id)->where('label', 'Oil change')->firstOrFail();
+        $this->actingAs($this->reviewer);
+        $this->get(route('timeline.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('timeline/Index')
+            ->where('adminCapabilities.view_timeline', true)
+            ->where('adminCapabilities.manage', false)
+            ->has('timeline.rows'));
+        $this->post(route('timeline.maintenance.store'), ['vehicle_id' => $this->vehicle->id,
+            'starts_on' => '2026-11-25', 'ends_on' => '2026-11-26', 'label' => 'Denied'])->assertForbidden();
+        $this->delete(route('timeline.maintenance.destroy', $occupancy))->assertForbidden();
+        $this->assertDatabaseHas('vehicle_occupancies', ['id' => $occupancy->id]);
+        $this->assertSame(0, VehicleOccupancy::query()->where('label', 'Denied')->count());
     }
 
     public function test_guest_idempotent_replay_after_cutover_does_not_revalidate_or_reprice(): void
