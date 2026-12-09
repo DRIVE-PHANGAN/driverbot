@@ -7,6 +7,7 @@ use App\Http\Controllers\Bookings\BookingCsvExportController;
 use App\Http\Controllers\Bookings\BookingDatesController;
 use App\Http\Controllers\Bookings\BookingDetailsController;
 use App\Http\Controllers\Bookings\BookingExtensionController;
+use App\Http\Controllers\Bookings\BookingOfferLinkController;
 use App\Http\Controllers\Bookings\BookingPriceOverrideController;
 use App\Http\Controllers\Bookings\BookingPriceRecalculationController;
 use App\Http\Controllers\Bookings\BookingQuoteController;
@@ -120,6 +121,7 @@ Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::c
     Route::post('bookings/{booking}/price-recalculations', [BookingPriceRecalculationController::class, 'store'])->name('bookings.price-recalculations.store');
     Route::post('bookings/{booking}/price-overrides', [BookingPriceOverrideController::class, 'store'])->name('bookings.price-overrides.store');
     Route::post('bookings/{booking}/approve', [BookingStatusController::class, 'approve'])->name('bookings.approve');
+    Route::post('bookings/{booking}/offer-link', [BookingOfferLinkController::class, 'store'])->middleware('throttle:30,1')->name('bookings.offer-link.store');
     Route::post('bookings/{booking}/reject', [BookingStatusController::class, 'reject'])->name('bookings.reject');
     Route::post('bookings/{booking}/activate', [BookingStatusController::class, 'activate'])->name('bookings.activate');
     Route::post('bookings/{booking}/complete', [BookingStatusController::class, 'complete'])->name('bookings.complete');

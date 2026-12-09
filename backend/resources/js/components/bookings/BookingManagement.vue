@@ -27,6 +27,7 @@ import AdminSelect from '@/components/AdminSelect.vue';
 import RentalPolicyOverride from '@/components/bookings/RentalPolicyOverride.vue';
 import BookingVehiclePhotos from '@/components/bookings/BookingVehiclePhotos.vue';
 import BookingContacts from '@/components/bookings/BookingContacts.vue';
+import BookingOfferLink from '@/components/bookings/BookingOfferLink.vue';
 import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import BookingExtension from '@/components/bookings/BookingExtension.vue';
 import BookingExtensionHistory from '@/components/bookings/BookingExtensionHistory.vue';
@@ -459,6 +460,10 @@ function deleteDocument(id: number): void {
                     >
                         <Check />{{ t('Approve') }}
                     </Button>
+                    <BookingOfferLink
+                        v-if="booking.actions.offer_link"
+                        :booking="booking"
+                    />
                     <Button
                         v-if="booking.actions.activate"
                         :disabled="actionForm.processing"

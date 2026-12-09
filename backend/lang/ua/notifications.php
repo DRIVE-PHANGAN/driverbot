@@ -24,6 +24,7 @@ return [
         'pending_reminder' => "<b>Заявка :booking очікує рішення</b>\nКлієнт: :customer\nТранспорт: :vehicle\nПеріод: :period\nДнів оренди: :days\nСума: :price",
         'pending' => "<b>Нова заявка :booking</b>\nКлієнт: :customer\nТелефон: :phone\nTelegram: :telegram\nТранспорт: :vehicle\nПеріод: :period\nДнів оренди: :days\nСума: :price\nШоломи: :helmets\nДоставка: :delivery\nАдреса: :address\nКоментар: :comment",
         'cancelled_by_client' => "<b>Клієнт скасував бронювання :booking</b>\nКлієнт: :customer\nТелефон: :phone\nTelegram: :telegram\nТранспорт: :vehicle\nПеріод: :period",
+        'confirmed_by_client' => "<b>Клієнт підтвердив бронювання :booking за посиланням</b>\nКлієнт: :customer\nТелефон: :phone\nTelegram: :telegram\nТранспорт: :vehicle\nПеріод: :period\nДнів оренди: :days\nСума: :price",
         'expired' => "<b>Термін заявки :booking минув</b>\nКлієнт: :customer\nТелефон: :phone\nTelegram: :telegram\nТранспорт: :vehicle\nПеріод: :period\nДнів оренди: :days\nЗаявку не було підтверджено вчасно, транспорт звільнено.",
     ],
     'buttons' => [

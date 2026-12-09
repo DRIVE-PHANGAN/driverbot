@@ -1009,6 +1009,19 @@ const russianMessages: Record<string, string> = {
         'Предварительный расчёт временно недоступен.',
     'Customer search is unavailable.': 'Поиск клиентов временно недоступен.',
     'Start rental': 'Начать аренду',
+    'Customer link': 'Ссылка клиенту',
+    'Link for the customer': 'Ссылка для клиента',
+    'The customer opens the link, checks the booking, accepts the rental terms and confirms. Until then the vehicle stays available to others.':
+        'Клиент открывает ссылку, проверяет бронь, принимает условия аренды и подтверждает. До этого техника остаётся доступной другим.',
+    'Page language': 'Язык страницы',
+    'Create link': 'Создать ссылку',
+    Link: 'Ссылка',
+    'Valid until': 'Действует до',
+    'A new link replaces the previous one.':
+        'Новая ссылка заменяет предыдущую.',
+    'Copy the link manually.': 'Скопируйте ссылку вручную.',
+    'A link can be sent only for an open pending request.':
+        'Ссылку можно отправить только для открытой заявки в ожидании.',
     Complete: 'Завершить',
     Dates: 'Даты',
     Recalculate: 'Пересчитать',
