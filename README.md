@@ -6,6 +6,7 @@ Bot API in the target mode; its direct Knex mode is retained only for rollback.
 
 ## Current operating documentation (December 2026)
 
+- [Owner documentation in Russian](docs/owner/README.md): owner, pricing, operator roles and deployment guides in one place.
 - [Pricing guide in Russian](docs/PRICING_GUIDE_RU.md): package totals, calendar months, seasonal selection, rounding, manual prices and worked examples.
 - [Administrator guide](ADMIN_GUIDE_RU.md) and [operator permissions](docs/OPERATOR_ROLES_RU.md): current staff workflows and access boundaries.
 - [Operations](OPERATIONS_RUNBOOK.md): current server topology and the distinction between an installed release and enabled public booking.

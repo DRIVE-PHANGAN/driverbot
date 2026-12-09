@@ -1,0 +1,103 @@
+"""Pure/mock security regression checks; never contacts or changes a server."""
+import importlib.util,json,os,stat,sys,tempfile,types,unittest,zipfile
+from pathlib import Path
+from unittest.mock import patch
+for name in ['fcntl','pwd','grp']:
+ try:__import__(name)
+ except ImportError:sys.modules[name]=types.ModuleType(name)
+spec=importlib.util.spec_from_file_location('release',Path(__file__).with_name('deploy-live-release.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+class Security(unittest.TestCase):
+ def member(self,name,mode=stat.S_IFREG|0o644):
+  v=zipfile.ZipInfo(name);v.external_attr=mode<<16;return m.safe_member(v)
+ def test_valid_source(self):self.assertEqual(self.member('backend/app/Models/Vehicle.php'),'backend/app/Models/Vehicle.php')
+ def test_example_environment_is_public_source(self):self.assertEqual(self.member('backend/.env.example'),'backend/.env.example')
+ def test_valid_directory(self):self.assertEqual(self.member('backend/app/'),'backend/app/')
+ def test_parent_traversal(self):
+  for name in ['../x','backend/../../etc/x','a/../x']:
+   with self.subTest(name=name),self.assertRaises(m.Guard):self.member(name)
+ def test_absolute_or_windows_paths(self):
+  for name in ['/etc/passwd','C:/x','backend\\.env']:
+   with self.subTest(name=name),self.assertRaises(m.Guard):self.member(name)
+ def test_noncanonical_path_aliases(self):
+  for name in ['a//b','a/./b']:
+   with self.subTest(name=name),self.assertRaises(m.Guard):self.member(name)
+ def test_symlink_forbidden(self):
+  with self.assertRaises(m.Guard):self.member('backend/x',stat.S_IFLNK|0o777)
+ def test_secret_and_generated_trees_forbidden(self):
+  for name in ['backend/.env','bot/.env','backend/vendor/a','backend/node_modules/a','.git/config']:
+   with self.subTest(name=name),self.assertRaises(m.Guard):self.member(name)
+ def test_database_artifacts_forbidden(self):
+  for name in ['db.sql','private.dump','backup.backup','data.sql.gz']:
+   with self.subTest(name=name),self.assertRaises(m.Guard):self.member(name)
+ def test_reviewed_legacy_sql_exact_git_bytes_allowed(self):
+  body=(Path(__file__).parents[2]/m.LEGACY_SQL_PATH).read_bytes();v=zipfile.ZipInfo(m.LEGACY_SQL_PATH)
+  self.assertEqual(m.safe_member(v,body),m.LEGACY_SQL_PATH)
+ def test_reviewed_legacy_sql_changed_content_rejected(self):
+  body=(Path(__file__).parents[2]/m.LEGACY_SQL_PATH).read_bytes()
+  with self.assertRaises(m.Guard):m.safe_member(zipfile.ZipInfo(m.LEGACY_SQL_PATH),body+b'\nSELECT 1;')
+ def test_legacy_sql_same_basename_elsewhere_rejected(self):
+  body=(Path(__file__).parents[2]/m.LEGACY_SQL_PATH).read_bytes()
+  with self.assertRaises(m.Guard):m.safe_member(zipfile.ZipInfo('backend/update_bikes_prices.sql'),body)
+ def test_authored_subset_survives_generated_additions(self):
+  with tempfile.TemporaryDirectory()as d:
+   root=Path(d);(root/'source.php').write_bytes(b'original');before=m.source_manifest(root);(root/'generated.ts').write_bytes(b'generated');m.verify_authored(root,before)
+ def test_authored_tampering_rejected(self):
+  with tempfile.TemporaryDirectory()as d:
+   root=Path(d);p=root/'source.php';p.write_bytes(b'original');before=m.source_manifest(root);p.write_bytes(b'changed')
+   with self.assertRaises(m.Guard):m.verify_authored(root,before)
+ def test_missing_authored_source_rejected(self):
+  with tempfile.TemporaryDirectory()as d:
+   root=Path(d);p=root/'source.php';p.write_bytes(b'original');before=m.source_manifest(root);p.unlink()
+   with self.assertRaises(m.Guard):m.verify_authored(root,before)
+ def test_manifest_excludes_private_cache_and_shared_state(self):
+  with tempfile.TemporaryDirectory()as d:
+   root=Path(d)
+   for name in ['backend/app/Controller.php','backend/.env','backend/bootstrap/cache/config.php','backend/storage/app/private/customer.txt','backend/vendor/x.php','bot/node_modules/x.js','backend/public/build/app.js']:
+    p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b'value')
+   self.assertEqual(list(m.source_manifest(root)),['backend/app/Controller.php'])
+ def test_http_redirect_cannot_forward_basic_auth(self):
+  request=m.urllib.request.Request('https://test.drivephangan.com/ru/book/1',headers={'Authorization':'Basic synthetic-not-a-secret'})
+  self.assertIsNone(m.NoRedirect().redirect_request(request,None,302,'Found',{},'https://other.invalid/collect'))
+ def test_smoke_uses_no_redirect_and_no_ambient_proxy(self):
+  response=types.SimpleNamespace(code=200,close=lambda:None);opener=types.SimpleNamespace(open=lambda *a,**kw:response)
+  with patch.object(m.urllib.request,'build_opener',return_value=opener)as build:
+   m.smoke({'smoke':[['https://test.drivephangan.com/ru/book/1',200]]})
+  args=build.call_args.args;self.assertTrue(any(isinstance(v,m.NoRedirect)for v in args));self.assertTrue(any(isinstance(v,m.urllib.request.ProxyHandler)and v.proxies=={}for v in args))
+ def test_private_clone_exact_content_and_metadata(self):
+  expected={'sha256':'aaa','uid':991,'gid':991,'mode':0o600}
+  with patch.object(m,'file_meta',side_effect=[expected,expected]):m.verify_private_clone(Path('/before'),Path('/stage'),expected)
+ def test_builder_cannot_change_private_clone(self):
+  expected={'sha256':'aaa','uid':991,'gid':991,'mode':0o600}
+  for changed in [{**expected,'sha256':'bbb'},{**expected,'uid':1000},{**expected,'mode':0o644}]:
+   with self.subTest(changed=changed),patch.object(m,'file_meta',side_effect=[expected,changed]),self.assertRaises(m.Guard):m.verify_private_clone(Path('/before'),Path('/stage'),expected)
+ def test_original_private_env_change_during_build_rejected(self):
+  expected={'sha256':'aaa','uid':991,'gid':991,'mode':0o600}
+  with patch.object(m,'file_meta',return_value={**expected,'sha256':'bbb'}),self.assertRaises(m.Guard):m.verify_private_clone(Path('/before'),Path('/stage'),expected)
+ def test_private_plan_requires_root_0600_regular_single_link(self):
+  with tempfile.TemporaryDirectory()as d:
+   p=Path(d)/'plan.json';body=b'{}';p.write_bytes(body)
+   for changes in [{'st_uid':1000},{'st_mode':stat.S_IFREG|0o644},{'st_nlink':2},{'st_mode':stat.S_IFLNK|0o600}]:
+    facts={'st_uid':0,'st_mode':stat.S_IFREG|0o600,'st_nlink':1};facts.update(changes)
+    with self.subTest(changes=changes),patch.object(Path,'lstat',return_value=types.SimpleNamespace(**facts)),self.assertRaises(m.Guard):m.private_plan(p,m.sha(body))
+ def test_plan_digest_mismatch_rejected(self):
+  with tempfile.TemporaryDirectory()as d:
+   p=Path(d)/'plan.json';p.write_bytes(b'{}');facts=types.SimpleNamespace(st_uid=0,st_mode=stat.S_IFREG|0o600,st_nlink=1)
+   with patch.object(Path,'lstat',return_value=facts),self.assertRaises(m.Guard):m.private_plan(p,'0'*64)
+ def test_writer_start_race_waits_for_stable_exact_proof(self):
+  facts=[{'Id':'one','MainPID':'17','ActiveState':'active'}]
+  with patch.object(m,'_runtime_units_once',side_effect=[m.Guard('preexec'),facts,facts])as proof,patch.object(m.time,'sleep'):
+   self.assertEqual(m.runtime_units(['one'],Path('/stage'),Path('/before')),facts);self.assertEqual(proof.call_count,3)
+ def test_writer_failure_retains_guard_label(self):
+  with patch.object(m,'_runtime_units_once',side_effect=m.Guard('extra-or-missing-writer-pids')),patch.object(m.time,'monotonic',side_effect=[0,0,11]),patch.object(m.time,'sleep'):
+   with self.assertRaisesRegex(m.Guard,'extra-or-missing-writer-pids'):m.runtime_units(['one'],Path('/stage'),Path('/before'))
+ def test_independent_stop_and_file_fence_even_when_maintenance_and_one_stop_fail(self):
+  with tempfile.TemporaryDirectory()as d:
+   root=Path(d);(root/'framework').mkdir();calls=[]
+   def run(args,*unused,**kw):
+    calls.append(args)
+    if 'artisan'in args or args[-1]=='one':raise m.Guard('controlled-command-failure')
+   # Windows has no O_NOFOLLOW; patch only the exclusive private writer in this mock test.
+   with patch.object(m,'private',side_effect=lambda p,b:p.write_bytes(b)):
+    failures=m.fail_closed(run,'php',{'storage':str(root),'units':['one','two']},root)
+   self.assertEqual([x[-1]for x in calls if x[:2]==['systemctl','stop']],['one','two']);self.assertEqual(json.loads((root/'framework/down').read_text())['status'],503);self.assertEqual(len(failures),2)
+if __name__=='__main__':unittest.main()

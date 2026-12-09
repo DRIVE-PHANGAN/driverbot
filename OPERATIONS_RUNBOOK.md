@@ -2,6 +2,10 @@
 
 Дата актуализации топологии: 2026-12-03. Команды первоначальной установки ниже сохраняются как справка; перед повторным выпуском проверяйте фактические службы, текущий release и настройки целевого сервера.
 
+Для текущего ARM64-сервера применяется отдельный [live-release helper](deploy/scripts/deploy-live-release.py) с [проверенным профилем](deploy/profiles/drive-phangan-live.json): pinned source ZIP → `prepare` → ревью приватного плана → `apply`. Он сохраняет действующий Nginx и проверяет его hashes; production backup и допустимые additive migrations предшествуют смене release. Управляются четыре явные службы, а не неустановленный generic target. При ошибке cutover остаётся maintenance fence и требуется проверенный forward fix; автоматического отката схемы нет.
+
+[Текущая публичная конфигурация Nginx](deploy/nginx/current/README.md) сохранена отдельно от старого landing bootstrap ниже. Не переустанавливайте legacy `deploy/nginx/drive-phangan.conf` поверх действующего сайта. Reference исключает частный tunnel и требует отдельного сравнения перед установкой.
+
 ## 1. Production topology
 
 Один production-сервер содержит:
