@@ -46,6 +46,14 @@ class Security(unittest.TestCase):
    for name in ['backend/app/Controller.php','backend/.env','backend/bootstrap/cache/config.php','backend/storage/app/private/customer.txt','backend/vendor/x.php','bot/node_modules/x.js','backend/public/build/app.js']:
     p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b'value')
    self.assertEqual(list(m.source_manifest(root)),['backend/app/Controller.php'])
+ def test_http_redirect_cannot_forward_basic_auth(self):
+  request=m.urllib.request.Request('https://test.drivephangan.com/ru/book/1',headers={'Authorization':'Basic synthetic-not-a-secret'})
+  self.assertIsNone(m.NoRedirect().redirect_request(request,None,302,'Found',{},'https://other.invalid/collect'))
+ def test_smoke_uses_no_redirect_and_no_ambient_proxy(self):
+  response=types.SimpleNamespace(code=200,close=lambda:None);opener=types.SimpleNamespace(open=lambda *a,**kw:response)
+  with patch.object(m.urllib.request,'build_opener',return_value=opener)as build:
+   m.smoke({'smoke':[['https://test.drivephangan.com/ru/book/1',200]]})
+  args=build.call_args.args;self.assertTrue(any(isinstance(v,m.NoRedirect)for v in args));self.assertTrue(any(isinstance(v,m.urllib.request.ProxyHandler)and v.proxies=={}for v in args))
  def test_private_clone_exact_content_and_metadata(self):
   expected={'sha256':'aaa','uid':991,'gid':991,'mode':0o600}
   with patch.object(m,'file_meta',side_effect=[expected,expected]):m.verify_private_clone(Path('/before'),Path('/stage'),expected)

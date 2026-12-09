@@ -80,7 +80,10 @@ def scoped_pids(roots):
    if(same and php)or node:result.add(int(p.name))
   except OSError:pass
  return result
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+ def redirect_request(self,request,fp,code,msg,headers,newurl):return None
 def smoke(profile):
+ opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
  headers={}
  if profile.get('basic_secret'):
   p=P(profile['basic_secret']);s=p.stat();need(s.st_uid==0 and stat.S_IMODE(s.st_mode)==0o600 and not p.is_symlink(),'private-basic-secret')
@@ -90,7 +93,7 @@ def smoke(profile):
   last=[]
   for url,expected in profile['smoke']:
    try:
-    try:response=urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=min(2,max(.1,deadline-time.monotonic())) )
+    try:response=opener.open(urllib.request.Request(url,headers=headers),timeout=min(2,max(.1,deadline-time.monotonic())) )
     except urllib.error.HTTPError as e:response=e
     last.append({'path':urllib.request.urlparse(url).path if hasattr(urllib.request,'urlparse')else url.split('/',3)[-1],'status':response.code,'passed':response.code==expected});response.close()
    except Exception as e:last.append({'passed':False,'class':type(e).__name__})
