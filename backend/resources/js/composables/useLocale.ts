@@ -1121,6 +1121,31 @@ const russianMessages: Record<string, string> = {
         'Подключите аккаунт Telegram перед отправкой тестового сообщения.',
     'The test message could not be delivered. Check the bot connection and try again.':
         'Не удалось доставить тестовое сообщение. Проверьте подключение бота и повторите попытку.',
+    'Saved schemes': 'Сохранённые схемы',
+    'Choose a scheme': 'Выберите схему',
+    'No saved schemes': 'Сохранённых схем нет',
+    'Scheme name': 'Название схемы',
+    'Save scheme': 'Сохранить схему',
+    'Overwrite scheme': 'Перезаписать схему',
+    'Delete scheme': 'Удалить схему',
+    'Delete this colour scheme?': 'Удалить эту цветовую схему?',
+    'Table colours': 'Цвета таблицы',
+    'Applies to both price tables. Saved in your account.':
+        'Действует на обе таблицы цен. Сохраняется в вашем аккаунте.',
+    'Highlight colour': 'Цвет подсветки',
+    'Row highlight': 'Подсветка строки',
+    'Column highlight': 'Подсветка столбца',
+    'Cell highlight': 'Подсветка ячейки',
+    'Season brightness': 'Яркость сезонов',
+    Background: 'Фон',
+    Text: 'Текст',
+    'Secondary text': 'Второстепенный текст',
+    'Grid lines': 'Линии сетки',
+    'Season divider': 'Разделитель сезонов',
+    'Season divider width': 'Толщина разделителя',
+    'Reset colours': 'Сбросить цвета',
+    'Move section up': 'Переместить блок выше',
+    'Move section down': 'Переместить блок ниже',
 };
 
 function isLocale(value: string | null): value is AppLocale {

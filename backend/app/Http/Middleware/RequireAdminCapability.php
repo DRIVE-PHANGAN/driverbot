@@ -30,7 +30,7 @@ class RequireAdminCapability
         if ($request->routeIs('bookings.extension-quote', 'bookings.extensions.store')) {
             $capability = 'extend_bookings';
         }
-        if ($request->routeIs('profile.edit', 'profile.update', 'security.edit', 'user-password.update', 'appearance.edit', 'telegram.edit', 'telegram.binding-code.store', 'telegram.binding.destroy', 'telegram.test')
+        if ($request->routeIs('profile.edit', 'profile.update', 'security.edit', 'user-password.update', 'appearance.edit', 'telegram.edit', 'telegram.binding-code.store', 'telegram.binding.destroy', 'telegram.test', 'display-preferences.update')
             || $request->path() === 'settings') {
             $capability = 'self_security';
         }
