@@ -141,4 +141,30 @@ class BuildViews(unittest.TestCase):
     with self.assertRaisesRegex(m.Guard,'build-views-path'):m.remove_build_views(stage,views)
     self.assertEqual(sentinel.read_bytes(),b'keep')
 
+class CriticalMail(unittest.TestCase):
+ php=BuildViews.php
+ write_config=BuildViews.write_config
+ def mail(self,backend):return {'default':'smtp','mailers':{'smtp':{'host':'smtp.example.invalid','port':587,'password':'synthetic-password'}},'reply_to':{'address':'reply@example.invalid','name':'Synthetic'},'markdown':{'theme':'default','paths':[str(backend)+'/resources/views/vendor/mail']}}
+ def mail_hash(self,backend,mail):
+  self.write_config(backend,{'mail':mail});return m.critical_hashes(self.php,backend,['mail'])['mail']
+ def test_same_builtin_mail_path_across_releases_has_same_hash(self):
+  with tempfile.TemporaryDirectory()as d:
+   old=Path(d)/'old/backend';new=Path(d)/'new/backend';a=self.mail(old);b=self.mail(new)
+   left=self.mail_hash(old,a);before=(old/'bootstrap/cache/config.php').read_bytes();self.assertEqual(left,self.mail_hash(new,b));self.assertEqual((old/'bootstrap/cache/config.php').read_bytes(),before)
+ def test_custom_relative_and_malformed_paths_do_not_match_builtin(self):
+  with tempfile.TemporaryDirectory()as d:
+   backend=Path(d)/'new/backend';mail=self.mail(backend);expected=self.mail_hash(backend,mail)
+   for path in ['/srv/shared/custom-mail','resources/views/vendor/mail',str(Path(d)/'other/backend')+'/resources/views/vendor/mail']:
+    changed={**mail,'markdown':{**mail['markdown'],'paths':[path]}}
+    with self.subTest(path=path):self.assertNotEqual(expected,self.mail_hash(backend,changed))
+   mixed={**mail,'markdown':{**mail['markdown'],'paths':[mail['markdown']['paths'][0],'/custom/mail']}};reverse={**mixed,'markdown':{**mixed['markdown'],'paths':list(reversed(mixed['markdown']['paths']))}}
+   self.assertNotEqual(self.mail_hash(backend,mixed),self.mail_hash(backend,reverse))
+   for path in [None,17,{'builtin_mail_markdown':'resources/views/vendor/mail'}]:
+    with self.subTest(malformed=path),self.assertRaisesRegex(AssertionError,'invalid-mail-markdown-path'):self.mail_hash(backend,{**mail,'markdown':{**mail['markdown'],'paths':[path]}})
+ def test_smtp_and_reply_to_changes_still_change_critical_hash(self):
+  with tempfile.TemporaryDirectory()as d:
+   backend=Path(d)/'release/backend';mail=self.mail(backend);expected=self.mail_hash(backend,mail)
+   changes=[{**mail,'mailers':{'smtp':{**mail['mailers']['smtp'],'host':'changed.example.invalid'}}},{**mail,'mailers':{'smtp':{**mail['mailers']['smtp'],'password':'different-synthetic-password'}}},{**mail,'reply_to':{**mail['reply_to'],'address':'changed@example.invalid'}}]
+   for changed in changes:self.assertNotEqual(expected,self.mail_hash(backend,changed))
+
 if __name__=='__main__':unittest.main()

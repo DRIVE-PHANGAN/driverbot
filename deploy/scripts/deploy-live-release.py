@@ -37,6 +37,10 @@ def source_manifest(root):
  return rows
 def verify_authored(root,original):
  need(all((root/name).is_file()and sha((root/name).read_bytes())==digest for name,digest in original.items()),'original-authored-files-unchanged')
+def critical_hashes(php,back,keys):
+ code="$c=require $argv[1].'/bootstrap/cache/config.php';$o=[];foreach(json_decode($argv[2],true)as$k){$v=$c;foreach(explode('.',$k)as$p)$v=is_array($v)?($v[$p]??null):null;$sort=function($v)use(&$sort){if(!is_array($v))return $v;if(!array_is_list($v))ksort($v);foreach($v as$k=>$x)$v[$k]=$sort($x);return $v;};$v=($k==='session'&&is_array($v))?[...$v,'files'=>realpath($v['files'])?:$v['files']]:$v;if($k==='mail'&&is_array($v)&&is_array($v['markdown']['paths']??null)){foreach($v['markdown']['paths']as$i=>$path){if(!is_string($path))throw new RuntimeException('invalid-mail-markdown-path');if($path===$argv[1].'/resources/views/vendor/mail')$v['markdown']['paths'][$i]=['builtin_mail_markdown'=>'resources/views/vendor/mail'];}}$o[$k]=hash('sha256',serialize($sort($v)));}echo json_encode($o);"
+ return json.loads(php(code,[back,json.dumps(keys)]))
+
 def prepare_build_views(php,backend):
  views=backend/'bootstrap/cache/build-views';views.mkdir(mode=0o700)
  php("$p=$argv[1].'/bootstrap/cache/config.php';$c=require $p;$c['view']['compiled']=$argv[2];if(file_put_contents($p,'<?php return '.var_export($c,true).';')===false)exit(1);",[backend,views])
@@ -155,8 +159,7 @@ def main():
   applied=set(json.loads(php(code,[back])));return sorted(p.stem for p in (back/'database/migrations').glob('*.php')if p.stem not in applied)
  def critical(back):
   keys=['app.key','app.url','app.timezone','business','website.domain','website.url','website.enabled','website.demo','website.block_outbound','website.accepting_requests','website.indexable','website.terms_version','website.policies','website.cms','website.locales','website.places_reviews','google_calendar','app.maintenance','cache.default','cache.prefix','session','queue.default','database.connections.pgsql','database.redis','customer_auth','mail','filesystems.disks.public.url']
-  code="$c=require $argv[1].'/bootstrap/cache/config.php';$o=[];foreach(json_decode($argv[2],true)as$k){$v=$c;foreach(explode('.',$k)as$p)$v=is_array($v)?($v[$p]??null):null;$sort=function($v)use(&$sort){if(!is_array($v))return $v;if(!array_is_list($v))ksort($v);foreach($v as$k=>$x)$v[$k]=$sort($x);return $v;};$v=($k==='session'&&is_array($v))?[...$v,'files'=>realpath($v['files'])?:$v['files']]:$v;$o[$k]=hash('sha256',serialize($sort($v)));}echo json_encode($o);"
-  return json.loads(php(code,[back,json.dumps(keys)]))
+  return critical_hashes(php,back,keys)
  try:
   if a.action=='prepare':
    need(a.expected_current and str(before)==a.expected_current,'exact-current-before');need(re.fullmatch(r'[a-f0-9]{40}',a.commit or'')and re.fullmatch(r'[a-f0-9]{40}',a.tree or''),'source-commit-tree')
