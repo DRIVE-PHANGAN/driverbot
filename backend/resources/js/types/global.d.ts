@@ -27,6 +27,7 @@ declare module '@inertiajs/core' {
                 complete_rentals?: boolean;
                 extend_bookings?: boolean;
                 view_timeline?: boolean;
+                view_finance?: boolean;
                 review_bookings: boolean;
                 override_rental_policy: boolean;
             };

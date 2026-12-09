@@ -20,7 +20,9 @@
     "backup_service_sha256": "5d81e73a99099a2fc0ce17e75b2ac2efedc0df1fcf590b42aabb5cd243911a9d",
     "database": "drive_phangan",
     "allowed_pending_migrations": [
-      "2026_12_09_000001_add_vehicle_icon_path"
+      "2026_12_09_000001_add_vehicle_icon_path",
+      "2026_12_08_000001_add_admin_finance_access",
+      "2026_12_09_000002_create_vehicle_finance_tables"
     ],
     "smoke": [
       [
@@ -57,7 +59,9 @@
     "database": "drive_phangan_test_20261203",
     "allowed_pending_migrations": [
       "2026_12_09_000001_add_vehicle_icon_path",
-      "2026_12_09_000003_create_admin_display_preferences"
+      "2026_12_09_000003_create_admin_display_preferences",
+      "2026_12_08_000001_add_admin_finance_access",
+      "2026_12_09_000002_create_vehicle_finance_tables"
     ],
     "basic_secret": "/var/lib/drive-phangan-test-20261203/basic-auth.secret",
     "basic_username": "operator",
