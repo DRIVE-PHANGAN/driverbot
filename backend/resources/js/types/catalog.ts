@@ -17,6 +17,13 @@ export type CategoryOption = {
     is_active: boolean;
 };
 
+export type PresetOption = {
+    id: number;
+    name: string;
+    vehicle_type: string | null;
+    version: number;
+};
+
 export type VehicleListItem = {
     archived_at: string | null;
     unfinished_bookings_count: number;
@@ -35,6 +42,7 @@ export type VehicleListItem = {
     is_active: boolean;
     is_visible_for_booking: boolean;
     sort_order: number;
+    pricing_preset_id?: number | null;
     active_price_tiers_count: number;
     has_complete_pricing: boolean;
     photos_count: number;

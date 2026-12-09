@@ -69,6 +69,10 @@ class VehiclePricingPresetController extends Controller
             return $this->conflict($request, $exception, 'preset_id');
         }
 
+        if ($request->expectsJson()) {
+            return response()->json(['data' => ['pricing_preset_id' => (int) $target->id], 'message' => __('pricing_presets.attached', [], $this->locale($request))]);
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __('pricing_presets.attached', [], $this->locale($request))]);
 
         return to_route('vehicles.edit', $this->fleetEditParameters($request, $vehicle));
@@ -111,6 +115,10 @@ class VehiclePricingPresetController extends Controller
             });
         } catch (PricingPresetConflictException|PricingCalendarException $exception) {
             return $this->conflict($request, $exception, 'preset_version');
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => ['pricing_preset_id' => null], 'message' => __('pricing_presets.detached', [], $this->locale($request))]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('pricing_presets.detached', [], $this->locale($request))]);

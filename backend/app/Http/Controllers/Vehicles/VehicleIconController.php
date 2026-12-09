@@ -8,6 +8,7 @@ use App\Http\Controllers\Concerns\HandlesAdminContext;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Vehicles\StoreVehicleIconRequest;
 use App\Models\Vehicle;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ class VehicleIconController extends Controller
         Vehicle $vehicle,
         VehicleIconService $icons,
         AdminAuditService $audit,
-    ): RedirectResponse {
+    ): RedirectResponse|JsonResponse {
         $file = $request->file('icon');
         abort_if($file === null, 422);
 
@@ -41,6 +42,10 @@ class VehicleIconController extends Controller
             );
         });
 
+        if ($request->expectsJson()) {
+            return response()->json(['data' => ['icon_url' => $icons->url($vehicle->refresh())]]);
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Icon uploaded.']);
 
         return to_route('vehicles.edit', $this->fleetEditParameters($request, $vehicle));
@@ -51,7 +56,7 @@ class VehicleIconController extends Controller
         Vehicle $vehicle,
         VehicleIconService $icons,
         AdminAuditService $audit,
-    ): RedirectResponse {
+    ): RedirectResponse|JsonResponse {
         DB::transaction(function () use ($request, $vehicle, $icons, $audit): void {
             $old = $vehicle->getAttribute('icon_path');
             $icons->delete($vehicle);
@@ -66,6 +71,10 @@ class VehicleIconController extends Controller
                 $this->userAgent($request),
             );
         });
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => ['icon_url' => null]]);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Icon deleted.']);
 

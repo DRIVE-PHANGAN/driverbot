@@ -12,11 +12,13 @@ use App\Domain\Vehicles\Services\VehicleCatalogService;
 use App\Http\Controllers\Concerns\HandlesAdminContext;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Vehicles\ListVehiclesRequest;
+use App\Http\Requests\Vehicles\QuickUpdateVehicleRequest;
 use App\Http\Requests\Vehicles\SaveVehicleRequest;
 use App\Models\Category;
 use App\Models\PricingPreset;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +50,7 @@ class VehicleController extends Controller
         $vehicles = $query
             ->orderBy('sort_order')
             ->orderBy('name')
+            ->orderBy('id')
             ->paginate((int) $filters['per_page'])
             ->withQueryString()
             ->through(fn (Vehicle $vehicle): array => $presenter->listItem($vehicle));
@@ -67,6 +70,18 @@ class VehicleController extends Controller
             'options' => [
                 'types' => array_column(VehicleType::cases(), 'value'),
                 'categories' => $this->categoryOptions(),
+                'pricing_presets' => PricingPreset::query()
+                    ->orderBy('sort_order')
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'vehicle_type', 'version'])
+                    ->map(fn (PricingPreset $preset): array => [
+                        'id' => (int) $preset->id,
+                        'name' => (string) $preset->name,
+                        'vehicle_type' => $preset->getRawOriginal('vehicle_type'),
+                        'version' => (int) $preset->version,
+                    ])
+                    ->values()
+                    ->all(),
             ],
         ]);
     }
@@ -172,6 +187,51 @@ class VehicleController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Vehicle saved.']);
 
         return to_route('vehicles.edit', $this->fleetEditParameters($request, $vehicle));
+    }
+
+    /**
+     * Inline edit from the Fleet page: only the name and category change, every
+     * other field is passed through unchanged so the usual catalog rules apply.
+     */
+    public function quickUpdate(
+        QuickUpdateVehicleRequest $request,
+        Vehicle $vehicle,
+        VehicleCatalogService $catalog,
+        AdminVehiclePresenter $presenter,
+        AdminAuditService $audit,
+    ): JsonResponse {
+        $oldValues = $this->auditValues($vehicle);
+        $attributes = [
+            ...$oldValues,
+            'type' => $vehicle->getRawOriginal('type'),
+            ...$request->validated(),
+        ];
+
+        try {
+            $updated = DB::transaction(function () use ($request, $vehicle, $catalog, $audit, $oldValues, $attributes): Vehicle {
+                $updated = $catalog->updateVehicle($vehicle, $attributes, $this->requestId($request));
+                $audit->record(
+                    $this->admin($request),
+                    $updated,
+                    'vehicle.updated',
+                    $oldValues,
+                    $this->auditValues($updated),
+                    $this->requestId($request),
+                    $request->ip(),
+                    $this->userAgent($request),
+                );
+
+                return $updated;
+            });
+        } catch (VehicleCatalogException $exception) {
+            throw ValidationException::withMessages([
+                str_starts_with($exception->errorCode, 'category_') ? 'category_id' : 'name' => $exception->getMessage(),
+            ]);
+        }
+
+        $updated->load(['category', 'photos']);
+
+        return response()->json(['data' => $presenter->listItem($updated)]);
     }
 
     /**

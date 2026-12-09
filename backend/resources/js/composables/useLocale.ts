@@ -235,6 +235,29 @@ const russianMessages: Record<string, string> = {
     'Delete this icon from the vehicle?': 'Удалить иконку у этого транспорта?',
     'Icon uploaded.': 'Иконка загружена.',
     'Icon deleted.': 'Иконка удалена.',
+    'Edit mode': 'Режим редактирования',
+    'Finish editing': 'Закончить редактирование',
+    'Drag a row by its handle to change the order. The same order is used in the bot, on the website and in the booking form.':
+        'Перетащите строку за ручку слева, чтобы изменить порядок. Этот же порядок используется в боте, на сайте и в форме брони.',
+    'Drag to reorder. Arrow keys move one place.':
+        'Перетащите, чтобы изменить порядок. Стрелки двигают на одно место.',
+    'Move :name': 'Переместить :name',
+    Order: 'Порядок',
+    'Order saved.': 'Порядок сохранён.',
+    'Unable to save the order.': 'Не удалось сохранить порядок.',
+    'Drop an icon here or click to choose':
+        'Перетащите иконку сюда или нажмите, чтобы выбрать',
+    Icon: 'Иконка',
+    'Unable to upload the icon.': 'Не удалось загрузить иконку.',
+    'Unable to delete the icon.': 'Не удалось удалить иконку.',
+    'Choose a pricing preset.': 'Выберите шаблон цен.',
+    'Enter a vehicle name.': 'Введите название.',
+    'Saved.': 'Сохранено.',
+    'Unable to save changes.': 'Не удалось сохранить изменения.',
+    'The vehicle keeps a copy of the preset prices.':
+        'У байка останутся текущие цены шаблона как его собственные.',
+    'Prices will be replaced by the preset prices.':
+        'Цены байка будут заменены ценами шаблона.',
     'Preferred contact channel': 'Предпочтительный канал связи',
     'Verified contact': 'Контакт подтверждён',
     'Contact not verified': 'Контакт не подтверждён',
