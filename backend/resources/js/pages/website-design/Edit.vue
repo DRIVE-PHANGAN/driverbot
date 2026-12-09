@@ -17,15 +17,22 @@ import { Label } from '@/components/ui/label';
 import { useLocale } from '@/composables/useLocale';
 import {
     BODY_FONTS,
+    DEFAULT_THEME,
     DISPLAY_FONTS,
+    FX_CHOICES,
     H1_RANGE,
+    RANGES,
     normalizeTheme,
     PREVIEW_MESSAGE,
     RADIUS_RANGE,
     THEME_COLORS,
     themeCss,
 } from '@/lib/websiteTheme';
-import type { WebsiteTheme, WebsiteThemeColor } from '@/lib/websiteTheme';
+import type {
+    FX_COLORS,
+    WebsiteTheme,
+    WebsiteThemeColor,
+} from '@/lib/websiteTheme';
 
 type Preset = { id: number; name: string; theme: WebsiteTheme };
 type PreviewPage = 'home' | 'terms' | 'contact' | 'scooters' | 'cars' | 'guide';
@@ -100,7 +107,85 @@ function apply(theme: WebsiteTheme): void {
     notice.value = '';
 }
 
-function setColor(key: WebsiteThemeColor, value: string): void {
+type FxColor = (typeof FX_COLORS)[number];
+type FxSlider =
+    | 'fxStroke'
+    | 'fxBevel'
+    | 'fxShadowStrength'
+    | 'fxPlateOpacity'
+    | 'fxSpacing';
+
+const fxChoiceLabels: Record<string, [string, string]> = {
+    h1: ['Main headings only', 'Только главные заголовки'],
+    all: ['All large headings', 'Все крупные заголовки'],
+    auto: ['As designed', 'Как в дизайне'],
+    none: ['None', 'Нет'],
+    soft: ['Soft', 'Мягкая'],
+    hard: ['Hard', 'Жёсткая'],
+    long: ['Long', 'Длинная'],
+    glow: ['Glow', 'Свечение'],
+    solid: ['Solid', 'Сплошная'],
+    glass: ['Frosted glass', 'Матовое стекло'],
+};
+
+const fxRows = computed<
+    {
+        key: FxSlider;
+        label: [string, string];
+        unit: string;
+        color?: FxColor;
+        choice?: 'fxShadow' | 'fxPlate';
+        off?: boolean;
+    }[]
+>(() => [
+    {
+        key: 'fxStroke',
+        label: ['Outline', 'Обводка'],
+        unit: 'px',
+        color: 'fxStrokeColor',
+    },
+    {
+        key: 'fxBevel',
+        label: ['3D depth (bevel)', 'Объём (фаска)'],
+        unit: 'px',
+        color: 'fxBevelColor',
+    },
+    {
+        key: 'fxShadowStrength',
+        label: ['Shadow', 'Тень'],
+        unit: '%',
+        color: 'fxShadowColor',
+        choice: 'fxShadow',
+        off: ['auto', 'none'].includes(form.theme.fxShadow),
+    },
+    {
+        key: 'fxPlateOpacity',
+        label: ['Contrast plate', 'Подложка для контраста'],
+        unit: '%',
+        color: 'fxPlateColor',
+        choice: 'fxPlate',
+        off: form.theme.fxPlate === 'none',
+    },
+    {
+        key: 'fxSpacing',
+        label: ['Letter spacing', 'Расстояние между буквами'],
+        unit: '',
+    },
+]);
+
+function clearEffects(): void {
+    const theme = { ...form.theme };
+
+    for (const key of Object.keys(DEFAULT_THEME) as (keyof WebsiteTheme)[]) {
+        if (key.startsWith('fx')) {
+            (theme as Record<string, unknown>)[key] = DEFAULT_THEME[key];
+        }
+    }
+
+    apply(theme);
+}
+
+function setColor(key: WebsiteThemeColor | FxColor, value: string): void {
     if (/^#[0-9a-fA-F]{6}$/.test(value)) {
         form.theme = { ...form.theme, [key]: value.toUpperCase() };
     }
@@ -507,6 +592,92 @@ const chip =
                         step="2"
                     />
                 </div>
+            </fieldset>
+
+            <fieldset class="space-y-3" data-heading-effects>
+                <legend class="text-sm font-semibold">
+                    {{ tr('Heading effects', 'Эффекты заголовков') }}
+                </legend>
+                <div class="space-y-1">
+                    <Label for="website-fx-scope">{{
+                        tr('Apply to', 'Применять к')
+                    }}</Label>
+                    <select
+                        id="website-fx-scope"
+                        v-model="form.theme.fxScope"
+                        class="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                    >
+                        <option
+                            v-for="choice in FX_CHOICES.fxScope"
+                            :key="choice"
+                            :value="choice"
+                        >
+                            {{ tr(...fxChoiceLabels[choice]) }}
+                        </option>
+                    </select>
+                </div>
+                <div
+                    v-for="row in fxRows"
+                    :key="row.key"
+                    class="space-y-1 rounded-lg border p-3"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <Label :for="`website-${row.key}`" class="text-sm"
+                            >{{ tr(...row.label) }}: {{ form.theme[row.key]
+                            }}{{ row.unit }}</Label
+                        >
+                        <input
+                            v-if="row.color"
+                            type="color"
+                            class="h-11 w-14 cursor-pointer rounded-md border bg-transparent p-1"
+                            :aria-label="
+                                tr(
+                                    `${row.label[0]} colour`,
+                                    `Цвет: ${row.label[1]}`,
+                                )
+                            "
+                            :value="form.theme[row.color].toLowerCase()"
+                            @input="
+                                setColor(
+                                    row.color,
+                                    ($event.target as HTMLInputElement).value,
+                                )
+                            "
+                        />
+                    </div>
+                    <select
+                        v-if="row.choice"
+                        v-model="form.theme[row.choice]"
+                        class="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                        :aria-label="tr(...row.label)"
+                    >
+                        <option
+                            v-for="choice in FX_CHOICES[row.choice]"
+                            :key="choice"
+                            :value="choice"
+                        >
+                            {{ tr(...fxChoiceLabels[choice]) }}
+                        </option>
+                    </select>
+                    <input
+                        :id="`website-${row.key}`"
+                        v-model.number="form.theme[row.key]"
+                        type="range"
+                        class="w-full accent-orange-500 disabled:opacity-40"
+                        :min="RANGES[row.key][0]"
+                        :max="RANGES[row.key][1]"
+                        :disabled="row.off"
+                        step="1"
+                    />
+                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="min-h-11 w-full"
+                    @click="clearEffects"
+                >
+                    {{ tr('Remove all effects', 'Убрать все эффекты') }}
+                </Button>
             </fieldset>
 
             <div class="sticky bottom-0 space-y-2 border-t bg-background py-3">

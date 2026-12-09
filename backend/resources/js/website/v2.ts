@@ -1,6 +1,7 @@
 import {
     normalizeTheme,
     PREVIEW_MESSAGE,
+    themeEffects,
     themeFontsUrl,
     themeVariables,
 } from '@/lib/websiteTheme';
@@ -351,6 +352,20 @@ function setupThemePreview(): void {
             for (const [name, value] of Object.entries(vars)) {
                 target.style.setProperty(name, value);
             }
+        }
+
+        const root = document.documentElement;
+
+        for (const name of root.getAttributeNames()) {
+            if (name.startsWith('data-fx-')) {
+                root.removeAttribute(name);
+            }
+        }
+
+        for (const [name, value] of Object.entries(
+            themeEffects(current).attributes,
+        )) {
+            root.setAttribute(name, value);
         }
 
         const fonts = themeFontsUrl(current);

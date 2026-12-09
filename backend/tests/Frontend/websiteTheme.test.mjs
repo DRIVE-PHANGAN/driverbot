@@ -4,6 +4,7 @@ import {
     DEFAULT_THEME,
     normalizeTheme,
     themeCss,
+    themeEffects,
     themeFontsUrl,
     themeVariables,
 } from '../../resources/js/lib/websiteTheme.ts';
@@ -39,4 +40,40 @@ test('theme variables, fonts and CSS match the server output', () => {
     );
     assert.equal(themeFontsUrl(DEFAULT_THEME), null);
     assert.match(themeCss(theme), /--tp-h1-size: 56px;/);
+});
+
+test('heading effects match the server output', () => {
+    assert.deepEqual(themeEffects(DEFAULT_THEME), {
+        attributes: { 'data-fx-scope': 'h1' },
+        variables: {},
+    });
+
+    const effects = themeEffects(
+        normalizeTheme({
+            fxScope: 'all',
+            fxStroke: 2,
+            fxStrokeColor: '#112233',
+            fxBevel: 2,
+            fxShadow: 'soft',
+            fxShadowStrength: 50,
+            fxPlate: 'glass',
+            fxSpacing: 5,
+        }),
+    );
+
+    assert.deepEqual(effects.attributes, {
+        'data-fx-scope': 'all',
+        'data-fx-stroke': '',
+        'data-fx-shadow': '',
+        'data-fx-plate': 'glass',
+        'data-fx-spacing': '',
+    });
+    assert.deepEqual(effects.variables, {
+        '--tp-fx-stroke': '2px #112233',
+        '--tp-fx-shadow':
+            '-1px -1px 0 rgba(255,255,255,0.35),0 1px 0 #7A2E00,0 2px 0 #7A2E00,0 2px 14px rgba(0,0,0,0.65)',
+        '--tp-fx-plate': 'rgba(10,14,24,0.6)',
+        '--tp-fx-spacing': '0.05em',
+    });
+    assert.equal(normalizeTheme({ fxShadow: 'neon' }).fxShadow, 'auto');
 });

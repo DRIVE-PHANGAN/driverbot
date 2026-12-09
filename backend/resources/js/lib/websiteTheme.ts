@@ -15,12 +15,62 @@ export type WebsiteTheme = {
     body: string;
     radius: number;
     h1: number;
+    fxScope: string;
+    fxStroke: number;
+    fxStrokeColor: string;
+    fxShadow: string;
+    fxShadowColor: string;
+    fxShadowStrength: number;
+    fxBevel: number;
+    fxBevelColor: string;
+    fxPlate: string;
+    fxPlateColor: string;
+    fxPlateOpacity: number;
+    fxSpacing: number;
 };
 
-export type WebsiteThemeColor = Exclude<
-    keyof WebsiteTheme,
-    'display' | 'body' | 'radius' | 'h1'
->;
+export type WebsiteThemeColor =
+    | 'bg'
+    | 'band'
+    | 'card'
+    | 'text'
+    | 'soft'
+    | 'muted'
+    | 'accent'
+    | 'accentHi'
+    | 'onAccent';
+
+export const FX_COLORS = [
+    'fxStrokeColor',
+    'fxShadowColor',
+    'fxBevelColor',
+    'fxPlateColor',
+] as const;
+
+export const FX_CHOICES = {
+    fxScope: ['h1', 'all'],
+    fxShadow: ['auto', 'none', 'soft', 'hard', 'long', 'glow'],
+    fxPlate: ['none', 'solid', 'glass'],
+} as const;
+
+type NumberKey =
+    | 'radius'
+    | 'h1'
+    | 'fxStroke'
+    | 'fxShadowStrength'
+    | 'fxBevel'
+    | 'fxPlateOpacity'
+    | 'fxSpacing';
+
+export const RANGES: Record<NumberKey, readonly [number, number]> = {
+    radius: [0, 36],
+    h1: [44, 104],
+    fxStroke: [0, 6],
+    fxShadowStrength: [0, 100],
+    fxBevel: [0, 10],
+    fxPlateOpacity: [0, 100],
+    fxSpacing: [-4, 20],
+};
 
 export const THEME_COLORS: Record<WebsiteThemeColor, string> = {
     bg: '--tp-bg',
@@ -56,8 +106,8 @@ export const BODY_FONTS = [
     'Roboto',
 ];
 
-export const RADIUS_RANGE = [0, 36] as const;
-export const H1_RANGE = [44, 104] as const;
+export const RADIUS_RANGE = RANGES.radius;
+export const H1_RANGE = RANGES.h1;
 
 export const DEFAULT_THEME: WebsiteTheme = {
     bg: '#0A0E18',
@@ -73,6 +123,18 @@ export const DEFAULT_THEME: WebsiteTheme = {
     body: 'Manrope',
     radius: 20,
     h1: 76,
+    fxScope: 'h1',
+    fxStroke: 0,
+    fxStrokeColor: '#0A0E18',
+    fxShadow: 'auto',
+    fxShadowColor: '#000000',
+    fxShadowStrength: 60,
+    fxBevel: 0,
+    fxBevelColor: '#7A2E00',
+    fxPlate: 'none',
+    fxPlateColor: '#0A0E18',
+    fxPlateOpacity: 60,
+    fxSpacing: 0,
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -86,7 +148,10 @@ export function normalizeTheme(value: unknown): WebsiteTheme {
 
     const input = value as Record<string, unknown>;
 
-    for (const key of Object.keys(THEME_COLORS) as WebsiteThemeColor[]) {
+    for (const key of [
+        ...(Object.keys(THEME_COLORS) as WebsiteThemeColor[]),
+        ...FX_COLORS,
+    ]) {
         const color = input[key];
 
         if (typeof color === 'string' && HEX.test(color)) {
@@ -102,12 +167,24 @@ export function normalizeTheme(value: unknown): WebsiteTheme {
         theme.body = input.body;
     }
 
-    if (Number.isInteger(input.radius)) {
-        theme.radius = clamp(input.radius as number, RADIUS_RANGE);
+    for (const [key, choices] of Object.entries(FX_CHOICES) as [
+        keyof typeof FX_CHOICES,
+        readonly string[],
+    ][]) {
+        const choice = input[key];
+
+        if (typeof choice === 'string' && choices.includes(choice)) {
+            theme[key] = choice;
+        }
     }
 
-    if (Number.isInteger(input.h1)) {
-        theme.h1 = clamp(input.h1 as number, H1_RANGE);
+    for (const [key, range] of Object.entries(RANGES) as [
+        NumberKey,
+        readonly [number, number],
+    ][]) {
+        if (Number.isInteger(input[key])) {
+            theme[key] = clamp(input[key] as number, range);
+        }
     }
 
     return theme;
@@ -133,8 +210,91 @@ export function themeVariables(theme: WebsiteTheme): Record<string, string> {
     vars['--tp-sans'] = `'${theme.body}','Noto Sans Thai',system-ui,sans-serif`;
     vars['--tp-radius'] = `${theme.radius}px`;
     vars['--tp-h1-size'] = `${theme.h1}px`;
+    Object.assign(vars, themeEffects(theme).variables);
 
     return vars;
+}
+
+function rgba(hex: string, percent: number): string {
+    const [red, green, blue] = [1, 3, 5].map((index) =>
+        parseInt(hex.slice(index, index + 2), 16),
+    );
+
+    return `rgba(${red},${green},${blue},${percent / 100})`;
+}
+
+/**
+ * Heading effects: <html> attributes that switch each effect on and the CSS
+ * variables that hold its look. Mirrors WebsiteTheme::effects() on the server.
+ */
+export function themeEffects(theme: WebsiteTheme): {
+    attributes: Record<string, string>;
+    variables: Record<string, string>;
+} {
+    const attributes: Record<string, string> = {
+        'data-fx-scope': theme.fxScope,
+    };
+    const variables: Record<string, string> = {};
+
+    if (theme.fxStroke > 0) {
+        attributes['data-fx-stroke'] = '';
+        variables['--tp-fx-stroke'] =
+            `${theme.fxStroke}px ${theme.fxStrokeColor}`;
+    }
+
+    const shadows: string[] = [];
+
+    if (theme.fxBevel > 0) {
+        shadows.push('-1px -1px 0 rgba(255,255,255,0.35)');
+
+        for (let i = 1; i <= theme.fxBevel; i++) {
+            shadows.push(`0 ${i}px 0 ${theme.fxBevelColor}`);
+        }
+    }
+
+    const color = theme.fxShadowColor;
+    const strength = theme.fxShadowStrength;
+
+    if (theme.fxShadow === 'auto' && theme.fxBevel > 0) {
+        shadows.push('0 2px 12px rgba(0,0,0,0.6)');
+    } else if (theme.fxShadow === 'soft') {
+        shadows.push(
+            `0 2px ${4 + Math.round(strength * 0.2)}px ${rgba(color, 35 + Math.round(strength * 0.6))}`,
+        );
+    } else if (theme.fxShadow === 'hard') {
+        const offset = 1 + Math.round(strength / 20);
+        shadows.push(`${offset}px ${offset}px 0 ${color}`);
+    } else if (theme.fxShadow === 'long') {
+        const steps = 2 + Math.round(strength / 10);
+
+        for (let i = 1; i <= steps; i++) {
+            shadows.push(`${i}px ${i}px 0 ${color}`);
+        }
+    } else if (theme.fxShadow === 'glow') {
+        shadows.push(`0 0 ${6 + Math.round(strength * 0.3)}px ${color}`);
+        shadows.push(`0 0 ${2 + Math.round(strength * 0.1)}px ${color}`);
+    }
+
+    if (shadows.length > 0 || theme.fxShadow === 'none') {
+        attributes['data-fx-shadow'] = '';
+        variables['--tp-fx-shadow'] =
+            shadows.length > 0 ? shadows.join(',') : 'none';
+    }
+
+    if (theme.fxPlate !== 'none') {
+        attributes['data-fx-plate'] = theme.fxPlate;
+        variables['--tp-fx-plate'] = rgba(
+            theme.fxPlateColor,
+            theme.fxPlateOpacity,
+        );
+    }
+
+    if (theme.fxSpacing !== 0) {
+        attributes['data-fx-spacing'] = '';
+        variables['--tp-fx-spacing'] = `${theme.fxSpacing / 100}em`;
+    }
+
+    return { attributes, variables };
 }
 
 /** The same CSS the server prints into the page, for "Copy CSS". */
@@ -143,8 +303,11 @@ export function themeCss(theme: WebsiteTheme): string {
         .map(([name, value]) => `    ${name}: ${value};`)
         .join('\n');
     const mobile = Math.round(theme.h1 * 0.7);
+    const attributes = Object.entries(themeEffects(theme).attributes)
+        .map(([name, value]) => (value === '' ? name : `${name}="${value}"`))
+        .join(' ');
 
-    return `:root,\n.v2-tp {\n${body}\n}\n@media (max-width: 760px) {\n    :root,\n    .v2-tp {\n        --tp-h1-size: ${mobile}px;\n    }\n}\n`;
+    return `/* <html ${attributes}> */\n:root,\n.v2-tp {\n${body}\n}\n@media (max-width: 760px) {\n    :root,\n    .v2-tp {\n        --tp-h1-size: ${mobile}px;\n    }\n}\n`;
 }
 
 const slug = (font: string) => font.toLowerCase().replace(/ /g, '-');

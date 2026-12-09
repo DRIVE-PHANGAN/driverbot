@@ -39,21 +39,43 @@ class WebsiteTheme
 
     public const H1 = [44, 104];
 
+    /** Heading effect colours (not page colours, so they get no --tp-* variable of their own). */
+    public const FX_COLORS = ['fxStrokeColor', 'fxShadowColor', 'fxBevelColor', 'fxPlateColor'];
+
+    /** @var array<string, list<string>> heading effect => allowed values */
+    public const FX_CHOICES = [
+        'fxScope' => ['h1', 'all'],
+        'fxShadow' => ['auto', 'none', 'soft', 'hard', 'long', 'glow'],
+        'fxPlate' => ['none', 'solid', 'glass'],
+    ];
+
+    /** @var array<string, array{int, int}> whole-number settings => [min, max] */
+    public const RANGES = [
+        'radius' => self::RADIUS, 'h1' => self::H1,
+        'fxStroke' => [0, 6], 'fxShadowStrength' => [0, 100], 'fxBevel' => [0, 10],
+        'fxPlateOpacity' => [0, 100], 'fxSpacing' => [-4, 20],
+    ];
+
     public const DEFAULTS = [
         'bg' => '#0A0E18', 'band' => '#0D1220', 'card' => '#121828',
         'text' => '#F4F1EA', 'soft' => '#D9DCE6', 'muted' => '#A9B0C2',
         'accent' => '#FF7A1A', 'accentHi' => '#FF9440', 'onAccent' => '#1A0C00',
         'display' => 'Anton', 'body' => 'Manrope', 'radius' => 20, 'h1' => 76,
+        'fxScope' => 'h1', 'fxStroke' => 0, 'fxStrokeColor' => '#0A0E18',
+        'fxShadow' => 'auto', 'fxShadowColor' => '#000000', 'fxShadowStrength' => 60,
+        'fxBevel' => 0, 'fxBevelColor' => '#7A2E00',
+        'fxPlate' => 'none', 'fxPlateColor' => '#0A0E18', 'fxPlateOpacity' => 60,
+        'fxSpacing' => 0,
     ];
 
     /** Built-in starting points shown in the admin panel. */
     public const PRESETS = [
         'Drive Phangan' => self::DEFAULTS,
-        'Sunset' => ['bg' => '#140B0D', 'band' => '#1C1013', 'card' => '#25151B', 'text' => '#FFF3EA', 'soft' => '#F1DBD1', 'muted' => '#C7A69B', 'accent' => '#FF5E3A', 'accentHi' => '#FF8060', 'onAccent' => '#1F0500', 'display' => 'Oswald', 'body' => 'Rubik', 'radius' => 16, 'h1' => 76],
-        'Ocean' => ['bg' => '#06121A', 'band' => '#0A1A24', 'card' => '#0F2330', 'text' => '#EAF6FA', 'soft' => '#CFE6EE', 'muted' => '#8FB0BE', 'accent' => '#22CDBF', 'accentHi' => '#5EE0D5', 'onAccent' => '#00201D', 'display' => 'Unbounded', 'body' => 'Inter', 'radius' => 24, 'h1' => 64],
-        'Jungle' => ['bg' => '#0A120C', 'band' => '#0F1A12', 'card' => '#142319', 'text' => '#F0F5EC', 'soft' => '#D6E3D0', 'muted' => '#9DB297', 'accent' => '#F2B33D', 'accentHi' => '#F7C766', 'onAccent' => '#1E1400', 'display' => 'Russo One', 'body' => 'Golos Text', 'radius' => 14, 'h1' => 68],
-        'Light' => ['bg' => '#F7F4EE', 'band' => '#EEE8DE', 'card' => '#FFFFFF', 'text' => '#15171D', 'soft' => '#30343E', 'muted' => '#666B78', 'accent' => '#EE6A0E', 'accentHi' => '#FF8A33', 'onAccent' => '#FFFFFF', 'display' => 'Anton', 'body' => 'Manrope', 'radius' => 20, 'h1' => 72],
-        'Minimal' => ['bg' => '#0E0F11', 'band' => '#141518', 'card' => '#1A1C20', 'text' => '#F2F2F2', 'soft' => '#D4D4D6', 'muted' => '#9A9BA0', 'accent' => '#FF7A1A', 'accentHi' => '#FF9440', 'onAccent' => '#1A0C00', 'display' => 'Montserrat', 'body' => 'Inter', 'radius' => 10, 'h1' => 60],
+        'Sunset' => [...self::DEFAULTS, 'bg' => '#140B0D', 'band' => '#1C1013', 'card' => '#25151B', 'text' => '#FFF3EA', 'soft' => '#F1DBD1', 'muted' => '#C7A69B', 'accent' => '#FF5E3A', 'accentHi' => '#FF8060', 'onAccent' => '#1F0500', 'display' => 'Oswald', 'body' => 'Rubik', 'radius' => 16, 'h1' => 76],
+        'Ocean' => [...self::DEFAULTS, 'bg' => '#06121A', 'band' => '#0A1A24', 'card' => '#0F2330', 'text' => '#EAF6FA', 'soft' => '#CFE6EE', 'muted' => '#8FB0BE', 'accent' => '#22CDBF', 'accentHi' => '#5EE0D5', 'onAccent' => '#00201D', 'display' => 'Unbounded', 'body' => 'Inter', 'radius' => 24, 'h1' => 64],
+        'Jungle' => [...self::DEFAULTS, 'bg' => '#0A120C', 'band' => '#0F1A12', 'card' => '#142319', 'text' => '#F0F5EC', 'soft' => '#D6E3D0', 'muted' => '#9DB297', 'accent' => '#F2B33D', 'accentHi' => '#F7C766', 'onAccent' => '#1E1400', 'display' => 'Russo One', 'body' => 'Golos Text', 'radius' => 14, 'h1' => 68],
+        'Light' => [...self::DEFAULTS, 'bg' => '#F7F4EE', 'band' => '#EEE8DE', 'card' => '#FFFFFF', 'text' => '#15171D', 'soft' => '#30343E', 'muted' => '#666B78', 'accent' => '#EE6A0E', 'accentHi' => '#FF8A33', 'onAccent' => '#FFFFFF', 'display' => 'Anton', 'body' => 'Manrope', 'radius' => 20, 'h1' => 72],
+        'Minimal' => [...self::DEFAULTS, 'bg' => '#0E0F11', 'band' => '#141518', 'card' => '#1A1C20', 'text' => '#F2F2F2', 'soft' => '#D4D4D6', 'muted' => '#9A9BA0', 'accent' => '#FF7A1A', 'accentHi' => '#FF9440', 'onAccent' => '#1A0C00', 'display' => 'Montserrat', 'body' => 'Inter', 'radius' => 10, 'h1' => 60],
     ];
 
     public const PRESET_LIMIT = 50;
@@ -71,13 +93,17 @@ class WebsiteTheme
     public static function rules(string $prefix = 'theme'): array
     {
         $rules = [$prefix => ['required', 'array:'.implode(',', array_keys(self::DEFAULTS))]];
-        foreach (array_keys(self::COLORS) as $key) {
+        foreach ([...array_keys(self::COLORS), ...self::FX_COLORS] as $key) {
             $rules["$prefix.$key"] = ['required', 'string', 'regex:/\A#[0-9a-fA-F]{6}\z/'];
         }
         $rules["$prefix.display"] = ['required', 'string', 'in:'.implode(',', array_keys(self::DISPLAY_FONTS))];
         $rules["$prefix.body"] = ['required', 'string', 'in:'.implode(',', self::BODY_FONTS)];
-        $rules["$prefix.radius"] = ['required', 'integer', 'between:'.self::RADIUS[0].','.self::RADIUS[1]];
-        $rules["$prefix.h1"] = ['required', 'integer', 'between:'.self::H1[0].','.self::H1[1]];
+        foreach (self::FX_CHOICES as $key => $choices) {
+            $rules["$prefix.$key"] = ['required', 'string', 'in:'.implode(',', $choices)];
+        }
+        foreach (self::RANGES as $key => [$min, $max]) {
+            $rules["$prefix.$key"] = ['required', 'integer', "between:$min,$max"];
+        }
 
         return $rules;
     }
@@ -91,7 +117,7 @@ class WebsiteTheme
     public static function normalize(array $theme): array
     {
         $clean = self::DEFAULTS;
-        foreach (array_keys(self::COLORS) as $key) {
+        foreach ([...array_keys(self::COLORS), ...self::FX_COLORS] as $key) {
             if (is_string($theme[$key] ?? null) && preg_match('/\A#[0-9a-fA-F]{6}\z/', $theme[$key]) === 1) {
                 $clean[$key] = strtoupper($theme[$key]);
             }
@@ -102,7 +128,12 @@ class WebsiteTheme
         if (is_string($theme['body'] ?? null) && in_array($theme['body'], self::BODY_FONTS, true)) {
             $clean['body'] = $theme['body'];
         }
-        foreach (['radius' => self::RADIUS, 'h1' => self::H1] as $key => [$min, $max]) {
+        foreach (self::FX_CHOICES as $key => $choices) {
+            if (is_string($theme[$key] ?? null) && in_array($theme[$key], $choices, true)) {
+                $clean[$key] = $theme[$key];
+            }
+        }
+        foreach (self::RANGES as $key => [$min, $max]) {
             if (is_int($theme[$key] ?? null)) {
                 $clean[$key] = max($min, min($max, $theme[$key]));
             }
@@ -206,9 +237,105 @@ class WebsiteTheme
         $vars[] = "--tp-sans:'$body','Noto Sans Thai',system-ui,sans-serif";
         $vars[] = '--tp-radius:'.$theme['radius'].'px';
         $vars[] = '--tp-h1-size:'.$theme['h1'].'px';
+        foreach (self::effects($theme)['variables'] as $name => $value) {
+            $vars[] = "$name:$value";
+        }
         $mobile = (int) round((int) $theme['h1'] * 0.7);
 
         return ':root,.v2-tp{'.implode(';', $vars).'}@media (max-width:760px){:root,.v2-tp{--tp-h1-size:'.$mobile.'px}}';
+    }
+
+    /**
+     * Heading effects: <html> attributes that switch each effect on (website-v2.css) and the
+     * CSS variables that hold its look. resources/js/lib/websiteTheme.ts mirrors this.
+     *
+     * @param  array<string, string|int>  $theme
+     * @return array{attributes: array<string, string>, variables: array<string, string>}
+     */
+    public static function effects(array $theme): array
+    {
+        $theme = self::normalize($theme);
+        $attributes = ['data-fx-scope' => (string) $theme['fxScope']];
+        $variables = [];
+
+        $stroke = (int) $theme['fxStroke'];
+        if ($stroke > 0) {
+            $attributes['data-fx-stroke'] = '';
+            $variables['--tp-fx-stroke'] = $stroke.'px '.$theme['fxStrokeColor'];
+        }
+
+        $shadows = [];
+        $bevel = (int) $theme['fxBevel'];
+        if ($bevel > 0) {
+            $shadows[] = '-1px -1px 0 rgba(255,255,255,0.35)';
+            for ($i = 1; $i <= $bevel; $i++) {
+                $shadows[] = "0 {$i}px 0 ".$theme['fxBevelColor'];
+            }
+        }
+        $color = (string) $theme['fxShadowColor'];
+        $strength = (int) $theme['fxShadowStrength'];
+        switch ($theme['fxShadow']) {
+            case 'auto':
+                if ($bevel > 0) {
+                    $shadows[] = '0 2px 12px rgba(0,0,0,0.6)';
+                }
+                break;
+            case 'soft':
+                $shadows[] = '0 2px '.(4 + (int) round($strength * 0.2)).'px '.self::rgba($color, 35 + (int) round($strength * 0.6));
+                break;
+            case 'hard':
+                $offset = 1 + (int) round($strength / 20);
+                $shadows[] = "{$offset}px {$offset}px 0 $color";
+                break;
+            case 'long':
+                for ($i = 1, $steps = 2 + (int) round($strength / 10); $i <= $steps; $i++) {
+                    $shadows[] = "{$i}px {$i}px 0 $color";
+                }
+                break;
+            case 'glow':
+                $shadows[] = '0 0 '.(6 + (int) round($strength * 0.3)).'px '.$color;
+                $shadows[] = '0 0 '.(2 + (int) round($strength * 0.1)).'px '.$color;
+                break;
+        }
+        if ($shadows !== [] || $theme['fxShadow'] === 'none') {
+            $attributes['data-fx-shadow'] = '';
+            $variables['--tp-fx-shadow'] = $shadows === [] ? 'none' : implode(',', $shadows);
+        }
+
+        if ($theme['fxPlate'] !== 'none') {
+            $attributes['data-fx-plate'] = (string) $theme['fxPlate'];
+            $variables['--tp-fx-plate'] = self::rgba((string) $theme['fxPlateColor'], (int) $theme['fxPlateOpacity']);
+        }
+
+        $spacing = (int) $theme['fxSpacing'];
+        if ($spacing !== 0) {
+            $attributes['data-fx-spacing'] = '';
+            $variables['--tp-fx-spacing'] = ($spacing / 100).'em';
+        }
+
+        return ['attributes' => $attributes, 'variables' => $variables];
+    }
+
+    /**
+     * <html> attributes for the heading effects, ready to print (values are fixed words).
+     *
+     * @param  array<string, string|int>  $theme
+     */
+    public static function htmlAttributes(array $theme): string
+    {
+        $html = '';
+        foreach (self::effects($theme)['attributes'] as $name => $value) {
+            $html .= ' '.$name.($value === '' ? '' : '="'.e($value).'"');
+        }
+
+        return $html;
+    }
+
+    private static function rgba(string $hex, int $percent): string
+    {
+        [$red, $green, $blue] = array_map('hexdec', str_split(substr($hex, 1), 2));
+
+        return "rgba($red,$green,$blue,".($percent / 100).')';
     }
 
     /**

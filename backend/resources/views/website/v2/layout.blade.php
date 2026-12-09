@@ -28,11 +28,12 @@
     $theme = app(\App\Domain\Website\WebsiteTheme::class)->current();
     $themeFonts = \App\Domain\Website\WebsiteTheme::fontsUrl($theme);
     $themeCss = \App\Domain\Website\WebsiteTheme::css($theme);
+    $themeAttributes = \App\Domain\Website\WebsiteTheme::htmlAttributes($theme);
     $previewOrigin = \App\Domain\Website\WebsiteThemePreview::requested(request()) ? \App\Domain\Website\WebsiteThemePreview::adminOrigin() : null;
     $footerImage = View::hasSection('v2-footer-image') ? trim(View::getSection('v2-footer-image')) : 'footer-road';
 @endphp
 <!DOCTYPE html>
-<html lang="{{ $locale }}">
+<html lang="{{ $locale }}"{!! $themeAttributes !!}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

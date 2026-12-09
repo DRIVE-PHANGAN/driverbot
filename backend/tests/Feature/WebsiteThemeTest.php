@@ -67,6 +67,29 @@ class WebsiteThemeTest extends TestCase
             ->assertSee('<meta name="theme-color" content="#140B0D">', false);
     }
 
+    public function test_heading_effects_are_printed_only_when_switched_on(): void
+    {
+        $this->get('/en')->assertOk()
+            ->assertSee('<html lang="en" data-fx-scope="h1">', false)
+            ->assertDontSee('--tp-fx-', false);
+
+        $effects = [...WebsiteTheme::DEFAULTS, 'fxScope' => 'all', 'fxStroke' => 2, 'fxStrokeColor' => '#112233',
+            'fxBevel' => 2, 'fxBevelColor' => '#7A2E00', 'fxShadow' => 'soft', 'fxShadowColor' => '#000000', 'fxShadowStrength' => 50,
+            'fxPlate' => 'glass', 'fxPlateColor' => '#0A0E18', 'fxPlateOpacity' => 60, 'fxSpacing' => 5];
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => $effects, 'revision' => 0])->assertSessionHasNoErrors();
+        auth()->logout();
+
+        $this->get('/en')->assertOk()
+            ->assertSee('<html lang="en" data-fx-scope="all" data-fx-stroke data-fx-shadow data-fx-plate="glass" data-fx-spacing>', false)
+            ->assertSee('--tp-fx-stroke:2px #112233', false)
+            ->assertSee('--tp-fx-shadow:-1px -1px 0 rgba(255,255,255,0.35),0 1px 0 #7A2E00,0 2px 0 #7A2E00,0 2px 14px rgba(0,0,0,0.65)', false)
+            ->assertSee('--tp-fx-plate:rgba(10,14,24,0.6)', false)
+            ->assertSee('--tp-fx-spacing:0.05em', false);
+
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...$effects, 'fxShadow' => 'neon', 'fxBevel' => 11], 'revision' => 1])
+            ->assertSessionHasErrors(['theme.fxShadow', 'theme.fxBevel']);
+    }
+
     public function test_stale_revision_and_bad_values_are_rejected(): void
     {
         $this->actingAs($this->owner);

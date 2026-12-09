@@ -3043,3 +3043,37 @@ body.design-v2 h1,
 body.design-v2 h2 {
     font-weight: var(--tp-display-weight);
 }
+
+/* 6. heading effects from the admin "Website design" panel.
+   WebsiteTheme::effects() puts data-fx-* on <html> only for effects that are switched on. */
+html[data-fx-stroke] :is(.v2-h1, .v2-tp-h1, body.design-v2 h1),
+html[data-fx-stroke][data-fx-scope='all']
+    :is(.v2-h2, .v2-about-title, .v2-reviews-band h2, body.design-v2 h2) {
+    -webkit-text-stroke: var(--tp-fx-stroke);
+    paint-order: stroke fill;
+}
+html[data-fx-shadow] :is(.v2-h1, .v2-tp-h1, body.design-v2 h1),
+html[data-fx-shadow][data-fx-scope='all']
+    :is(.v2-h2, .v2-about-title, .v2-reviews-band h2, body.design-v2 h2) {
+    text-shadow: var(--tp-fx-shadow);
+}
+html[data-fx-spacing] :is(.v2-h1, .v2-tp-h1, body.design-v2 h1),
+html[data-fx-spacing][data-fx-scope='all']
+    :is(.v2-h2, .v2-about-title, .v2-reviews-band h2, body.design-v2 h2) {
+    letter-spacing: var(--tp-fx-spacing);
+}
+html[data-fx-plate] :is(.v2-h1, .v2-tp-h1, body.design-v2 h1),
+html[data-fx-plate][data-fx-scope='all']
+    :is(.v2-h2, .v2-about-title, .v2-reviews-band h2, body.design-v2 h2) {
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.08em 0.28em 0.12em;
+    border-radius: min(var(--tp-radius), 18px);
+    background: var(--tp-fx-plate);
+}
+html[data-fx-plate='glass'] :is(.v2-h1, .v2-tp-h1, body.design-v2 h1),
+html[data-fx-plate='glass'][data-fx-scope='all']
+    :is(.v2-h2, .v2-about-title, .v2-reviews-band h2, body.design-v2 h2) {
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
