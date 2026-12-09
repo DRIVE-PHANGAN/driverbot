@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import { ImagePlus, Trash2 } from '@lucide/vue';
-import { ref } from 'vue';
+import { Trash2 } from '@lucide/vue';
+import FileDropZone from '@/components/FileDropZone.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useLocale } from '@/composables/useLocale';
 
 const props = defineProps<{
@@ -13,26 +11,32 @@ const props = defineProps<{
     iconUrl: string | null;
 }>();
 
-const fileInput = ref<HTMLInputElement | null>(null);
 const { t } = useLocale();
 const form = useForm<{ icon: File | null }>({ icon: null });
 
-function selectFile(event: Event): void {
-    form.icon = (event.target as HTMLInputElement).files?.[0] ?? null;
-}
+function upload(files: File[]): void {
+    const file = files[0];
 
-function upload(): void {
+    if (!file || form.processing) {
+        return;
+    }
+
+    form.icon = file;
     form.post(`/vehicles/${props.vehicleId}/icon`, {
         forceFormData: true,
         preserveScroll: true,
-        onSuccess: () => {
-            form.reset();
-
-            if (fileInput.value) {
-                fileInput.value.value = '';
-            }
-        },
+        onSuccess: () => form.reset(),
     });
+}
+
+function dropOnPreview(event: DragEvent): void {
+    const file = Array.from(event.dataTransfer?.files ?? []).find((item) =>
+        ['image/jpeg', 'image/png', 'image/webp'].includes(item.type),
+    );
+
+    if (file) {
+        upload([file]);
+    }
 }
 
 function remove(): void {
@@ -54,9 +58,12 @@ function remove(): void {
             {{ t('Shown in the bookings list only. Customers never see it.') }}
         </p>
 
-        <div class="mt-5 flex flex-wrap items-end gap-4">
+        <div class="mt-5 flex flex-wrap items-stretch gap-4">
             <div
-                class="flex h-24 w-36 items-center justify-center rounded-md border bg-muted/40"
+                class="flex h-24 w-36 shrink-0 items-center justify-center rounded-md border bg-muted/40"
+                data-vehicle-icon-preview
+                @dragover.prevent
+                @drop.prevent="dropOnPreview"
             >
                 <img
                     v-if="iconUrl"
@@ -69,33 +76,20 @@ function remove(): void {
                     t('No icon yet.')
                 }}</span>
             </div>
-            <form
-                class="flex flex-1 flex-wrap items-end gap-3"
-                @submit.prevent="upload"
-            >
-                <div class="min-w-56 flex-1">
-                    <Label for="vehicle_icon">{{ t('Image') }}</Label>
-                    <Input
-                        id="vehicle_icon"
-                        ref="fileInput"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        class="mt-2"
-                        @change="selectFile"
-                    />
-                    <InputError class="mt-1" :message="form.errors.icon" />
-                </div>
-                <Button type="submit" :disabled="!form.icon || form.processing"
-                    ><ImagePlus />{{ t('Upload') }}</Button
-                >
-                <Button
-                    v-if="iconUrl"
-                    type="button"
-                    variant="outline"
-                    @click="remove"
+            <div class="min-w-56 flex-1">
+                <FileDropZone
+                    id="vehicle_icon"
+                    :busy="form.processing"
+                    :hint="t('A new icon replaces the current one.')"
+                    @files="upload"
+                />
+                <InputError class="mt-1" :message="form.errors.icon" />
+            </div>
+            <div v-if="iconUrl" class="flex items-end">
+                <Button type="button" variant="outline" @click="remove"
                     ><Trash2 />{{ t('Delete icon') }}</Button
                 >
-            </form>
+            </div>
         </div>
     </section>
 </template>

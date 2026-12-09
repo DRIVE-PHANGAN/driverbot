@@ -11,13 +11,12 @@ import {
     Trash2,
     UserRound,
 } from '@lucide/vue';
-import { ref } from 'vue';
 import AdminPagination from '@/components/AdminPagination.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import BookingStatusBadge from '@/components/bookings/BookingStatusBadge.vue';
+import FileDropZone from '@/components/FileDropZone.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate, formatMoney, shortBookingId } from '@/lib/bookings';
@@ -32,29 +31,17 @@ defineOptions({
     layout: { breadcrumbs: [{ title: 'Customers', href: '/customers' }] },
 });
 
-const fileInput = ref<HTMLInputElement | null>(null);
 const documentForm = useForm<{ document: File | null; type: string }>({
     document: null,
     type: 'passport',
 });
 const { t } = useLocale();
 
-function selectFile(event: Event): void {
-    documentForm.document =
-        (event.target as HTMLInputElement).files?.[0] ?? null;
-}
-
 function uploadDocument(): void {
     documentForm.post(`/customers/${props.customer.id}/documents`, {
         forceFormData: true,
         preserveScroll: true,
-        onSuccess: () => {
-            documentForm.reset();
-
-            if (fileInput.value) {
-                fileInput.value.value = '';
-            }
-        },
+        onSuccess: () => documentForm.reset(),
     });
 }
 
@@ -215,13 +202,13 @@ function fileSize(bytes: number | null): string {
                     </div>
                     <div>
                         <Label for="customer_document">{{ t('File') }}</Label
-                        ><Input
+                        ><FileDropZone
                             id="customer_document"
-                            ref="fileInput"
-                            type="file"
-                            accept="application/pdf,image/jpeg,image/png,image/webp"
                             class="mt-2"
-                            @change="selectFile"
+                            accept="application/pdf,image/jpeg,image/png,image/webp"
+                            :busy="documentForm.processing"
+                            :selected="documentForm.document?.name ?? null"
+                            @files="documentForm.document = $event[0] ?? null"
                         /><InputError
                             class="mt-1"
                             :message="documentForm.errors.document"
