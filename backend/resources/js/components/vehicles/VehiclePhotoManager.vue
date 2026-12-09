@@ -4,12 +4,12 @@ import {
     ArrowDown,
     ArrowUp,
     ExternalLink,
-    ImagePlus,
     Save,
     Star,
     Trash2,
 } from '@lucide/vue';
 import { ref, watch } from 'vue';
+import FileDropZone from '@/components/FileDropZone.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,7 +28,6 @@ const primaryId = ref<number | null>(
         props.photos[0]?.id ??
         null,
 );
-const fileInput = ref<HTMLInputElement | null>(null);
 const { t } = useLocale();
 
 watch(
@@ -42,10 +41,10 @@ watch(
     },
 );
 
-const uploadForm = useForm<{ photo: File | null; alt_text: string }>({
-    photo: null,
-    alt_text: '',
-});
+const altText = ref('');
+const uploading = ref(false);
+const progress = ref('');
+const uploadErrors = ref<string[]>([]);
 const arrangeForm = useForm<{
     ordered_ids: number[];
     primary_id: number | null;
@@ -54,23 +53,52 @@ const arrangeForm = useForm<{
     primary_id: primaryId.value,
 });
 
-function selectFile(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    uploadForm.photo = input.files?.[0] ?? null;
+function uploadOne(file: File): Promise<string | null> {
+    return new Promise((resolve) => {
+        let failure: string | null = null;
+        router.post(
+            `/vehicles/${props.vehicleId}/photos`,
+            { photo: file, alt_text: altText.value },
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                preserveState: true,
+                onError: (errors) => {
+                    failure = `${file.name}: ${Object.values(errors).join(' ')}`;
+                },
+                onFinish: () => resolve(failure),
+            },
+        );
+    });
 }
 
-function upload(): void {
-    uploadForm.post(`/vehicles/${props.vehicleId}/photos`, {
-        forceFormData: true,
-        preserveScroll: true,
-        onSuccess: () => {
-            uploadForm.reset();
+// Files are sent one by one, the same way as uploading them separately.
+async function upload(files: File[]): Promise<void> {
+    if (uploading.value || !files.length) {
+        return;
+    }
 
-            if (fileInput.value) {
-                fileInput.value.value = '';
-            }
-        },
-    });
+    uploading.value = true;
+    uploadErrors.value = [];
+
+    for (const [index, file] of files.entries()) {
+        progress.value = t(':current of :total', {
+            current: index + 1,
+            total: files.length,
+        });
+        const failure = await uploadOne(file);
+
+        if (failure) {
+            uploadErrors.value.push(failure);
+        }
+    }
+
+    uploading.value = false;
+    progress.value = '';
+
+    if (!uploadErrors.value.length) {
+        altText.value = '';
+    }
 }
 
 function move(index: number, direction: -1 | 1): void {
@@ -124,40 +152,32 @@ function remove(photo: VehiclePhoto): void {
             </p>
         </div>
 
-        <form
-            class="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
-            @submit.prevent="upload"
-        >
-            <div>
-                <Label for="vehicle_photo">{{ t('Image') }}</Label>
-                <Input
-                    id="vehicle_photo"
-                    ref="fileInput"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    class="mt-2"
-                    @change="selectFile"
-                />
-                <InputError class="mt-1" :message="uploadForm.errors.photo" />
-            </div>
+        <div class="mt-5 grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <FileDropZone
+                id="vehicle_photo"
+                multiple
+                :busy="uploading"
+                :hint="progress || t('You can drop several photos at once.')"
+                @files="upload"
+            />
             <div>
                 <Label for="photo_alt">{{ t('Alt text') }}</Label>
                 <Input
                     id="photo_alt"
-                    v-model="uploadForm.alt_text"
+                    v-model="altText"
                     class="mt-2"
-                />
-                <InputError
-                    class="mt-1"
-                    :message="uploadForm.errors.alt_text"
+                    :disabled="uploading"
                 />
             </div>
-            <Button
-                type="submit"
-                :disabled="!uploadForm.photo || uploadForm.processing"
-                ><ImagePlus />{{ t('Upload') }}</Button
-            >
-        </form>
+        </div>
+        <p
+            v-for="error in uploadErrors"
+            :key="error"
+            role="alert"
+            class="mt-1 text-sm text-destructive"
+        >
+            {{ error }}
+        </p>
 
         <div
             v-if="ordered.length"

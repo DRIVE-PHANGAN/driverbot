@@ -216,6 +216,22 @@ const russianMessages: Record<string, string> = {
         'Показывается только в списке бронирований. Клиенты её не видят.',
     'No icon yet.': 'Иконки пока нет.',
     'Delete icon': 'Удалить иконку',
+    'A new icon replaces the current one.': 'Новая иконка заменит текущую.',
+    'Drop an image here or click to choose':
+        'Перетащите картинку сюда или нажмите, чтобы выбрать',
+    'Drop images here or click to choose':
+        'Перетащите картинки сюда или нажмите, чтобы выбрать',
+    'Drop a file here or click to choose':
+        'Перетащите файл сюда или нажмите, чтобы выбрать',
+    'You can drop several photos at once.':
+        'Можно перетащить несколько фото сразу.',
+    'Uploading…': 'Загрузка…',
+    ':current of :total': ':current из :total',
+    'Selected: :name': 'Выбрано: :name',
+    'Only JPG, PNG or WebP images can be uploaded.':
+        'Можно загрузить только картинки JPG, PNG или WebP.',
+    'Only PDF, JPG, PNG or WebP files can be uploaded.':
+        'Можно загрузить только файлы PDF, JPG, PNG или WebP.',
     'Delete this icon from the vehicle?': 'Удалить иконку у этого транспорта?',
     'Icon uploaded.': 'Иконка загружена.',
     'Icon deleted.': 'Иконка удалена.',

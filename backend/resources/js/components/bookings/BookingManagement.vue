@@ -24,6 +24,7 @@ import {
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AdminSelect from '@/components/AdminSelect.vue';
+import FileDropZone from '@/components/FileDropZone.vue';
 import RentalPolicyOverride from '@/components/bookings/RentalPolicyOverride.vue';
 import BookingVehiclePhotos from '@/components/bookings/BookingVehiclePhotos.vue';
 import BookingContacts from '@/components/bookings/BookingContacts.vue';
@@ -203,7 +204,6 @@ const noteForm = useForm({
 });
 const cancelForm = useForm({ reason: '' });
 const noShowForm = useForm({ reason: '' });
-const documentInput = ref<HTMLInputElement | null>(null);
 const documentForm = useForm<{ document: File | null; type: string }>({
     document: null,
     type: 'passport',
@@ -376,22 +376,11 @@ function withReturnTo(path: string): string {
     return `${path}?${new URLSearchParams({ return_to: props.return_to })}`;
 }
 
-function selectDocument(event: Event): void {
-    documentForm.document =
-        (event.target as HTMLInputElement).files?.[0] ?? null;
-}
-
 function uploadDocument(): void {
     documentForm.post(`/bookings/${props.booking.public_id}/documents`, {
         forceFormData: true,
         preserveScroll: true,
-        onSuccess: () => {
-            documentForm.reset();
-
-            if (documentInput.value) {
-                documentInput.value.value = '';
-            }
-        },
+        onSuccess: () => documentForm.reset(),
     });
 }
 
@@ -1091,11 +1080,12 @@ function deleteDocument(id: number): void {
                                 { value: 'other', label: t('Other') },
                             ]"
                         />
-                        <Input
-                            ref="documentInput"
-                            type="file"
+                        <FileDropZone
+                            id="booking_document"
                             accept="application/pdf,image/jpeg,image/png,image/webp"
-                            @change="selectDocument"
+                            :busy="documentForm.processing"
+                            :selected="documentForm.document?.name ?? null"
+                            @files="documentForm.document = $event[0] ?? null"
                         />
                         <InputError :message="documentForm.errors.document" />
                         <Button
