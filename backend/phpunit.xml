@@ -32,6 +32,7 @@
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
         <env name="GOOGLE_CALENDAR_PICKUP_ID" value="test-pickup-calendar"/>
+        <env name="WEBSITE_DESIGN" value="classic"/>
         <env name="GOOGLE_CALENDAR_RETURN_ID" value="test-return-calendar"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>

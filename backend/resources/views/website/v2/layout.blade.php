@@ -1,0 +1,109 @@
+{{-- New public design (WEBSITE_DESIGN=v2): same pages and data as the classic layout, new header and footer. --}}
+@php
+    $t = fn ($key, $replace = []) => __('website.'.$key, $replace, $locale);
+    $v = fn ($key, $replace = []) => __('website_v2.'.$key, $replace, $locale);
+    $navLink = fn ($key) => $navigation[$key] ?? match ($key) {
+        'how-it-works' => route('website.how-it-works', ['locale' => $locale]),
+        'island-guide' => route('website.island-guide', ['locale' => $locale]),
+        default => $navigation['home'],
+    };
+    $v2Nav = [
+        'home' => $v('nav_home'),
+        'scooters' => $v('nav_scooters'),
+        'cars' => $v('nav_cars'),
+        'island-guide' => $v('nav_guide'),
+        'terms' => $v('nav_how'),
+        'contact' => $v('nav_contact'),
+    ];
+    $currentUrl = request()->url();
+    $languageNames = ['en' => ['EN', 'English'], 'ru' => ['RU', 'Русский'], 'uk' => ['UA', 'Українська']];
+    $customerAuth = $website['customer_auth'] ?? [];
+    $analytics = app(\App\Domain\Website\WebsiteAnalytics::class)->configuration(request());
+    $sourcePage = View::hasSection('source-page') ? trim(View::getSection('source-page')) : '';
+    $bodyClasses = array_filter([
+        'design-v2',
+        $sourcePage !== '' ? 'source-page source-page-'.$sourcePage : null,
+        View::hasSection('v2-body-class') ? trim(View::getSection('v2-body-class')) : null,
+    ]);
+    $footerImage = View::hasSection('v2-footer-image') ? trim(View::getSection('v2-footer-image')) : 'footer-road';
+@endphp
+<!DOCTYPE html>
+<html lang="{{ $locale }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0A0E18">
+    @include('website.partials.head-meta')
+    @vite(['resources/css/website.css', 'resources/css/website-v2.css', 'resources/js/website/app.ts', 'resources/js/website/v2.ts'])
+    @if ($analytics)
+        <script type="application/json" data-website-analytics nonce="{{ Vite::cspNonce() }}">{!! json_encode($analytics, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) !!}</script>
+    @endif
+</head>
+<body class="{{ implode(' ', $bodyClasses) }}" data-source-page="{{ $sourcePage }}" data-website data-design="v2" data-analytics-enabled="{{ $analytics ? 'true' : 'false' }}" data-locale="{{ $locale }}" data-today-date="{{ $website['today_date'] ?? '' }}" data-earliest-pickup-date="{{ $website['earliest_pickup_date'] ?? '' }}">
+    <a class="skip-link" href="#main">{{ $t('skip') }}</a>
+    @if ($website['demo'])<div class="demo-notice" role="note">{{ $t('demo') }}</div>@endif
+    <header class="v2-scope v2-hdr" data-v2-header>
+        <div class="v2-wrap">
+            <a class="v2-brand" href="{{ $navigation['home'] }}" aria-label="{{ $website['name'] }}"><span class="v2-brand-mark"><img src="/website/images/v2/logo-mark.webp" alt="" width="58" height="58"></span><img class="v2-brand-word" src="/website/images/v2/brand-word-2026.webp" alt="Drive Phangan" width="123" height="46"></a>
+            <nav class="v2-nav" aria-label="{{ $v('menu') }}">
+                @foreach ($v2Nav as $key => $label)
+                    <a href="{{ $navLink($key) }}" @if($currentUrl === $navLink($key)) aria-current="page" @endif>{{ $label }}</a>
+                @endforeach
+            </nav>
+            <div class="v2-langs" data-v2-langs>
+                <button type="button" class="v2-lang-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="v2-lang-menu" aria-label="{{ $v('language') }}" data-v2-lang-toggle><svg class="v2-lang-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span>{{ $languageNames[$locale][0] ?? strtoupper($locale) }}</span><svg class="v2-lang-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                <nav class="v2-lang-menu" id="v2-lang-menu" aria-label="{{ $t('language') }}" hidden>
+                    @foreach ($languages as $language)
+                        <a lang="{{ $language['locale'] }}" hreflang="{{ $language['locale'] }}" href="{{ $language['url'] }}" @if($language['locale'] === $locale) aria-current="true" @endif><b>{{ $languageNames[$language['locale']][0] ?? $language['locale'] }}</b><span>{{ $languageNames[$language['locale']][1] ?? $language['locale'] }}</span><svg class="v2-lang-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg></a>
+                    @endforeach
+                </nav>
+            </div>
+            @if($customerAuth['enabled'] ?? false)
+                <a class="v2-btn v2-btn--glass v2-hdr-account" href="{{ ($customerAuth['authenticated'] ?? false) ? $customerAuth['account_url'] : $customerAuth['login_url'] }}">{{ $v(($customerAuth['authenticated'] ?? false) ? 'account' : 'login') }}</a>
+            @endif
+            <a class="v2-btn v2-btn--primary" href="{{ $navigation['contact'] }}">{{ $v('talk') }}</a>
+            <button type="button" class="v2-menu-btn" aria-controls="v2-mnav" aria-expanded="false" aria-label="{{ $v('menu') }}" data-v2-menu-toggle><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        </div>
+    </header>
+    <nav class="v2-scope v2-mnav" id="v2-mnav" aria-label="{{ $v('menu') }}" hidden>
+        @foreach ($v2Nav as $key => $label)
+            <a href="{{ $navLink($key) }}" @if($currentUrl === $navLink($key)) aria-current="page" @endif>{{ $label }}</a>
+        @endforeach
+        @if($customerAuth['enabled'] ?? false)
+            <a href="{{ ($customerAuth['authenticated'] ?? false) ? $customerAuth['account_url'] : $customerAuth['login_url'] }}">{{ $v(($customerAuth['authenticated'] ?? false) ? 'account' : 'login') }}</a>
+        @endif
+    </nav>
+    <main id="main" class="v2-page">@yield('content')</main>
+    <footer class="v2-scope v2-ftr">
+        <picture><source media="(max-width:760px)" srcset="/website/images/v2/{{ $footerImage }}-mobile.webp"><img class="v2-ftr-bg" src="/website/images/v2/{{ $footerImage }}.webp" alt="" loading="lazy"></picture>
+        <div class="v2-wrap">
+            <div class="v2-ftr-cta">
+                <div class="v2-cta-text">
+                    <p class="v2-kicker">{{ $v('cta_k') }}</p>
+                    <h2 class="v2-h2"><span class="v2-cta-line">{{ $v('cta_h1') }}</span><br><span>{{ $v('cta_h2') }}</span></h2>
+                    <div class="v2-btns v2-cta-btns">
+                        <a class="v2-btn v2-btn--glass" href="{{ $navigation['cars'] }}"><span>{{ $v('cta_cars') }}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+                        <a class="v2-btn v2-btn--glass" href="{{ $navigation['scooters'] }}"><span>{{ $v('cta_scooters') }}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="v2-ftr-bar"><div class="v2-wrap">
+            <div class="v2-ftr-grid">
+                <a class="v2-brand" href="{{ $navigation['home'] }}" aria-label="{{ $website['name'] }}"><span class="v2-brand-mark"><img src="/website/images/v2/logo-mark.webp" alt="" width="58" height="58" loading="lazy"></span><img class="v2-brand-word" src="/website/images/v2/brand-word-2026.webp" alt="Drive Phangan" width="123" height="46" loading="lazy"></a>
+                <nav aria-label="{{ $t('menu') }}">
+                    @foreach ($v2Nav as $key => $label)
+                        <a href="{{ $navLink($key) }}">{{ $label }}</a>
+                    @endforeach
+                </nav>
+                <address>{{ $website['business']['address'] ?? '' ?: '30/16, Tambon Ban Tai, Koh Phangan, Surat Thani 84280' }}</address>
+            </div>
+            <div class="v2-ftr-bottom">
+                <span>© {{ date('Y') }} {{ $website['business']['legal_name'] ?? '' ?: 'Drive Phangan' }}</span>
+                <span class="v2-ftr-legal"><a href="{{ $navigation['terms'] }}">{{ $t('terms') }}</a> · <a href="{{ $navigation['privacy'] }}">{{ $t('privacy') }}</a></span>
+                @if(!empty($website['footer_note']))<span class="cms-plain-text">{{ $website['footer_note'] }}</span>@endif
+            </div>
+        </div></div>
+    </footer>
+</body>
+</html>

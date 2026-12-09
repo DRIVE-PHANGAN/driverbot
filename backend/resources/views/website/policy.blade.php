@@ -6,8 +6,16 @@
 @if($policy === 'contact')
 @section('source-page', 'contact')
 @endif
+@if(config('website.design') === 'v2' && empty($cms_page) && ($policy === 'contact' || !empty($rentalTermsPartial)))
+@section('v2-body-class', 'v2-page-'.$policy.' v2-has-page-bg')
+@endif
 @section('content')
-@if(!empty($cms_page))
+@if(config('website.design') === 'v2' && empty($cms_page) && $policy === 'contact')
+    <div class="v2-scope v2-page-bg" aria-hidden="true"><picture><source media="(max-width:760px)" srcset="/website/images/v2/hero-island-mobile.webp"><img src="/website/images/v2/hero-island.webp" alt="" fetchpriority="high"></picture></div>
+    <div class="v2-scope v2-contact">@include('website.v2.contact.'.$locale)</div>
+@elseif(config('website.design') === 'v2' && !empty($rentalTermsPartial))
+    @include('website.v2.terms')
+@elseif(!empty($cms_page))
     @include('website.partials.cms-blocks')
     @if($policy === 'contact' && !empty($contactForm['draft']))<div class="container section">@include('website.partials.contact-draft')</div>@endif
 @else

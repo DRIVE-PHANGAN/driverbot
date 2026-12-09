@@ -1,0 +1,333 @@
+// Behaviour of the new public design (WEBSITE_DESIGN=v2), ported from the owner's mockup.
+// Language switching is done by real links (/en, /ru, /uk), so there is no client-side dictionary.
+
+const WHATSAPP_URL = 'https://wa.me/66971819946';
+
+function setupLanguages(): void {
+    const box = document.querySelector<HTMLElement>('[data-v2-langs]');
+    const toggle = box?.querySelector<HTMLButtonElement>(
+        '[data-v2-lang-toggle]',
+    );
+    const menu = box?.querySelector<HTMLElement>('.v2-lang-menu');
+
+    if (!box || !toggle || !menu) {
+        return;
+    }
+
+    const open = (state: boolean) => {
+        menu.hidden = !state;
+        toggle.setAttribute('aria-expanded', String(state));
+    };
+    toggle.addEventListener('click', (event) => {
+        event.stopPropagation();
+        open(menu.hidden);
+    });
+    document.addEventListener('click', (event) => {
+        if (!(event.target instanceof Node) || !box.contains(event.target)) {
+            open(false);
+        }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !menu.hidden) {
+            open(false);
+            toggle.focus();
+        }
+    });
+}
+
+function setupMobileMenu(): void {
+    const header = document.querySelector<HTMLElement>('[data-v2-header]');
+    const button = document.querySelector<HTMLButtonElement>(
+        '[data-v2-menu-toggle]',
+    );
+    const menu = document.getElementById('v2-mnav');
+
+    if (!header || !button || !menu) {
+        return;
+    }
+
+    const place = () => {
+        menu.style.top = `${header.getBoundingClientRect().bottom + 8}px`;
+    };
+    const open = (state: boolean) => {
+        if (state) {
+            place();
+        }
+
+        menu.hidden = !state;
+        button.setAttribute('aria-expanded', String(state));
+    };
+    button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        open(menu.hidden);
+    });
+    menu.querySelectorAll('a').forEach((link) =>
+        link.addEventListener('click', () => open(false)),
+    );
+    document.addEventListener('click', (event) => {
+        if (
+            !menu.hidden &&
+            event.target instanceof Node &&
+            !menu.contains(event.target)
+        ) {
+            open(false);
+        }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !menu.hidden) {
+            open(false);
+            button.focus();
+        }
+    });
+    window.addEventListener(
+        'scroll',
+        () => {
+            if (!menu.hidden) {
+                place();
+            }
+        },
+        { passive: true },
+    );
+    window.addEventListener('resize', () => {
+        if (window.innerWidth > 1080) {
+            open(false);
+        }
+    });
+}
+
+// Phone: each slogan phrase fits on one line.
+function fitHeroTitle(): void {
+    const title = document.querySelector<HTMLElement>('.v2-hero .v2-h1');
+
+    if (!title) {
+        return;
+    }
+
+    title.style.fontSize = '';
+    const base = parseFloat(getComputedStyle(title).fontSize);
+    const width = title.clientWidth;
+    let widest = 0;
+    title.querySelectorAll('span').forEach((span) => {
+        const range = document.createRange();
+        range.selectNodeContents(span);
+        widest = Math.max(widest, range.getBoundingClientRect().width);
+    });
+
+    if (widest > 0) {
+        const limit = window.innerWidth > 760 ? base : 64;
+        title.style.fontSize = `${Math.min(limit, Math.floor(((base * width) / widest) * 0.98))}px`;
+    }
+}
+
+// Phone: footer menu and address stay on one line, shrinking the text if needed.
+function fitFooter(): void {
+    document
+        .querySelectorAll<HTMLElement>('.v2-ftr nav, .v2-ftr address')
+        .forEach((element) => {
+            element.style.fontSize = '';
+
+            if (window.innerWidth > 760) {
+                return;
+            }
+
+            let size = parseFloat(getComputedStyle(element).fontSize);
+
+            while (element.scrollWidth > element.clientWidth + 1 && size > 8) {
+                size -= 0.5;
+                element.style.fontSize = `${size}px`;
+            }
+        });
+}
+
+// Ride picker: touching a car or a scooter lights it up; a second tap opens its page.
+function setupRidePicker(): void {
+    const rides = document.querySelector<HTMLElement>('[data-v2-rides]');
+    const picker = rides?.querySelector<HTMLElement>('.v2-rp');
+
+    if (!rides || !picker) {
+        return;
+    }
+
+    const noHover = window.matchMedia('(hover: none)');
+    let litBeforeTouch: string | null = null;
+    const zoneAt = (touch: Touch): string | null => {
+        const element = document.elementFromPoint(touch.clientX, touch.clientY);
+        const zone = element?.closest<HTMLElement | SVGElement>('[data-zone]');
+
+        return zone && picker.contains(zone)
+            ? (zone.dataset.zone ?? null)
+            : null;
+    };
+    const light = (event: TouchEvent) => {
+        const zone = event.touches[0] ? zoneAt(event.touches[0]) : null;
+
+        if (zone) {
+            rides.dataset.active = zone;
+        }
+    };
+    picker.addEventListener(
+        'touchstart',
+        (event) => {
+            litBeforeTouch = rides.dataset.active ?? null;
+            light(event);
+        },
+        { passive: true },
+    );
+    picker.addEventListener('touchmove', light, { passive: true });
+    picker
+        .querySelectorAll<HTMLElement | SVGElement>('[data-zone]')
+        .forEach((link) =>
+            link.addEventListener('click', (event) => {
+                if (!noHover.matches) {
+                    return;
+                }
+
+                const zone = link.dataset.zone ?? null;
+
+                if (litBeforeTouch !== zone) {
+                    event.preventDefault();
+                    rides.dataset.active = zone ?? '';
+                    litBeforeTouch = zone;
+                }
+            }),
+        );
+    document.addEventListener('click', (event) => {
+        if (
+            !(event.target instanceof Element) ||
+            !event.target.closest('.v2-rp [data-zone]')
+        ) {
+            delete rides.dataset.active;
+        }
+    });
+}
+
+function copyText(text: string): Promise<boolean> {
+    try {
+        return navigator.clipboard.writeText(text).then(
+            () => true,
+            () => false,
+        );
+    } catch {
+        return Promise.resolve(false);
+    }
+}
+
+const flashTimers = new WeakMap<HTMLElement, number>();
+
+function flash(button: HTMLElement, ok: boolean): void {
+    if (!ok) {
+        return;
+    }
+
+    const label = button.dataset.label ?? button.innerHTML;
+    button.dataset.label = label;
+    button.classList.add('v2-is-done');
+    button.textContent = button.dataset.done ?? '';
+    window.clearTimeout(flashTimers.get(button));
+    flashTimers.set(
+        button,
+        window.setTimeout(() => {
+            button.innerHTML = label;
+            button.classList.remove('v2-is-done');
+        }, 2200),
+    );
+}
+
+// Contacts: open/closed badge in Koh Phangan time (Mon–Sat 10:00–18:00), copy buttons, message builder.
+function setupContacts(): void {
+    const statuses = document.querySelectorAll<HTMLElement>('[data-status]');
+    const hours = document.querySelectorAll<HTMLElement>('[data-hours] li');
+
+    if (statuses.length > 0 || hours.length > 0) {
+        const render = () => {
+            const now = new Date(Date.now() + 7 * 3600e3);
+            const day = now.getUTCDay();
+            const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
+            const workday = day >= 1 && day <= 6;
+            const open = workday && minute >= 600 && minute < 1080;
+            let key = 'open';
+
+            if (!open) {
+                key =
+                    workday && minute < 600
+                        ? 'today'
+                        : day >= 1 && day <= 5
+                          ? 'tomorrow'
+                          : 'monday';
+            }
+
+            statuses.forEach((element) => {
+                element.textContent = element.dataset[key] ?? '';
+                element.classList.toggle('v2-is-open', open);
+            });
+            hours.forEach((row) => {
+                const today = row.dataset.days === '0' ? day === 0 : workday;
+                row.classList.toggle('v2-tc-today', today);
+            });
+        };
+        render();
+        window.setInterval(render, 60e3);
+    }
+
+    document.querySelectorAll<HTMLElement>('[data-copy]').forEach((button) =>
+        button.addEventListener('click', () => {
+            void copyText(button.dataset.copy ?? '').then((ok) =>
+                flash(button, ok),
+            );
+        }),
+    );
+
+    document.querySelectorAll<HTMLElement>('[data-builder]').forEach((box) => {
+        const area = box.querySelector<HTMLTextAreaElement>('[data-msg-box]');
+        const whatsapp = box.querySelector<HTMLAnchorElement>('[data-wa]');
+        const telegram = box.querySelector<HTMLAnchorElement>('[data-tg]');
+        const topics = [
+            ...box.querySelectorAll<HTMLButtonElement>('.v2-tc-topic'),
+        ];
+
+        if (!area || !whatsapp || !telegram || topics.length === 0) {
+            return;
+        }
+
+        const sync = () => {
+            whatsapp.href = `${WHATSAPP_URL}?text=${encodeURIComponent(area.value.trim())}`;
+        };
+        const pick = (topic: HTMLButtonElement) => {
+            topics.forEach((item) =>
+                item.setAttribute('aria-pressed', String(item === topic)),
+            );
+            area.value = topic.dataset.msg ?? '';
+            sync();
+        };
+        topics.forEach((topic) =>
+            topic.addEventListener('click', () => pick(topic)),
+        );
+        area.addEventListener('input', sync);
+        // The link still opens Telegram; the text is copied so it can be pasted there.
+        telegram.addEventListener('click', () => {
+            void copyText(area.value.trim()).then((ok) => flash(telegram, ok));
+        });
+        pick(
+            topics.find(
+                (topic) => topic.getAttribute('aria-pressed') === 'true',
+            ) ?? topics[0],
+        );
+    });
+}
+
+if (document.body.dataset.design === 'v2') {
+    setupLanguages();
+    setupMobileMenu();
+    setupRidePicker();
+    setupContacts();
+    fitHeroTitle();
+    fitFooter();
+    window.addEventListener('resize', () => {
+        fitHeroTitle();
+        fitFooter();
+    });
+    void document.fonts?.ready.then(() => {
+        fitHeroTitle();
+        fitFooter();
+    });
+}

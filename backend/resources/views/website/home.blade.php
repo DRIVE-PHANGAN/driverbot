@@ -7,9 +7,12 @@
 @if(empty($cms_page) || ($cms_page['blocks'][0]['type'] ?? null) === 'hero')
 @section('source-header-overlay', 'yes')
 @endif
+@section('v2-footer-image', 'footer-viewpoint')
 @section('content')
 @if(!empty($cms_page))
     @include('website.partials.cms-blocks')
+@elseif(config('website.design') === 'v2')
+    @include('website.v2.home')
 @else
 <section class="home-hero" data-source-section="hero" data-source-node="53:23">
     <picture class="hero-picture"><img src="/website/images/original-home-hero-optimized.webp" alt="" width="1440" height="730" fetchpriority="high"></picture>
