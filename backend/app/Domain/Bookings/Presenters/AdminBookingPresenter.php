@@ -6,6 +6,7 @@ use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Services\BookingExtensionService;
 use App\Domain\Customers\Enums\ContactType;
+use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Domain\Vehicles\Services\VehiclePhotoService;
 use App\Models\Booking;
 use App\Models\BookingExtension;
@@ -81,6 +82,7 @@ class AdminBookingPresenter
                 'name' => (string) $booking->vehicle->name,
                 'type' => (string) $booking->vehicle->getRawOriginal('type'),
                 'inventory_code' => $this->nullableString($booking->vehicle->inventory_code),
+                'icon_url' => app(VehicleIconService::class)->url($booking->vehicle),
             ],
             'starts_on' => $this->date($booking, 'starts_on'),
             'ends_on' => $this->date($booking, 'ends_on'),

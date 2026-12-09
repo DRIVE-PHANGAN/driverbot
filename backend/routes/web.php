@@ -24,6 +24,7 @@ use App\Http\Controllers\TimelineMaintenanceController;
 use App\Http\Controllers\Vehicles\CategoryController;
 use App\Http\Controllers\Vehicles\RentalPolicyController;
 use App\Http\Controllers\Vehicles\VehicleController;
+use App\Http\Controllers\Vehicles\VehicleIconController;
 use App\Http\Controllers\Vehicles\VehicleLifecycleController;
 use App\Http\Controllers\Vehicles\VehiclePhotoController;
 use App\Http\Controllers\Vehicles\VehiclePricingController;
@@ -77,6 +78,8 @@ Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::c
     Route::post('vehicles/{vehicle}/photos', [VehiclePhotoController::class, 'store'])->name('vehicles.photos.store');
     Route::patch('vehicles/{vehicle}/photos', [VehiclePhotoController::class, 'arrange'])->name('vehicles.photos.arrange');
     Route::delete('vehicles/{vehicle}/photos/{photo}', [VehiclePhotoController::class, 'destroy'])->name('vehicles.photos.destroy');
+    Route::post('vehicles/{vehicle}/icon', [VehicleIconController::class, 'store'])->name('vehicles.icon.store');
+    Route::delete('vehicles/{vehicle}/icon', [VehicleIconController::class, 'destroy'])->name('vehicles.icon.destroy');
     Route::patch('vehicles/{vehicle}/pricing', [VehiclePricingController::class, 'update'])->name('vehicles.pricing.update');
     Route::get('vehicles/{vehicle}/pricing', [VehiclePricingController::class, 'show'])->name('vehicles.pricing.show');
     Route::get('vehicles/{vehicle}/pricing/generate', [VehiclePricingController::class, 'generate'])->name('vehicles.pricing.generate');

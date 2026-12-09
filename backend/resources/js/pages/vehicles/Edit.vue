@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft, CalendarPlus, CircleOff, Eye } from '@lucide/vue';
 import VehicleForm from '@/components/vehicles/VehicleForm.vue';
+import VehicleIconManager from '@/components/vehicles/VehicleIconManager.vue';
 import VehiclePhotoManager from '@/components/vehicles/VehiclePhotoManager.vue';
 import VehiclePricingEditor from '@/components/vehicles/VehiclePricingEditor.vue';
 import { Button } from '@/components/ui/button';
@@ -118,6 +119,10 @@ const { t } = useLocale();
                 :return-to="return_to"
             />
         </div>
+        <VehicleIconManager
+            :vehicle-id="vehicle.id"
+            :icon-url="vehicle.icon_url ?? null"
+        />
         <VehiclePhotoManager
             :vehicle-id="vehicle.id"
             :photos="vehicle.photos"
