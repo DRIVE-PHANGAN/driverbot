@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "hostname": "drive-phangan-server",
+  "php": "/usr/bin/php8.5",
+  "fpm_service": "php8.5-fpm",
+  "builder_user": "deploy",
+  "app_group": "drive-phangan",
+  "production": {
+    "root": "/srv/drive-phangan",
+    "env": "/srv/drive-phangan/shared/backend/.env",
+    "storage": "/srv/drive-phangan/shared/backend/storage",
+    "units": [
+      "drive-phangan-bot.service",
+      "drive-phangan-scheduler.service",
+      "drive-phangan-worker-default.service",
+      "drive-phangan-worker-notifications.service"
+    ],
+    "backup_service": "drive-phangan-backup.service",
+    "backup_helper_sha256": "43ec3ee771d634451225d6fdc466e144dd66990d5c152cece73043c82c5ee57b",
+    "backup_service_sha256": "5d81e73a99099a2fc0ce17e75b2ac2efedc0df1fcf590b42aabb5cd243911a9d",
+    "database": "drive_phangan",
+    "allowed_pending_migrations": [
+      "2026_12_09_000001_add_vehicle_icon_path"
+    ],
+    "smoke": [
+      [
+        "https://admin.drivephangan.com/health/live",
+        200
+      ],
+      [
+        "https://admin.drivephangan.com/health/ready",
+        200
+      ],
+      [
+        "https://admin.drivephangan.com/login",
+        200
+      ],
+      [
+        "https://admin.drivephangan.com/api/v1/bot/configuration",
+        401
+      ],
+      [
+        "https://drivephangan.com/ru/book/1",
+        200
+      ]
+    ],
+    "accepted_risks": [
+      "admin.two_factor"
+    ],
+    "risk_reason": "Owner explicitly authorized operator id3 without 2FA on 2026-12-09; other admins unchanged."
+  },
+  "test": {
+    "root": "/srv/drive-phangan-test",
+    "env": "/srv/drive-phangan-test/shared/backend/.env",
+    "storage": "/srv/drive-phangan-test/shared/backend/storage",
+    "units": [],
+    "database": "drive_phangan_test_20261203",
+    "allowed_pending_migrations": [
+      "2026_12_09_000001_add_vehicle_icon_path",
+      "2026_12_09_000003_create_admin_display_preferences"
+    ],
+    "basic_secret": "/var/lib/drive-phangan-test-20261203/basic-auth.secret",
+    "basic_username": "operator",
+    "smoke": [
+      [
+        "https://test.drivephangan.com/ru/book/1",
+        200
+      ],
+      [
+        "https://test.drivephangan.com/ru/account/login",
+        200
+      ]
+    ]
+  },
+  "protected_files": [
+    "/etc/nginx/sites-available/drive-phangan-production-pending-20261203",
+    "/etc/nginx/sites-available/drive-phangan-test-20261203",
+    "/etc/nginx/snippets/drive-phangan-public-get.conf",
+    "/etc/nginx/snippets/drive-phangan-public-fastcgi.conf",
+    "/etc/drive-phangan-bot/bot.env",
+    "/srv/drive-phangan/shared/backend/google-calendar.json",
+    "/srv/drive-phangan/shared/backend/.env",
+    "/srv/drive-phangan-test/shared/backend/.env"
+  ]
+}
