@@ -37,6 +37,19 @@ def source_manifest(root):
  return rows
 def verify_authored(root,original):
  need(all((root/name).is_file()and sha((root/name).read_bytes())==digest for name,digest in original.items()),'original-authored-files-unchanged')
+def prepare_build_views(php,backend):
+ views=backend/'bootstrap/cache/build-views';views.mkdir(mode=0o700)
+ php("$p=$argv[1].'/bootstrap/cache/config.php';$c=require $p;$c['view']['compiled']=$argv[2];if(file_put_contents($p,'<?php return '.var_export($c,true).';')===false)exit(1);",[backend,views])
+ return views
+
+def assert_runtime_views_restored(php,backend,before,views):
+ proof=php("$new=require $argv[1].'/bootstrap/cache/config.php';$old=require $argv[2].'/bootstrap/cache/config.php';$a=$new['view']['compiled']??null;$b=$old['view']['compiled']??null;$norm=fn($p)=>realpath($p)?:$p;echo is_string($a)&&is_string($b)&&$norm($a)===$norm($b)&&$norm($a)!==$norm($argv[3])?'ok':'no';",[backend,before,views])
+ need(proof==b'ok','runtime-view-cache-restored')
+
+def remove_build_views(stage,views):
+ need(views==stage/'backend/bootstrap/cache/build-views'and views.is_dir()and not views.is_symlink()and views.resolve().is_relative_to(stage.resolve()),'build-views-path')
+ shutil.rmtree(views)
+
 def validate_backup(started):
  spec=importlib.util.spec_from_file_location('approved_backup','/usr/local/libexec/drive-phangan-backup.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
  candidates=[]
@@ -164,6 +177,7 @@ def main():
    if a.scope=='production':
     old=before/'bot/.env';need(old.is_file()and not old.is_symlink(),'preserve-live-bot-env-mechanism');shutil.copy2(old,stage/'bot/.env');os.chown(stage/'bot/.env',old.stat().st_uid,old.stat().st_gid)
    cache=stage/'backend/bootstrap/cache';cache.mkdir(parents=True,exist_ok=True);shutil.copy2(before/'backend/bootstrap/cache/config.php',cache/'config.php')
+   build_views=prepare_build_views(php,stage/'backend')
    user=pwd.getpwnam(c['builder_user'])
    for folder,dirs,files in os.walk(stage,followlinks=False):
     os.chown(folder,user.pw_uid,user.pw_gid)
@@ -177,6 +191,7 @@ def main():
    need((stage/'backend/node_modules').resolve().is_relative_to(stage),'build-modules-path');shutil.rmtree(stage/'backend/node_modules')
    phase='fresh-cache-contract';run([c['php'],'artisan','config:cache','--no-ansi'],stage/'backend')
    if a.scope=='test':php("$p=$argv[1].'/bootstrap/cache/config.php';$c=require $p;$old=require $argv[2].'/bootstrap/cache/config.php';$c['mail']['to']=$old['mail']['to']??null;file_put_contents($p,'<?php return '.var_export($c,true).';');",[stage/'backend',before/'backend'])
+   assert_runtime_views_restored(php,stage/'backend',before/'backend',build_views);remove_build_views(stage,build_views)
    need(php("$c=require $argv[1].'/bootstrap/cache/config.php';echo ($c['app']['maintenance']['driver']??'file')==='file'?'ok':'no';",[stage/'backend'])==b'ok','file-maintenance-driver');oldcrit=critical(before/'backend');newcrit=critical(stage/'backend');need(oldcrit==newcrit,'critical-config-diff-'+','.join(k for k in oldcrit if oldcrit[k]!=newcrit[k]))
    run([c['php'],'artisan','route:cache','--no-ansi'],stage/'backend');migrations=pending(stage/'backend');need(set(migrations)<=set(q['allowed_pending_migrations']),'unreviewed-pending-migration')
    for folder,dirs,files in os.walk(stage,followlinks=False):
