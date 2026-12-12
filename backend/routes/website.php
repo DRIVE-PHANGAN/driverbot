@@ -5,6 +5,7 @@ use App\Http\Controllers\Website\BookingOfferController;
 use App\Http\Controllers\Website\CustomerAccountController;
 use App\Http\Controllers\Website\CustomerNativeAuthController;
 use App\Http\Controllers\Website\WebsiteController;
+use App\Http\Controllers\Website\WebsiteDesignPreviewController;
 use App\Http\Controllers\WebsiteAdmin\WebsiteMediaController;
 use App\Http\Middleware\WebsiteAccess;
 use Illuminate\Support\Facades\Route;
@@ -15,6 +16,8 @@ Route::middleware(WebsiteAccess::class)->name('website.')->group(function (): vo
     Route::get('sitemap.xml', [WebsiteController::class, 'sitemap'])->name('sitemap');
     Route::get('robots.txt', [WebsiteController::class, 'robots'])->name('robots');
     Route::prefix('{locale}')->where(['locale' => 'en|ru|uk'])->group(function (): void {
+        Route::get('/design-preview', [WebsiteDesignPreviewController::class, 'start'])->middleware('throttle:30,1')->name('design-preview');
+        Route::get('/design-preview/exit', [WebsiteDesignPreviewController::class, 'exit'])->name('design-preview.exit');
         Route::get('/account/login', [CustomerAccountController::class, 'login'])->name('customer.login');
         Route::middleware('throttle:customer-native-auth')->group(function (): void {
             Route::post('/account/email/request', [CustomerNativeAuthController::class, 'email'])->block(10, 10)->name('customer.email.request');

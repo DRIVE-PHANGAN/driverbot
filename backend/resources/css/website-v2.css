@@ -3555,3 +3555,24 @@ body.design-v2
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* Admin-only bar shown while the hidden design preview is on. */
+.v2-design-preview-bar {
+    position: fixed;
+    inset: auto 12px 12px;
+    z-index: 1000;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #f59e0b;
+    color: #111;
+    font:
+        600 13px/1.4 system-ui,
+        sans-serif;
+    text-align: center;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 35%);
+}
+.v2-design-preview-bar a {
+    margin-left: 8px;
+    color: inherit;
+    text-decoration: underline;
+}

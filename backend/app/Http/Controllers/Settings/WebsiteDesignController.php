@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Domain\Website\WebsiteDesignPreview;
 use App\Domain\Website\WebsiteTheme;
 use App\Domain\Website\WebsiteThemePreview;
 use App\Http\Controllers\Controller;
@@ -19,12 +20,19 @@ class WebsiteDesignController extends Controller
         $locales = config('website.locales');
         $locale = is_array($locales) && $locales !== [] ? (string) $locales[0] : 'en';
         $pages = [];
-        // Public pages accept the preview frame only while the new design is on.
+        $paths = ['home' => '', 'terms' => '/policies/terms', 'contact' => '/policies/contact', 'scooters' => '/scooters', 'cars' => '/cars', 'guide' => '/island-guide'];
         if (config('website.enabled') === true && config('website.design') === 'v2') {
             $base = rtrim((string) config('website.url'), '/');
-            foreach (['home' => '', 'terms' => '/policies/terms', 'contact' => '/policies/contact', 'scooters' => '/scooters', 'cars' => '/cars', 'guide' => '/island-guide'] as $key => $path) {
+            foreach ($paths as $key => $path) {
                 $pages[$key] = $base.'/'.$locale.$path.'?design-preview=1';
             }
+        } elseif (WebsiteDesignPreview::available()) {
+            // Visitors still see the classic look: each frame page goes through the signed
+            // hidden-preview link, which switches only this admin's browser to the new design.
+            foreach ($paths as $key => $path) {
+                $pages[$key] = (string) WebsiteDesignPreview::link($locale, '/'.$locale.$path, frame: true);
+            }
+            $pages = array_filter($pages);
         }
 
         return Inertia::render('website-design/Edit', [
@@ -34,6 +42,8 @@ class WebsiteDesignController extends Controller
             'previewPages' => $pages,
             'previewOrigin' => $pages === [] ? null : WebsiteThemePreview::websiteOrigin(),
             'designEnabled' => config('website.design') === 'v2',
+            'hiddenPreviewUrl' => WebsiteDesignPreview::link($locale),
+            'hiddenPreviewHours' => WebsiteDesignPreview::HOURS,
         ]);
     }
 
