@@ -87,7 +87,7 @@ class WebsiteDesignPreviewTest extends TestCase
         $page = $this->withPreview()->get('/en/scooters');
         $page->assertOk()->assertSee('data-design="v2"', false)
             ->assertSee('data-design-preview-bar', false)
-            ->assertSee('/en/design-preview/exit', false)
+            ->assertSee('http://localhost/settings/website-design/preview-exit?locale=en', false)
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $this->assertStringContainsString('no-store', (string) $page->headers->get('Cache-Control'));
 
@@ -144,16 +144,79 @@ class WebsiteDesignPreviewTest extends TestCase
         $this->get($entry)->assertNotFound();
     }
 
-    public function test_admin_design_page_offers_the_hidden_preview_and_framed_pages(): void
+    public function test_admin_design_page_sets_the_preview_cookie_and_uses_plain_website_addresses(): void
     {
         $owner = User::factory()->create();
 
-        $this->actingAs($owner)->get(route('website-design.edit'))->assertOk()
+        $response = $this->actingAs($owner)->get(route('website-design.edit'))->assertOk()
+            ->assertCookie(WebsiteDesignPreview::COOKIE)
             ->assertInertia(fn ($page) => $page
                 ->where('designEnabled', false)
                 ->where('hiddenPreviewHours', WebsiteDesignPreview::HOURS)
+                ->where('hiddenPreviewUrl', 'http://localhost/en')
+                ->where('previewPages.scooters', 'http://localhost/en/scooters?design-preview=1')
+                ->where('previewPages.home', 'http://localhost/en?design-preview=1'));
+        $cookie = collect($response->headers->getCookies())->first(fn ($c) => $c->getName() === WebsiteDesignPreview::COOKIE);
+        $this->assertNotNull($cookie);
+        $this->assertNull($cookie->getDomain(), 'one host: host-only cookie');
+    }
+
+    public function test_admin_subdomain_shares_the_preview_cookie_with_the_website(): void
+    {
+        config(['app.url' => 'https://admin.drivephangan.com', 'website.url' => 'https://drivephangan.com']);
+
+        $this->assertTrue(WebsiteDesignPreview::adminSetsCookie());
+        $this->assertSame('drivephangan.com', WebsiteDesignPreview::cookieDomain());
+        $this->assertSame('drivephangan.com', WebsiteDesignPreview::cookie()->getDomain());
+        $this->assertSame('drivephangan.com', WebsiteDesignPreview::forget()->getDomain());
+        $this->assertSame('https://admin.drivephangan.com/settings/website-design/preview-exit?locale=ru', WebsiteDesignPreview::exitUrl('ru'));
+        $this->assertSame('https://drivephangan.com/en/cars?design-preview=1', WebsiteDesignPreview::directUrl('/en/cars?design-preview=1'));
+
+        // A look-alike host is not a subdomain and keeps the signed-link fallback.
+        config(['app.url' => 'https://evil-drivephangan.com']);
+        $this->assertFalse(WebsiteDesignPreview::adminSetsCookie());
+        $this->assertNull(WebsiteDesignPreview::cookieDomain());
+        $this->assertSame('/en/design-preview/exit', WebsiteDesignPreview::exitUrl('en'));
+    }
+
+    public function test_unrelated_admin_host_keeps_the_signed_frame_links(): void
+    {
+        config(['app.url' => 'https://panel.example.test']);
+        $owner = User::factory()->create();
+
+        $this->actingAs($owner)->get(route('website-design.edit'))->assertOk()
+            ->assertCookieMissing(WebsiteDesignPreview::COOKIE)
+            ->assertInertia(fn ($page) => $page
                 ->where('hiddenPreviewUrl', fn ($url) => str_starts_with((string) $url, 'http://localhost/en/design-preview?'))
                 ->where('previewPages.scooters', fn ($url) => str_contains((string) $url, 'frame=1') && str_contains((string) $url, 'signature=')));
+    }
+
+    public function test_preview_cookie_lets_the_admin_frame_the_page_while_visitors_cannot(): void
+    {
+        config(['app.url' => 'https://admin.example.test', 'security.csp.enabled' => true]);
+
+        $framed = $this->withPreview()->get('/en/scooters?design-preview=1')->assertOk()->assertSee('data-design="v2"', false);
+        $this->assertStringContainsString("frame-ancestors 'self' https://admin.example.test", (string) $framed->headers->get('Content-Security-Policy'));
+
+        // Each PHP request starts from the server config; a visitor without the cookie gets classic.
+        config(['website.design' => 'classic']);
+        $this->defaultCookies = [];
+        $visitor = $this->get('/en/scooters?design-preview=1')->assertOk()->assertDontSee('data-design="v2"', false);
+        $this->assertStringNotContainsString('admin.example.test', (string) $visitor->headers->get('Content-Security-Policy'));
+    }
+
+    public function test_admin_exit_route_forgets_the_preview_and_returns_to_the_site(): void
+    {
+        $owner = User::factory()->create();
+
+        $exit = $this->actingAs($owner)->get(route('website-design.preview-exit', ['locale' => 'ru']));
+        $exit->assertRedirect('http://localhost/ru');
+        $cookie = collect($exit->headers->getCookies())->first(fn ($c) => $c->getName() === WebsiteDesignPreview::COOKIE);
+        $this->assertNotNull($cookie);
+        $this->assertTrue($cookie->isCleared());
+
+        $this->actingAs($owner)->get(route('website-design.preview-exit', ['locale' => 'https://evil.example']))
+            ->assertRedirect('http://localhost/en');
     }
 
     public function test_key_customer_pages_work_in_the_new_design(): void

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\WebsiteThemePreset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,9 +27,18 @@ class WebsiteDesignController extends Controller
             foreach ($paths as $key => $path) {
                 $pages[$key] = $base.'/'.$locale.$path.'?design-preview=1';
             }
+        } elseif (WebsiteDesignPreview::available() && WebsiteDesignPreview::adminSetsCookie()) {
+            // Visitors still see the classic look. Opening this page switches only this admin's
+            // browser to the new design (cookie for the shared domain), so the frame and the
+            // button use plain public addresses that Nginx already lets through.
+            Cookie::queue(WebsiteDesignPreview::cookie());
+            foreach ($paths as $key => $path) {
+                $pages[$key] = (string) WebsiteDesignPreview::directUrl('/'.$locale.$path.'?design-preview=1');
+            }
+            $pages = array_filter($pages);
+            $hiddenPreviewUrl = WebsiteDesignPreview::directUrl('/'.$locale);
         } elseif (WebsiteDesignPreview::available()) {
-            // Visitors still see the classic look: each frame page goes through the signed
-            // hidden-preview link, which switches only this admin's browser to the new design.
+            // Unrelated hosts: each frame page goes through the signed hidden-preview link.
             foreach ($paths as $key => $path) {
                 $pages[$key] = (string) WebsiteDesignPreview::link($locale, '/'.$locale.$path, frame: true);
             }
@@ -42,9 +52,21 @@ class WebsiteDesignController extends Controller
             'previewPages' => $pages,
             'previewOrigin' => $pages === [] ? null : WebsiteThemePreview::websiteOrigin(),
             'designEnabled' => config('website.design') === 'v2',
-            'hiddenPreviewUrl' => WebsiteDesignPreview::link($locale),
+            'hiddenPreviewUrl' => $hiddenPreviewUrl ?? WebsiteDesignPreview::link($locale),
             'hiddenPreviewHours' => WebsiteDesignPreview::HOURS,
         ]);
+    }
+
+    /** "Exit preview" from the bar on the public site: forget the shared cookie, back to the site. */
+    public function exitPreview(Request $request): RedirectResponse
+    {
+        $locales = (array) config('website.locales');
+        $locale = in_array($request->query('locale'), $locales, true) ? (string) $request->query('locale') : (string) ($locales[0] ?? 'en');
+        $target = rtrim((string) config('website.url'), '/');
+        $response = $target === '' ? to_route('website-design.edit') : redirect()->away($target.'/'.$locale);
+        $response->headers->set('Cache-Control', 'no-store, private');
+
+        return $response->withCookie(WebsiteDesignPreview::forget());
     }
 
     public function update(Request $request, WebsiteTheme $themes): RedirectResponse

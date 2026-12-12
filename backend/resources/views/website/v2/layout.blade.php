@@ -51,7 +51,7 @@
 <body class="{{ implode(' ', $bodyClasses) }}" data-source-page="{{ $sourcePage }}" data-website data-design="v2" @if ($previewOrigin) data-design-preview-origin="{{ $previewOrigin }}" @endif data-analytics-enabled="{{ $analytics ? 'true' : 'false' }}" data-locale="{{ $locale }}" data-today-date="{{ $website['today_date'] ?? '' }}" data-earliest-pickup-date="{{ $website['earliest_pickup_date'] ?? '' }}">
     <a class="skip-link" href="#main">{{ $t('skip') }}</a>
     @if (!empty($websiteDesignPreview) && empty($previewOrigin))
-        <div class="v2-design-preview-bar" role="status" data-design-preview-bar>{{ $t('design_preview_banner') }} <a href="/{{ $locale }}/design-preview/exit">{{ $t('design_preview_exit') }}</a></div>
+        <div class="v2-design-preview-bar" role="status" data-design-preview-bar>{{ $t('design_preview_banner') }} <a href="{{ $websiteDesignPreviewExit ?? '/'.$locale.'/design-preview/exit' }}">{{ $t('design_preview_exit') }}</a></div>
     @endif
     @if ($website['demo'])<div class="demo-notice" role="note">{{ $t('demo') }}</div>@endif
     <header class="v2-scope v2-hdr" data-v2-header>

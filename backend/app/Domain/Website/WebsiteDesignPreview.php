@@ -53,6 +53,8 @@ class WebsiteDesignPreview
         config(['website.design' => 'v2']);
         $request->attributes->set('website_design_preview', true);
         view()->share('websiteDesignPreview', true);
+        $locale = $request->route('locale');
+        view()->share('websiteDesignPreviewExit', self::exitUrl(is_string($locale) ? $locale : 'en'));
 
         return true;
     }
@@ -68,16 +70,64 @@ class WebsiteDesignPreview
         return $until > time() && $until <= time() + self::HOURS * 3600;
     }
 
+    /**
+     * True when the admin panel can set the preview cookie for the public website itself:
+     * both run on one host, or the admin host is a subdomain of the website host
+     * (admin.drivephangan.com → drivephangan.com). Production Nginx only lets known public
+     * paths through, so the signed entry route on the website is not reachable there.
+     */
+    public static function adminSetsCookie(): bool
+    {
+        $admin = self::host((string) config('app.url'));
+        $website = self::host((string) config('website.url'));
+
+        return $admin !== null && $website !== null && ($admin === $website || str_ends_with($admin, '.'.$website));
+    }
+
+    /** Cookie Domain shared by the admin host and the website; null keeps it host-only. */
+    public static function cookieDomain(): ?string
+    {
+        $admin = self::host((string) config('app.url'));
+        $website = self::host((string) config('website.url'));
+
+        return $admin !== null && $website !== null && $admin !== $website && str_ends_with($admin, '.'.$website) ? $website : null;
+    }
+
+    /** Plain website address for the preview; the admin page has already set the cookie. */
+    public static function directUrl(string $path): ?string
+    {
+        $base = rtrim((string) config('website.url'), '/');
+
+        return self::available() && $base !== '' ? $base.$path : null;
+    }
+
+    /** Where the "Exit preview" link in the preview bar points. */
+    public static function exitUrl(string $locale): string
+    {
+        if (! self::adminSetsCookie()) {
+            return '/'.$locale.'/design-preview/exit';
+        }
+
+        return rtrim((string) config('app.url'), '/').'/settings/website-design/preview-exit?locale='.rawurlencode($locale);
+    }
+
     public static function cookie(): Cookie
     {
         $until = time() + self::HOURS * 3600;
 
-        return cookie(self::COOKIE, (string) $until, self::HOURS * 60, '/', null, null, true, false, 'lax');
+        return cookie(self::COOKIE, (string) $until, self::HOURS * 60, '/', self::cookieDomain(), null, true, false, 'lax');
     }
 
     public static function forget(): Cookie
     {
-        return cookie()->forget(self::COOKIE);
+        return cookie()->forget(self::COOKIE, '/', self::cookieDomain());
+    }
+
+    private static function host(string $url): ?string
+    {
+        $host = parse_url($url, PHP_URL_HOST);
+
+        return is_string($host) && $host !== '' ? strtolower($host) : null;
     }
 
     /** Only same-site paths under a known locale; anything else lands on the home page. */
