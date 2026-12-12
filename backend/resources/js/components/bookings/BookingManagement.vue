@@ -3,6 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     AlertTriangle,
     ArrowLeft,
+    ArrowUpDown,
     Banknote,
     CalendarRange,
     Check,
@@ -36,6 +37,11 @@ import BookingStatusBadge from '@/components/bookings/BookingStatusBadge.vue';
 import BookingDetailsEditor from '@/components/bookings/BookingDetailsEditor.vue';
 import BookingIncidentEditor from '@/components/bookings/BookingIncidentEditor.vue';
 import PriceBreakdown from '@/components/bookings/PriceBreakdown.vue';
+import PanelMoveButtons from '@/components/pricing/PanelMoveButtons.vue';
+import {
+    readDisplayPreference,
+    saveDisplayPreference,
+} from '@/lib/displayPreferences';
 import BookingDailyAverage from '@/components/bookings/BookingDailyAverage.vue';
 import AdminDateInput from '@/components/AdminDateInput.vue';
 import InputError from '@/components/InputError.vue';
@@ -84,6 +90,71 @@ const { t } = useLocale();
 const { canOverrideRentalPolicy } = useAdminCapabilities();
 
 const actionForm = useForm({});
+// Panel order on the booking page is a personal layout preference saved in the
+// administrator's account (like the pricing sections). Each column has its own order.
+const BOOKING_PANEL_ORDER_KEY = 'booking_panel_order';
+const defaultBookingPanels = {
+    main: ['photos', 'contacts', 'details', 'price', 'history'],
+    aside: ['customer', 'notes', 'documents'],
+} as const;
+type BookingPanelColumn = keyof typeof defaultBookingPanels;
+const bookingPanelOrder = ref<Record<BookingPanelColumn, string[]>>({
+    main: [...defaultBookingPanels.main],
+    aside: [...defaultBookingPanels.aside],
+});
+const arrangingPanels = ref(false);
+function completeOrder(saved: unknown, defaults: readonly string[]): string[] {
+    // Accept only a complete permutation, so a renamed panel never disappears.
+    return Array.isArray(saved) &&
+        saved.length === defaults.length &&
+        defaults.every((id) => saved.includes(id))
+        ? (saved as string[])
+        : [...defaults];
+}
+{
+    const saved = readDisplayPreference(BOOKING_PANEL_ORDER_KEY) as {
+        main?: unknown;
+        aside?: unknown;
+    } | null;
+    bookingPanelOrder.value = {
+        main: completeOrder(saved?.main, defaultBookingPanels.main),
+        aside: completeOrder(saved?.aside, defaultBookingPanels.aside),
+    };
+}
+function bookingPanelStyle(column: BookingPanelColumn, id: string) {
+    return { order: bookingPanelOrder.value[column].indexOf(id) + 1 };
+}
+function canMoveBookingPanel(
+    column: BookingPanelColumn,
+    id: string,
+    delta: -1 | 1,
+): boolean {
+    const target = bookingPanelOrder.value[column].indexOf(id) + delta;
+
+    return target >= 0 && target < bookingPanelOrder.value[column].length;
+}
+function moveBookingPanel(
+    column: BookingPanelColumn,
+    id: string,
+    delta: -1 | 1,
+): void {
+    if (!canMoveBookingPanel(column, id, delta)) {
+        return;
+    }
+
+    const next = [...bookingPanelOrder.value[column]];
+    const index = next.indexOf(id);
+    [next[index], next[index + delta]] = [next[index + delta], next[index]];
+    bookingPanelOrder.value = { ...bookingPanelOrder.value, [column]: next };
+    saveDisplayPreference(BOOKING_PANEL_ORDER_KEY, bookingPanelOrder.value);
+}
+function resetBookingPanels(): void {
+    bookingPanelOrder.value = {
+        main: [...defaultBookingPanels.main],
+        aside: [...defaultBookingPanels.aside],
+    };
+    saveDisplayPreference(BOOKING_PANEL_ORDER_KEY, bookingPanelOrder.value);
+}
 const datesOpen = ref(false);
 const priceOpen = ref(false);
 const recalculateOpen = ref(false);
@@ -443,6 +514,25 @@ function deleteDocument(id: number): void {
 
                 <div class="flex flex-wrap gap-2">
                     <Button
+                        type="button"
+                        :variant="arrangingPanels ? 'default' : 'outline'"
+                        :aria-pressed="arrangingPanels"
+                        data-arrange-booking-panels
+                        @click="arrangingPanels = !arrangingPanels"
+                    >
+                        <ArrowUpDown />{{
+                            arrangingPanels ? t('Done') : t('Arrange panels')
+                        }}
+                    </Button>
+                    <Button
+                        v-if="arrangingPanels"
+                        type="button"
+                        variant="ghost"
+                        @click="resetBookingPanels"
+                    >
+                        {{ t('Default order') }}
+                    </Button>
+                    <Button
                         v-if="booking.actions.approve"
                         :disabled="actionForm.processing"
                         @click="runAction('approve')"
@@ -573,8 +663,19 @@ function deleteDocument(id: number): void {
         </div>
 
         <div class="grid min-w-0 xl:grid-cols-[minmax(0,1fr)_340px]">
-            <main class="min-w-0 divide-y">
-                <div class="px-4 pt-6 sm:px-6 lg:px-8">
+            <main class="flex min-w-0 flex-col">
+                <div
+                    class="booking-panel px-4 pt-6 sm:px-6 lg:px-8"
+                    :style="bookingPanelStyle('main', 'photos')"
+                >
+                    <div v-if="arrangingPanels" class="booking-panel-move pb-3">
+                        <PanelMoveButtons
+                            :can-up="canMoveBookingPanel('main', 'photos', -1)"
+                            :can-down="canMoveBookingPanel('main', 'photos', 1)"
+                            @up="moveBookingPanel('main', 'photos', -1)"
+                            @down="moveBookingPanel('main', 'photos', 1)"
+                        />
+                    </div>
                     <BookingVehiclePhotos
                         :photos="
                             booking.vehicle_photos ??
@@ -590,14 +691,45 @@ function deleteDocument(id: number): void {
                         "
                     />
                 </div>
-                <BookingDetailsEditor
-                    :booking="booking"
-                    :return-to="return_to"
-                />
+                <div
+                    class="booking-panel"
+                    :style="bookingPanelStyle('main', 'contacts')"
+                >
+                    <div
+                        v-if="arrangingPanels"
+                        class="booking-panel-move px-4 pt-4 sm:px-6 lg:px-8"
+                    >
+                        <PanelMoveButtons
+                            :can-up="
+                                canMoveBookingPanel('main', 'contacts', -1)
+                            "
+                            :can-down="
+                                canMoveBookingPanel('main', 'contacts', 1)
+                            "
+                            @up="moveBookingPanel('main', 'contacts', -1)"
+                            @down="moveBookingPanel('main', 'contacts', 1)"
+                        />
+                    </div>
+                    <BookingDetailsEditor
+                        :booking="booking"
+                        :return-to="return_to"
+                    />
+                </div>
                 <section
-                    class="px-4 py-6 sm:px-6 lg:px-8"
+                    class="booking-panel px-4 py-6 sm:px-6 lg:px-8"
+                    :style="bookingPanelStyle('main', 'details')"
                     aria-labelledby="rental-details-heading"
                 >
+                    <div v-if="arrangingPanels" class="booking-panel-move pb-3">
+                        <PanelMoveButtons
+                            :can-up="canMoveBookingPanel('main', 'details', -1)"
+                            :can-down="
+                                canMoveBookingPanel('main', 'details', 1)
+                            "
+                            @up="moveBookingPanel('main', 'details', -1)"
+                            @down="moveBookingPanel('main', 'details', 1)"
+                        />
+                    </div>
                     <div class="mb-5 flex items-center gap-2">
                         <ClipboardList class="size-5 text-muted-foreground" />
                         <h2 id="rental-details-heading" class="font-semibold">
@@ -731,9 +863,18 @@ function deleteDocument(id: number): void {
                 </section>
 
                 <section
-                    class="px-4 py-6 sm:px-6 lg:px-8"
+                    class="booking-panel px-4 py-6 sm:px-6 lg:px-8"
+                    :style="bookingPanelStyle('main', 'price')"
                     aria-labelledby="price-details-heading"
                 >
+                    <div v-if="arrangingPanels" class="booking-panel-move pb-3">
+                        <PanelMoveButtons
+                            :can-up="canMoveBookingPanel('main', 'price', -1)"
+                            :can-down="canMoveBookingPanel('main', 'price', 1)"
+                            @up="moveBookingPanel('main', 'price', -1)"
+                            @down="moveBookingPanel('main', 'price', 1)"
+                        />
+                    </div>
                     <div class="mb-5 flex items-center justify-between gap-4">
                         <div class="flex items-center gap-2">
                             <Banknote class="size-5 text-muted-foreground" />
@@ -901,9 +1042,20 @@ function deleteDocument(id: number): void {
                 </section>
 
                 <section
-                    class="px-4 py-6 sm:px-6 lg:px-8"
+                    class="booking-panel px-4 py-6 sm:px-6 lg:px-8"
+                    :style="bookingPanelStyle('main', 'history')"
                     aria-labelledby="history-heading"
                 >
+                    <div v-if="arrangingPanels" class="booking-panel-move pb-3">
+                        <PanelMoveButtons
+                            :can-up="canMoveBookingPanel('main', 'history', -1)"
+                            :can-down="
+                                canMoveBookingPanel('main', 'history', 1)
+                            "
+                            @up="moveBookingPanel('main', 'history', -1)"
+                            @down="moveBookingPanel('main', 'history', 1)"
+                        />
+                    </div>
                     <div class="mb-5 flex items-center gap-2">
                         <History class="size-5 text-muted-foreground" />
                         <h2 id="history-heading" class="font-semibold">
@@ -952,12 +1104,25 @@ function deleteDocument(id: number): void {
             </main>
 
             <aside
-                class="divide-y border-t bg-muted/15 xl:border-t-0 xl:border-l"
+                class="flex flex-col border-t bg-muted/15 xl:border-t-0 xl:border-l"
             >
                 <section
-                    class="px-4 py-6 sm:px-6"
+                    class="booking-panel px-4 py-6 sm:px-6"
+                    :style="bookingPanelStyle('aside', 'customer')"
                     aria-labelledby="customer-heading"
                 >
+                    <div v-if="arrangingPanels" class="booking-panel-move pb-3">
+                        <PanelMoveButtons
+                            :can-up="
+                                canMoveBookingPanel('aside', 'customer', -1)
+                            "
+                            :can-down="
+                                canMoveBookingPanel('aside', 'customer', 1)
+                            "
+                            @up="moveBookingPanel('aside', 'customer', -1)"
+                            @down="moveBookingPanel('aside', 'customer', 1)"
+                        />
+                    </div>
                     <div class="mb-4 flex items-center gap-2">
                         <UserRound class="size-5 text-muted-foreground" />
                         <h2 id="customer-heading" class="font-semibold">
@@ -976,9 +1141,18 @@ function deleteDocument(id: number): void {
                 </section>
 
                 <section
-                    class="px-4 py-6 sm:px-6"
+                    class="booking-panel px-4 py-6 sm:px-6"
+                    :style="bookingPanelStyle('aside', 'notes')"
                     aria-labelledby="notes-heading"
                 >
+                    <div v-if="arrangingPanels" class="booking-panel-move pb-3">
+                        <PanelMoveButtons
+                            :can-up="canMoveBookingPanel('aside', 'notes', -1)"
+                            :can-down="canMoveBookingPanel('aside', 'notes', 1)"
+                            @up="moveBookingPanel('aside', 'notes', -1)"
+                            @down="moveBookingPanel('aside', 'notes', 1)"
+                        />
+                    </div>
                     <div class="mb-4 flex items-center justify-between gap-3">
                         <div class="flex items-center gap-2">
                             <MessageSquareText
@@ -1057,9 +1231,22 @@ function deleteDocument(id: number): void {
                 </section>
 
                 <section
-                    class="px-4 py-6 sm:px-6"
+                    class="booking-panel px-4 py-6 sm:px-6"
+                    :style="bookingPanelStyle('aside', 'documents')"
                     aria-labelledby="documents-heading"
                 >
+                    <div v-if="arrangingPanels" class="booking-panel-move pb-3">
+                        <PanelMoveButtons
+                            :can-up="
+                                canMoveBookingPanel('aside', 'documents', -1)
+                            "
+                            :can-down="
+                                canMoveBookingPanel('aside', 'documents', 1)
+                            "
+                            @up="moveBookingPanel('aside', 'documents', -1)"
+                            @down="moveBookingPanel('aside', 'documents', 1)"
+                        />
+                    </div>
                     <div class="mb-4 flex items-center gap-2">
                         <FileText class="size-5 text-muted-foreground" />
                         <h2 id="documents-heading" class="font-semibold">
@@ -1654,3 +1841,14 @@ function deleteDocument(id: number): void {
         >
     </div>
 </template>
+
+<style scoped>
+/* Panels keep their dividers whatever order the administrator chose. */
+.booking-panel {
+    border-bottom: 1px solid var(--border);
+}
+.booking-panel-move {
+    display: flex;
+    justify-content: flex-end;
+}
+</style>

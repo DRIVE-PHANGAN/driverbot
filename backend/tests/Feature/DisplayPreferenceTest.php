@@ -40,6 +40,18 @@ class DisplayPreferenceTest extends TestCase
             ->missing('displayPreferences.finance_palette'));
     }
 
+    public function test_booking_page_panel_order_is_saved_per_administrator(): void
+    {
+        $owner = User::factory()->create();
+        $order = ['main' => ['price', 'photos', 'contacts', 'details', 'history'], 'aside' => ['documents', 'customer', 'notes']];
+
+        $this->actingAs($owner)->putJson('/display-preferences/booking_panel_order', ['value' => $order])->assertOk();
+
+        $this->get('/dashboard')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('displayPreferences.booking_panel_order.main.0', 'price')
+            ->where('displayPreferences.booking_panel_order.aside.0', 'documents'));
+    }
+
     public function test_unknown_keys_and_oversized_or_scalar_values_are_refused(): void
     {
         $admin = User::factory()->create();

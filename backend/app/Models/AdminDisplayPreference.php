@@ -18,6 +18,7 @@ class AdminDisplayPreference extends Model
         'pricing_table_colors',
         'pricing_table_color_schemes',
         'pricing_panel_order',
+        'booking_panel_order',
         'finance_palette',
         'finance_palette_schemes',
     ];
