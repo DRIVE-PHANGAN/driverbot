@@ -643,12 +643,14 @@ watch(palette, (value) => saveDisplayPreference(PALETTE_KEY, value), {
                             @click="toggle(vehicle)"
                         >
                             <span class="fin-name">
-                                <img
+                                <i
                                     v-if="vehicle.icon_url"
-                                    :src="vehicle.icon_url"
-                                    alt=""
-                                    loading="lazy"
-                                />
+                                    class="vehicle-icon-glow vehicle-icon-glow--grow-right fin-icon"
+                                    ><img
+                                        :src="vehicle.icon_url"
+                                        alt=""
+                                        loading="lazy"
+                                /></i>
                                 <b v-else />
                                 <span
                                     >{{ vehicle.name
@@ -1301,6 +1303,21 @@ watch(palette, (value) => saveDisplayPreference(PALETTE_KEY, value), {
     object-fit: contain;
     border-radius: 6px;
     background: #000;
+}
+.fin-name .fin-icon {
+    position: relative;
+    display: grid;
+    width: 81px;
+    height: 54px;
+    flex: none;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: #000;
+}
+.fin-name .fin-icon img {
+    border-radius: 0;
 }
 .fin-name > span {
     min-width: 0;

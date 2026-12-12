@@ -279,7 +279,7 @@
     }
 }
 
-/* Vehicle icon hover (Fleet, Bookings): the black tile grows to the left (away from the name) and the bike
+/* Vehicle icon hover, the same on every admin page that shows icons (Fleet, Bookings, Dashboard, Finance, vehicle page): the black tile grows to the left (away from the name) and the bike
    lights up with a soft, warm, matte glow, like a lamp behind it, with a warm outline. */
 .vehicle-icon-glow {
     transform-origin: right center;

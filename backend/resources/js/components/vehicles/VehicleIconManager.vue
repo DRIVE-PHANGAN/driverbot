@@ -60,7 +60,10 @@ function remove(): void {
 
         <div class="mt-5 flex flex-wrap items-stretch gap-4">
             <div
-                class="flex h-36 w-54 shrink-0 items-center justify-center rounded-md border bg-black"
+                class="relative flex h-36 w-54 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-black"
+                :class="{
+                    'vehicle-icon-glow vehicle-icon-glow--grow-right': iconUrl,
+                }"
                 data-vehicle-icon-preview
                 @dragover.prevent
                 @drop.prevent="dropOnPreview"
