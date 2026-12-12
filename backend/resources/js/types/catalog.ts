@@ -34,6 +34,14 @@ export type VehicleListItem = {
     type: string;
     inventory_code: string | null;
     year: number | null;
+    brand?: string | null;
+    model?: string | null;
+    engine_cc?: number | null;
+    color?: string | null;
+    abs?: boolean | null;
+    seats?: number | null;
+    transmission?: string | null;
+    trim?: string | null;
     category: {
         id: number;
         name: string;

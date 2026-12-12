@@ -496,7 +496,7 @@ function reloadFleet(): void {
                                 </th>
                                 <th
                                     class="px-4 py-3 font-medium lg:px-6"
-                                    :colspan="editMode ? 2 : 1"
+                                    :colspan="editMode ? 3 : 1"
                                 >
                                     {{ t('Vehicle') }}
                                 </th>
@@ -506,7 +506,10 @@ function reloadFleet(): void {
                                 >
                                     {{ t('Category') }}
                                 </th>
-                                <th class="px-4 py-3 font-medium">
+                                <th
+                                    v-if="!editMode"
+                                    class="px-4 py-3 font-medium"
+                                >
                                     {{ t('State') }}
                                 </th>
                                 <th class="px-4 py-3 font-medium">
@@ -570,7 +573,7 @@ function reloadFleet(): void {
                                     </td>
                                     <td
                                         v-if="editMode"
-                                        colspan="2"
+                                        colspan="3"
                                         class="px-4 py-3 lg:px-6"
                                     >
                                         <FleetRowEditor
@@ -586,7 +589,16 @@ function reloadFleet(): void {
                                                 class="grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-md border bg-muted"
                                             >
                                                 <img
-                                                    v-if="vehicle.primary_photo"
+                                                    v-if="vehicle.icon_url"
+                                                    :src="vehicle.icon_url"
+                                                    alt=""
+                                                    class="h-full w-full object-contain"
+                                                    data-fleet-vehicle-icon
+                                                />
+                                                <img
+                                                    v-else-if="
+                                                        vehicle.primary_photo
+                                                    "
                                                     :src="
                                                         vehicle.primary_photo
                                                             .thumbnail_url
@@ -638,7 +650,7 @@ function reloadFleet(): void {
                                             {{ t(vehicle.type) }}
                                         </p>
                                     </td>
-                                    <td class="px-4 py-3">
+                                    <td v-if="!editMode" class="px-4 py-3">
                                         <div class="flex flex-wrap gap-1.5">
                                             <span
                                                 v-if="vehicle.is_active"
@@ -753,7 +765,13 @@ function reloadFleet(): void {
                             class="grid h-14 w-20 shrink-0 place-items-center overflow-hidden rounded-md border bg-muted"
                         >
                             <img
-                                v-if="vehicle.primary_photo"
+                                v-if="vehicle.icon_url"
+                                :src="vehicle.icon_url"
+                                alt=""
+                                class="h-full w-full object-contain"
+                                data-fleet-vehicle-icon
+                            /><img
+                                v-else-if="vehicle.primary_photo"
                                 :src="vehicle.primary_photo.thumbnail_url"
                                 :alt="
                                     vehicle.primary_photo.alt_text ??

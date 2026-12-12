@@ -121,6 +121,46 @@ class FleetArrangementTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'vehicle.updated', 'subject_id' => $vehicle->id]);
     }
 
+    public function test_quick_edit_saves_the_short_details_and_state_in_one_go(): void
+    {
+        $other = Vehicle::factory()->create(['type' => VehicleType::Scooter, 'inventory_code' => 'TAKEN-1']);
+        $vehicle = Vehicle::factory()->create([
+            'type' => VehicleType::Scooter,
+            'name' => 'Click',
+            'description' => 'Keep this text',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->patchJson(route('vehicles.quick-update', $vehicle), [
+                'name' => 'Click',
+                'category_id' => null,
+                'inventory_code' => 'LIST-9',
+                'year' => 2024,
+                'brand' => 'Honda',
+                'model' => 'Click',
+                'color' => 'Black',
+                'engine_cc' => 125,
+                'seats' => 2,
+                'abs' => true,
+                'transmission' => 'automatic',
+                'is_active' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.inventory_code', 'LIST-9')
+            ->assertJsonPath('data.year', 2024)
+            ->assertJsonPath('data.is_active', false);
+
+        $vehicle->refresh();
+        $this->assertSame(['Honda', 'Click', 'Black', 125, 2, true, 'automatic'], [$vehicle->brand, $vehicle->model, $vehicle->color, (int) $vehicle->engine_cc, (int) $vehicle->seats, (bool) $vehicle->abs, $vehicle->transmission]);
+        $this->assertSame('Keep this text', $vehicle->description);
+
+        $this->actingAs($this->admin)
+            ->patchJson(route('vehicles.quick-update', $vehicle), ['name' => 'Click', 'inventory_code' => $other->inventory_code, 'year' => 1800, 'transmission' => 'robot'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['inventory_code', 'year', 'transmission']);
+    }
+
     public function test_quick_edit_rejects_a_category_for_another_vehicle_type(): void
     {
         $carCategory = Category::factory()->create(['vehicle_type' => VehicleType::Car]);

@@ -21,6 +21,85 @@ const name = ref(props.vehicle.name);
 const categoryId = ref<number | null>(props.vehicle.category?.id ?? null);
 const presetId = ref<number | null>(props.vehicle.pricing_preset_id ?? null);
 const iconUrl = ref<string | null>(props.vehicle.icon_url ?? null);
+
+// Short details edited in small blocks; saved together with the name and category.
+type Details = {
+    inventory_code: string;
+    year: string;
+    brand: string;
+    model: string;
+    color: string;
+    engine_cc: string;
+    seats: string;
+    trim: string;
+    abs: string | null;
+    transmission: string | null;
+    is_active: string;
+    is_visible_for_booking: string;
+};
+const text = (value: string | number | null | undefined): string =>
+    value === null || value === undefined ? '' : String(value);
+const onOff = (value: boolean): string => (value ? 'on' : 'off');
+function detailsOf(vehicle: VehicleListItem): Details {
+    return {
+        inventory_code: text(vehicle.inventory_code),
+        year: text(vehicle.year),
+        brand: text(vehicle.brand),
+        model: text(vehicle.model),
+        color: text(vehicle.color),
+        engine_cc: text(vehicle.engine_cc),
+        seats: text(vehicle.seats),
+        trim: text(vehicle.trim),
+        abs:
+            vehicle.abs === null || vehicle.abs === undefined
+                ? null
+                : vehicle.abs
+                  ? 'yes'
+                  : 'no',
+        transmission: vehicle.transmission ?? null,
+        is_active: onOff(vehicle.is_active),
+        is_visible_for_booking: onOff(vehicle.is_visible_for_booking),
+    };
+}
+const details = ref<Details>(detailsOf(props.vehicle));
+const isCar = computed(() => props.vehicle.type === 'car');
+const textFields = computed(() =>
+    (
+        [
+            ['inventory_code', 'Inventory code', 'text', 100],
+            ['year', 'Year', 'number', 4],
+            ['brand', 'Brand', 'text', 100],
+            ['model', 'Model', 'text', 100],
+            ['color', 'Colour', 'text', 100],
+            ['engine_cc', 'Engine (cc)', 'number', 5],
+            ['seats', 'Seats', 'number', 3],
+            ['trim', 'Trim badge', 'text', 20],
+        ] as const
+    ).filter(([key]) => key !== 'trim' || isCar.value),
+);
+const absOptions = computed(() => [
+    { value: null, label: '—' },
+    { value: 'yes', label: t('Yes') },
+    { value: 'no', label: t('No') },
+]);
+const transmissionOptions = computed(() => [
+    { value: null, label: '—' },
+    { value: 'automatic', label: t('Automatic transmission') },
+    { value: 'manual', label: t('Manual transmission') },
+    { value: 'semi_automatic', label: t('Semi-automatic transmission') },
+]);
+const activeOptions = computed(() => [
+    { value: 'on', label: t('Active') },
+    { value: 'off', label: t('Inactive') },
+]);
+const publishedOptions = computed(() => [
+    { value: 'on', label: t('Published') },
+    { value: 'off', label: t('Hidden') },
+]);
+const numberOrNull = (value: string): number | null =>
+    value.trim() === '' ? null : Number(value);
+const textOrNull = (value: string): string | null =>
+    value.trim() === '' ? null : value.trim();
 const saving = ref(false);
 const uploading = ref(false);
 const dragging = ref(false);
@@ -36,6 +115,7 @@ watch(
         categoryId.value = vehicle.category?.id ?? null;
         presetId.value = vehicle.pricing_preset_id ?? null;
         iconUrl.value = vehicle.icon_url ?? null;
+        details.value = detailsOf(vehicle);
     },
 );
 
@@ -61,7 +141,9 @@ const presetOptions = computed(() => [
 const detailsChanged = computed(
     () =>
         name.value.trim() !== props.vehicle.name ||
-        categoryId.value !== (props.vehicle.category?.id ?? null),
+        categoryId.value !== (props.vehicle.category?.id ?? null) ||
+        JSON.stringify(details.value) !==
+            JSON.stringify(detailsOf(props.vehicle)),
 );
 const presetChanged = computed(
     () => presetId.value !== (props.vehicle.pricing_preset_id ?? null),
@@ -229,6 +311,24 @@ async function save(): Promise<void> {
             await adminRequest(`/vehicles/${props.vehicle.id}/quick`, 'PATCH', {
                 name: name.value.trim(),
                 category_id: categoryId.value,
+                inventory_code: textOrNull(details.value.inventory_code),
+                year: numberOrNull(details.value.year),
+                brand: textOrNull(details.value.brand),
+                model: textOrNull(details.value.model),
+                color: textOrNull(details.value.color),
+                engine_cc: numberOrNull(details.value.engine_cc),
+                seats: numberOrNull(details.value.seats),
+                ...(isCar.value
+                    ? { trim: textOrNull(details.value.trim) }
+                    : {}),
+                abs:
+                    details.value.abs === null
+                        ? null
+                        : details.value.abs === 'yes',
+                transmission: details.value.transmission,
+                is_active: details.value.is_active === 'on',
+                is_visible_for_booking:
+                    details.value.is_visible_for_booking === 'on',
             });
         }
 
@@ -247,11 +347,9 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-    <div
-        class="grid grid-cols-[4rem_minmax(0,1fr)_minmax(0,1fr)] items-start gap-x-3 gap-y-2"
-        data-fleet-row-editor
-    >
-        <div class="row-span-3 space-y-1">
+    <!-- Every short value sits in its own small block; long ones (name, category, preset) span more. -->
+    <div class="flex items-start gap-3" data-fleet-row-editor>
+        <div class="w-16 shrink-0 space-y-1">
             <label
                 :for="`fleet-icon-${vehicle.id}`"
                 data-fleet-icon-drop
@@ -298,66 +396,131 @@ async function save(): Promise<void> {
                 <Trash2 class="size-3" />{{ t('Delete') }}
             </button>
         </div>
-        <label class="col-span-2 space-y-1">
-            <span class="text-xs text-muted-foreground">{{ t('Name') }}</span>
-            <Input
-                v-model="name"
-                :disabled="saving"
-                maxlength="255"
-                @keydown.enter.prevent="save"
-            />
-        </label>
-        <div class="space-y-1">
-            <span class="text-xs text-muted-foreground">{{
-                t('Category')
-            }}</span>
-            <AdminSelect
-                v-model="categoryId"
-                :aria-label="t('Category')"
-                :options="categoryOptions"
-            />
-        </div>
-        <div class="space-y-1">
-            <span class="text-xs text-muted-foreground">{{
-                t('Pricing preset')
-            }}</span>
-            <AdminSelect
-                v-model="presetId"
-                :aria-label="t('Pricing preset')"
-                :options="presetOptions"
-            />
-            <p v-if="presetChanged" class="text-xs text-amber-700">
-                {{
-                    presetId === null
-                        ? t('The vehicle keeps a copy of the preset prices.')
-                        : t('Prices will be replaced by the preset prices.')
-                }}
-            </p>
-        </div>
-        <div class="col-span-2 flex flex-wrap items-center gap-3">
-            <Button
-                type="button"
-                size="sm"
-                :disabled="!dirty || saving"
-                @click="save"
-                ><LoaderCircle v-if="saving" class="animate-spin" /><Save
-                    v-else
-                />{{ t('Save') }}</Button
+        <div
+            class="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2"
+            data-fleet-row-blocks
+        >
+            <label class="col-span-3 space-y-1">
+                <span class="text-xs text-muted-foreground">{{
+                    t('Name')
+                }}</span>
+                <Input
+                    v-model="name"
+                    :disabled="saving"
+                    maxlength="255"
+                    @keydown.enter.prevent="save"
+                />
+            </label>
+            <div class="col-span-2 space-y-1">
+                <span class="text-xs text-muted-foreground">{{
+                    t('Category')
+                }}</span>
+                <AdminSelect
+                    v-model="categoryId"
+                    :aria-label="t('Category')"
+                    :options="categoryOptions"
+                />
+            </div>
+            <div class="col-span-2 space-y-1">
+                <span class="text-xs text-muted-foreground">{{
+                    t('Pricing preset')
+                }}</span>
+                <AdminSelect
+                    v-model="presetId"
+                    :aria-label="t('Pricing preset')"
+                    :options="presetOptions"
+                />
+                <p v-if="presetChanged" class="text-xs text-amber-700">
+                    {{
+                        presetId === null
+                            ? t(
+                                  'The vehicle keeps a copy of the preset prices.',
+                              )
+                            : t('Prices will be replaced by the preset prices.')
+                    }}
+                </p>
+            </div>
+            <label
+                v-for="[key, label, kind, max] in textFields"
+                :key="key"
+                class="space-y-1"
+                :data-fleet-field="key"
             >
-            <p
-                v-if="error"
-                role="alert"
-                class="text-sm whitespace-pre-line text-destructive"
-            >
-                {{ error }}
-            </p>
-            <p
-                v-else-if="success"
-                role="status"
-                class="text-sm text-emerald-600"
-            >
-                {{ success }}
-            </p>
+                <span class="block truncate text-xs text-muted-foreground">{{
+                    t(label)
+                }}</span>
+                <Input
+                    v-model="details[key]"
+                    :type="kind"
+                    :maxlength="kind === 'text' ? max : undefined"
+                    :disabled="saving"
+                    class="px-2"
+                    @keydown.enter.prevent="save"
+                />
+            </label>
+            <div class="space-y-1" data-fleet-field="abs">
+                <span class="block text-xs text-muted-foreground">ABS</span>
+                <AdminSelect
+                    v-model="details.abs"
+                    aria-label="ABS"
+                    :options="absOptions"
+                />
+            </div>
+            <div class="col-span-2 space-y-1" data-fleet-field="transmission">
+                <span class="block truncate text-xs text-muted-foreground">{{
+                    t('Transmission')
+                }}</span>
+                <AdminSelect
+                    v-model="details.transmission"
+                    :aria-label="t('Transmission')"
+                    :options="transmissionOptions"
+                />
+            </div>
+            <div class="space-y-1" data-fleet-field="is_active">
+                <span class="block truncate text-xs text-muted-foreground">{{
+                    t('State')
+                }}</span>
+                <AdminSelect
+                    v-model="details.is_active"
+                    :aria-label="t('State')"
+                    :options="activeOptions"
+                />
+            </div>
+            <div class="space-y-1" data-fleet-field="is_visible_for_booking">
+                <span class="block truncate text-xs text-muted-foreground">{{
+                    t('Website')
+                }}</span>
+                <AdminSelect
+                    v-model="details.is_visible_for_booking"
+                    :aria-label="t('Website')"
+                    :options="publishedOptions"
+                />
+            </div>
+            <div class="col-span-full flex flex-wrap items-center gap-3">
+                <Button
+                    type="button"
+                    size="sm"
+                    :disabled="!dirty || saving"
+                    @click="save"
+                    ><LoaderCircle v-if="saving" class="animate-spin" /><Save
+                        v-else
+                    />{{ t('Save') }}</Button
+                >
+                <p
+                    v-if="error"
+                    role="alert"
+                    class="text-sm whitespace-pre-line text-destructive"
+                >
+                    {{ error }}
+                </p>
+                <p
+                    v-else-if="success"
+                    role="status"
+                    class="text-sm text-emerald-600"
+                >
+                    {{ success }}
+                </p>
+            </div>
         </div>
     </div>
 </template>

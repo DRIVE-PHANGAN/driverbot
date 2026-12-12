@@ -4,6 +4,7 @@ import {
     ArrowRight,
     Bike,
     CalendarClock,
+    Car,
     CheckCircle2,
     Clock3,
     Plus,
@@ -158,8 +159,28 @@ const { t } = useLocale();
                     v-for="booking in bookings"
                     :key="booking.public_id"
                     :href="`/bookings/${booking.public_id}`"
-                    class="grid gap-3 px-4 py-3 hover:bg-muted/30 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] sm:items-center"
+                    class="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3 px-4 py-3 hover:bg-muted/30 sm:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
                 >
+                    <!-- The vehicle's admin icon (Fleet → icon), or a plain scooter / car sign. -->
+                    <div
+                        class="row-span-3 grid h-12 w-18 place-items-center sm:row-span-1"
+                        data-dashboard-vehicle-icon
+                    >
+                        <img
+                            v-if="booking.vehicle.icon_url"
+                            :src="booking.vehicle.icon_url"
+                            alt=""
+                            loading="lazy"
+                            width="72"
+                            height="48"
+                            class="h-12 w-18 object-contain"
+                        />
+                        <component
+                            :is="booking.vehicle.type === 'car' ? Car : Bike"
+                            v-else
+                            class="size-6 text-muted-foreground"
+                        />
+                    </div>
                     <div class="min-w-0">
                         <p class="truncate font-medium">
                             {{ booking.customer.name }}
