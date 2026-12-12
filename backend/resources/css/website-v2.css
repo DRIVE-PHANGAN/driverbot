@@ -3131,7 +3131,8 @@ body.design-v2 .vehicle-grid-cars {
     margin: 0;
     color: var(--tp-text);
     font-family: var(--tp-sans);
-    font-size: 30px;
+    /* Shrinks on a phone so a short name and its RS badge stay on one line. */
+    font-size: clamp(22px, 8cqw, 30px);
     font-weight: 800;
     line-height: 1.1;
     letter-spacing: 0.01em;
@@ -3145,6 +3146,11 @@ body.design-v2 .vehicle-grid-cars {
     letter-spacing: 0.02em;
     -webkit-text-stroke: 1px #fff;
     paint-order: stroke fill;
+}
+/* The owner's RS badge artwork (Fleet trim "RS"); other trims stay as text. */
+.car-card-trim-logo {
+    width: auto;
+    height: 0.82em;
 }
 .car-card-sub {
     display: flex;
@@ -3205,6 +3211,14 @@ body.design-v2 .vehicle-grid-cars {
 .car-card-v2 .car-card-image {
     position: relative;
     overflow: hidden;
+    /* The studio backdrop fades into the card above and below the car. */
+    -webkit-mask-image: linear-gradient(
+        transparent,
+        #000 18%,
+        #000 88%,
+        transparent
+    );
+    mask-image: linear-gradient(transparent, #000 18%, #000 88%, transparent);
 }
 .car-card-v2 .car-card-image img.vehicle-photo {
     width: 100%;
@@ -3214,6 +3228,9 @@ body.design-v2 .vehicle-grid-cars {
     padding: 0;
     object-fit: cover;
     object-position: 50% 58%;
+    /* Vertical card: the studio renders place the car right of centre (about 62% across, made for
+       the wide card), so the photo is enlarged and moved left to keep the car in the middle. */
+    transform: translateX(-16%) scale(1.32);
 }
 .car-card-image .photo-pending {
     display: grid;
@@ -3228,10 +3245,10 @@ body.design-v2 .vehicle-grid-cars {
 }
 .car-card-features {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
-    gap: 14px 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 6px;
     margin: 0;
-    padding: 14px 20px;
+    padding: 14px clamp(12px, 5cqw, 20px);
     border-top: 1px solid color-mix(in srgb, var(--tp-text) 12%, transparent);
     border-bottom: 1px solid color-mix(in srgb, var(--tp-text) 12%, transparent);
     list-style: none;
@@ -3239,10 +3256,11 @@ body.design-v2 .vehicle-grid-cars {
 .car-card-features li {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     min-width: 0;
     color: var(--tp-soft);
-    font-size: 14px;
+    font-size: clamp(11px, 3.7cqw, 14px);
+    white-space: nowrap;
 }
 .car-card-features svg {
     flex: none;
@@ -3316,8 +3334,9 @@ body.design-v2 .vehicle-grid-cars {
     text-align: center;
 }
 /* Wide car card (owner mockup 51): text and chips on the left over the photo,
-   features in one row, prices and button in one bottom row. Narrow cards keep the stacked layout. */
-@container (min-width: 440px) {
+   features in one row, prices and button in one bottom row. Narrower cards switch to the vertical
+   card: centred car, features 3 + 3, prices and button stacked. */
+@container (min-width: 500px) {
     .car-card-v2 .car-card-link {
         position: relative;
         display: grid;
@@ -3385,6 +3404,8 @@ body.design-v2 .vehicle-grid-cars {
         min-height: clamp(250px, 46cqw, 440px);
         margin: 0;
         overflow: hidden;
+        -webkit-mask-image: none;
+        mask-image: none;
     }
     /* The studio render fills the card; its left edge fades into the card so the text stays readable. */
     .car-card-v2 .car-card-image img.vehicle-photo {
@@ -3394,6 +3415,7 @@ body.design-v2 .vehicle-grid-cars {
         height: 100%;
         object-fit: cover;
         object-position: 50% 58%;
+        transform: none;
         -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%);
         mask-image: linear-gradient(90deg, transparent, #000 30%);
     }
@@ -3405,45 +3427,43 @@ body.design-v2 .vehicle-grid-cars {
         grid-column: 1 / -1;
         grid-row: 4;
         display: flex;
-        flex-wrap: wrap;
-        gap: 8px 0;
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        gap: 0 1.4cqw;
         padding: 1.6cqw 3cqw;
         background: color-mix(in srgb, var(--tp-bg) 40%, transparent);
     }
     .car-card-features li {
-        flex: 1 1 auto;
-        justify-content: center;
-        padding-inline: 1.2cqw;
-        font-size: clamp(12px, 1.6cqw, 15px);
+        flex: 0 1 auto;
+        gap: 0.9cqw;
+        min-width: 0;
+        font-size: clamp(10px, 1.75cqw, 15px);
         white-space: nowrap;
     }
-    .car-card-features li + li {
-        border-left: 1px solid
-            color-mix(in srgb, var(--tp-text) 14%, transparent);
+    .car-card-features svg {
+        width: clamp(13px, 2.4cqw, 20px);
+        height: clamp(13px, 2.4cqw, 20px);
     }
     .car-card-offer {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto;
         align-items: center;
         gap: 2cqw;
         padding: 2cqw 2.4cqw;
         background: color-mix(in srgb, var(--tp-bg) 70%, transparent);
     }
     .car-card-price {
+        align-items: center;
         justify-content: center;
-        padding: 0;
-        border: 0;
-        background: none;
-    }
-    .car-card-price + .car-card-price {
-        border-left: 1px solid
-            color-mix(in srgb, var(--tp-text) 14%, transparent);
+        gap: 1cqw;
+        min-height: clamp(44px, 7cqw, 58px);
+        padding: 0 1.6cqw;
     }
     .car-card-price strong {
-        font-size: clamp(22px, 5cqw, 42px);
+        font-size: clamp(16px, 3.2cqw, 28px);
         white-space: nowrap;
     }
     .car-card-price b {
-        font-size: clamp(18px, 4.4cqw, 38px);
+        font-size: clamp(14px, 2.8cqw, 24px);
         white-space: nowrap;
     }
     .car-card-price.is-empty strong,
