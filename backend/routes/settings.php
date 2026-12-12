@@ -42,6 +42,7 @@ Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::c
     Route::patch('settings/timeline-colors', [TimelineColorsController::class, 'update'])->name('timeline-colors.update');
 
     Route::get('settings/website-design', [WebsiteDesignController::class, 'edit'])->name('website-design.edit');
+    Route::get('settings/website-design/preview-exit', [WebsiteDesignController::class, 'exitPreview'])->name('website-design.preview-exit');
     Route::patch('settings/website-design', [WebsiteDesignController::class, 'update'])->name('website-design.update');
     Route::post('settings/website-design/presets', [WebsiteDesignController::class, 'storePreset'])->middleware('throttle:20,1')->name('website-design.presets.store');
     Route::delete('settings/website-design/presets/{preset}', [WebsiteDesignController::class, 'destroyPreset'])->whereNumber('preset')->name('website-design.presets.destroy');
