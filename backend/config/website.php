@@ -9,8 +9,8 @@ return [
     'url' => env('WEBSITE_URL'),
     'name' => 'Drive Phangan',
     'demo' => $demo,
-    // 'v2' turns on the new public design (test site first); anything else keeps the current look.
-    'design' => env('WEBSITE_DESIGN') === 'v2' ? 'v2' : 'classic',
+    // The new public design is on by default; WEBSITE_DESIGN=classic brings back the previous look.
+    'design' => env('WEBSITE_DESIGN') === 'classic' ? 'classic' : 'v2',
     'block_outbound' => (bool) env('WEBSITE_BLOCK_OUTBOUND', false),
     'indexable' => (bool) env('WEBSITE_INDEXABLE', false),
     'accepting_requests' => (bool) env('WEBSITE_ACCEPTING_REQUESTS', false),
