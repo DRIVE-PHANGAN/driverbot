@@ -3826,17 +3826,35 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
     align-items: stretch;
     gap: 6px;
 }
-.vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-offer .preview-rates {
+.vehicle-grid-scooters
+    .source-catalog-card
+    .catalog-card-face
+    .card-offer
+    .preview-rates {
     display: contents;
 }
-.vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-offer .preview-rates > div,
-.vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-rate-row > .button {
+.vehicle-grid-scooters
+    .source-catalog-card
+    .catalog-card-face
+    .card-offer
+    .preview-rates
+    > div,
+.vehicle-grid-scooters
+    .source-catalog-card
+    .catalog-card-face
+    .card-rate-row
+    > .button {
     box-sizing: border-box;
     height: 36px;
     min-height: 36px;
     border-radius: 10px;
 }
-.vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-offer .preview-rates > div {
+.vehicle-grid-scooters
+    .source-catalog-card
+    .catalog-card-face
+    .card-offer
+    .preview-rates
+    > div {
     background: var(--tp-card-box, rgb(20 22 26 / 35%));
 }
 .source-catalog-card .card-rate-row,
