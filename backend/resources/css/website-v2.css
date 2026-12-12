@@ -3080,10 +3080,12 @@ html[data-fx-plate='glass'][data-fx-scope='all']
 
 /* 7. car catalog card from the owner's card mockup (partials/card-car-v2.blade.php) */
 body.design-v2 .vehicle-grid-cars {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 24px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px;
 }
 .car-card-v2 {
+    container-type: inline-size;
+    position: relative;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -3301,24 +3303,216 @@ body.design-v2 .vehicle-grid-cars {
     font-size: 13px;
     text-align: center;
 }
-@media (max-width: 1100px) {
-    body.design-v2 .vehicle-grid-cars {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Wide car card (owner mockup 51): text and chips on the left over the photo,
+   features in one row, prices and button in one bottom row. Narrow cards keep the stacked layout. */
+@container (min-width: 440px) {
+    .car-card-v2 .car-card-link {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(170px, 36%) minmax(0, 1fr);
+        grid-template-rows: auto auto 1fr auto;
+        min-height: 0;
     }
-}
-@media (max-width: 700px) {
-    body.design-v2 .vehicle-grid-cars {
-        grid-template-columns: minmax(0, 420px);
-        justify-content: center;
+    .car-card-head {
+        display: contents;
+    }
+    .car-card-head h3,
+    .car-card-sub,
+    .car-card-chips {
+        z-index: 1;
+        grid-column: 1 / -1;
+        padding-inline: 4cqw;
     }
     .car-card-head h3 {
-        font-size: 26px;
+        grid-row: 1;
+        justify-content: flex-start;
+        padding-top: 3.6cqw;
+        padding-right: 22cqw;
+        text-align: left;
+        font-size: clamp(24px, 4.4cqw, 36px);
+    }
+    .car-card-sub {
+        grid-row: 2;
+        justify-content: flex-start;
+        margin-top: 8px;
+        font-size: clamp(13px, 2cqw, 17px);
+    }
+    .car-card-hybrid {
+        position: absolute;
+        top: 4cqw;
+        right: 4.5cqw;
+        z-index: 2;
+        font-size: clamp(16px, 3cqw, 26px);
+    }
+    .car-card-chips {
+        grid-column: 1;
+        grid-row: 3;
+        display: flex;
+        flex-direction: column;
+        align-self: start;
+        gap: 2cqw;
+        margin: 2.6cqw 0 3cqw;
+        padding-right: 0;
+    }
+    .car-card-chips > div {
+        justify-content: flex-start;
+        gap: 2.6cqw;
+        min-height: clamp(40px, 7cqw, 58px);
+        padding: 0 3cqw;
+        background: color-mix(in srgb, var(--tp-bg) 55%, transparent);
+        backdrop-filter: blur(6px);
+    }
+    .car-card-chips dd {
+        font-size: clamp(16px, 2.6cqw, 22px);
+    }
+    .car-card-image {
+        grid-column: 1 / -1;
+        grid-row: 1 / 4;
+        aspect-ratio: auto;
+        min-height: clamp(220px, 40cqw, 400px);
+        margin: 0;
+        padding-left: 24%;
+    }
+    .car-card-image img {
+        object-fit: contain;
+        object-position: right center;
+    }
+    .car-card-image .photo-pending {
+        padding-left: 12%;
+    }
+    .car-card-features {
+        grid-column: 1 / -1;
+        grid-row: 4;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 0;
+        padding: 1.6cqw 3cqw;
+        background: color-mix(in srgb, var(--tp-bg) 40%, transparent);
+    }
+    .car-card-features li {
+        flex: 1 1 auto;
+        justify-content: center;
+        padding-inline: 1.2cqw;
+        font-size: clamp(12px, 1.6cqw, 15px);
+        white-space: nowrap;
+    }
+    .car-card-features li + li {
+        border-left: 1px solid
+            color-mix(in srgb, var(--tp-text) 14%, transparent);
+    }
+    .car-card-offer {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+        align-items: center;
+        gap: 2cqw;
+        padding: 2cqw 2.4cqw;
+        background: color-mix(in srgb, var(--tp-bg) 70%, transparent);
+    }
+    .car-card-price {
+        justify-content: center;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+    .car-card-price + .car-card-price {
+        border-left: 1px solid
+            color-mix(in srgb, var(--tp-text) 14%, transparent);
     }
     .car-card-price strong {
-        font-size: 26px;
+        font-size: clamp(22px, 5cqw, 42px);
+        white-space: nowrap;
     }
     .car-card-price b {
-        font-size: 22px;
+        font-size: clamp(18px, 4.4cqw, 38px);
+        white-space: nowrap;
+    }
+    .car-card-price.is-empty strong,
+    .car-card-price.is-empty b {
+        font-size: clamp(14px, 2cqw, 18px);
+        white-space: normal;
+    }
+    .car-card-button {
+        min-height: clamp(44px, 7cqw, 58px);
+        padding-inline: 3.6cqw;
+        font-size: clamp(14px, 2cqw, 19px);
+        white-space: nowrap;
+    }
+    .car-card-offer .card-price-basis {
+        grid-column: 1 / -1;
+    }
+}
+@media (max-width: 1000px) {
+    body.design-v2 .vehicle-grid-cars {
+        grid-template-columns: minmax(0, 680px);
+        justify-content: center;
+    }
+}
+
+/* 8. scooter cards keep the fixed 430 x 227 size of the owner's mockup at every width;
+   only the number of columns changes. Phones narrower than one card get the same card shrunk
+   evenly as a whole, never re-arranged. */
+body.design-v2 .vehicle-grid-scooters {
+    grid-template-columns: repeat(auto-fill, 430px);
+    justify-content: center;
+    gap: 28px 18px;
+    /* Three fixed cards (1326px) are wider than the page column, so the grid may use the window width. */
+    width: min(1326px, 100vw - 48px);
+    margin-left: 50%;
+    translate: -50% 0;
+}
+body.design-v2 .vehicle-grid-scooters .source-catalog-card {
+    width: 430px;
+    max-width: none;
+}
+body.design-v2 .vehicle-grid-scooters .source-catalog-card .catalog-card-face {
+    flex: none;
+    height: 227px;
+}
+body.design-v2 .vehicle-grid-scooters .source-catalog-card .vehicle-visual {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+}
+body.design-v2 .vehicle-grid-scooters .source-catalog-card .photo-pending {
+    min-height: 0;
+}
+/* On phones the new design shows these same desktop cards instead of the small two-up cards. */
+@media (max-width: 720px) {
+    body.design-v2.source-page[data-source-page] .catalog-desktop-grid {
+        display: contents;
+    }
+    body.design-v2.source-page[data-source-page] .catalog-mobile-grid {
+        display: none;
+    }
+    body.design-v2 .vehicle-grid-scooters {
+        gap: 18px;
+    }
+}
+@media (max-width: 469px) {
+    body.design-v2 .vehicle-grid-scooters {
+        grid-template-columns: auto;
+    }
+    body.design-v2 .vehicle-grid-scooters .source-catalog-card {
+        zoom: 0.93;
+    }
+}
+@media (max-width: 439px) {
+    body.design-v2 .vehicle-grid-scooters .source-catalog-card {
+        zoom: 0.86;
+    }
+}
+@media (max-width: 409px) {
+    body.design-v2 .vehicle-grid-scooters .source-catalog-card {
+        zoom: 0.79;
+    }
+}
+@media (max-width: 379px) {
+    body.design-v2 .vehicle-grid-scooters .source-catalog-card {
+        zoom: 0.72;
+    }
+}
+@media (max-width: 349px) {
+    body.design-v2 .vehicle-grid-scooters .source-catalog-card {
+        zoom: 0.65;
     }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3329,4 +3523,14 @@ body.design-v2 .vehicle-grid-cars {
     .car-card-v2:hover {
         transform: none;
     }
+}
+/* A fixed card has room for a short model name (e.g. SCOOPY); a longer Fleet name stays on one line. */
+body.design-v2
+    .vehicle-grid-scooters
+    .source-catalog-card
+    .vehicle-card-heading
+    h3 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

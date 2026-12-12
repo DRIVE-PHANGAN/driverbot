@@ -74,6 +74,16 @@ class VehicleCardDesignTest extends TestCase
         $this->assertSame(1.0, $card->evaluate('count(//*[contains(@class,"source-catalog-card")])'));
     }
 
+    public function test_new_design_keeps_scooter_cards_fixed_and_lets_car_cards_scale(): void
+    {
+        $css = (string) file_get_contents(resource_path('css/website-v2.css'));
+
+        $this->assertStringContainsString('grid-template-columns: repeat(auto-fill, 430px);', $css);
+        $this->assertStringContainsString('height: 227px;', $css);
+        $this->assertStringContainsString('@container (min-width: 440px)', $css);
+        $this->assertStringContainsString('.catalog-mobile-grid {', $css);
+    }
+
     /** @param  array<string, mixed>  $vehicle */
     private function card(array $vehicle): DOMXPath
     {
