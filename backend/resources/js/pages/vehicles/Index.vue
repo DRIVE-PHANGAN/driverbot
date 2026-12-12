@@ -586,13 +586,13 @@ function reloadFleet(): void {
                                     <td v-else class="px-4 py-3 lg:px-6">
                                         <div class="flex items-center gap-3">
                                             <div
-                                                class="grid h-18 w-24 shrink-0 place-items-center overflow-hidden rounded-md border bg-black"
+                                                class="group relative grid h-18 w-24 shrink-0 origin-left place-items-center overflow-hidden rounded-md border bg-black transition-[scale,box-shadow] duration-200 hover:z-20 hover:scale-160 hover:shadow-2xl hover:shadow-black motion-reduce:transition-none"
                                             >
                                                 <img
                                                     v-if="vehicle.icon_url"
                                                     :src="vehicle.icon_url"
                                                     alt=""
-                                                    class="h-full w-full object-contain"
+                                                    class="h-full w-full object-contain transition-[filter] duration-200 group-hover:brightness-125 group-hover:contrast-125 motion-reduce:transition-none"
                                                     data-fleet-vehicle-icon
                                                 />
                                                 <img
@@ -762,13 +762,13 @@ function reloadFleet(): void {
                         />
                         <div
                             v-if="!editMode"
-                            class="grid h-21 w-30 shrink-0 place-items-center overflow-hidden rounded-md border bg-black"
+                            class="group relative grid h-21 w-30 shrink-0 origin-left place-items-center overflow-hidden rounded-md border bg-black transition-[scale,box-shadow] duration-200 hover:z-20 hover:scale-140 hover:shadow-2xl hover:shadow-black motion-reduce:transition-none"
                         >
                             <img
                                 v-if="vehicle.icon_url"
                                 :src="vehicle.icon_url"
                                 alt=""
-                                class="h-full w-full object-contain"
+                                class="h-full w-full object-contain transition-[filter] duration-200 group-hover:brightness-125 group-hover:contrast-125 motion-reduce:transition-none"
                                 data-fleet-vehicle-icon
                             /><img
                                 v-else-if="vehicle.primary_photo"
