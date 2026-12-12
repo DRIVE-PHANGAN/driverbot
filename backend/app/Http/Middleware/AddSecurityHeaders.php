@@ -6,6 +6,7 @@ use App\Domain\CustomerAuth\Services\OidcProviderCatalog;
 use App\Domain\Website\VerifiedWebsiteReviews;
 use App\Domain\Website\WebsiteAnalytics;
 use App\Domain\Website\WebsiteSettings;
+use App\Domain\Website\WebsiteThemePreview;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
@@ -20,7 +21,10 @@ class AddSecurityHeaders
         $response = $next($request);
 
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+        // The admin design page frames read-only public pages; CSP frame-ancestors names that one origin.
+        if (! config('security.csp.enabled') || ! WebsiteThemePreview::requested($request)) {
+            $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+        }
         $isOffer = $request->routeIs('website.offer*') || preg_match('~(?:^|/)offer(?:/|$)~i', $request->decodedPath()) === 1;
         $isRecovery = $request->is('forgot-password', 'reset-password', 'reset-password/*', '*/auth/*', '*/account', '*/account/*');
         $response->headers->set('Referrer-Policy', $isRecovery ? 'no-referrer' : 'strict-origin-when-cross-origin');
@@ -123,7 +127,7 @@ class AddSecurityHeaders
             "connect-src 'self'".$analyticsConnections.$placesConnections,
             "font-src 'self' https://fonts.bunny.net data:".$placesFonts,
             'form-action '.implode(' ', $formOrigins),
-            "frame-ancestors 'self'",
+            "frame-ancestors 'self'".(WebsiteThemePreview::requested($request) ? ' '.WebsiteThemePreview::adminOrigin() : ''),
             "img-src 'self' data: blob:".$analyticsConnections.$placesImages,
             "object-src 'none'",
             "script-src 'self' 'nonce-{$nonce}'".$analyticsScripts.$placesScripts,
@@ -135,6 +139,10 @@ class AddSecurityHeaders
             // The official UI Kit sets style attributes inside its components.
             // Script execution and style elements still require the page nonce.
             $directives[] = "style-src-attr 'unsafe-inline'";
+        }
+        // The admin "Website design" page shows the public site in a frame for its live preview.
+        if ($request->routeIs('website-design.edit') && ($websiteOrigin = WebsiteThemePreview::websiteOrigin()) !== null) {
+            $directives[] = "frame-src 'self' ".$websiteOrigin;
         }
 
         if (config('security.csp.upgrade_insecure_requests')) {

@@ -1,0 +1,198 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domain\Website\WebsiteTheme;
+use App\Models\AuditLog;
+use App\Models\User;
+use App\Models\WebsiteThemePreset;
+use App\Models\WebsiteThemeSetting;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Tests\TestCase;
+
+class WebsiteThemeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $owner;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        Queue::fake();
+        Http::preventStrayRequests();
+        config([
+            'app.key' => 'base64:'.base64_encode(str_repeat('w', 32)),
+            'app.url' => 'http://localhost',
+            'website.enabled' => true, 'website.url' => 'http://localhost', 'website.domain' => null,
+            'website.demo' => false, 'website.indexable' => false, 'website.design' => 'v2',
+            'website.accepting_requests' => true, 'website.policy_mode' => 'terms-only',
+            'website.terms_version' => '2026-11-19', 'website.rental_terms_release' => '2026-11-19',
+            'website.policies' => [],
+            'security.csp.enabled' => true,
+        ]);
+        $this->seed();
+        $this->owner = User::factory()->create();
+    }
+
+    /** @return array<string, string|int> */
+    private function sunset(): array
+    {
+        return WebsiteTheme::PRESETS['Sunset'];
+    }
+
+    public function test_owner_saves_theme_and_every_visitor_gets_it(): void
+    {
+        $this->actingAs($this->owner)->get(route('website-design.edit'))->assertOk()
+            ->assertInertia(fn ($page) => $page->component('website-design/Edit')->where('revision', 0)
+                ->where('theme.accent', '#FF7A1A')->has('builtInPresets', count(WebsiteTheme::PRESETS))
+                ->where('previewPages.home', 'http://localhost/en?design-preview=1'));
+
+        $this->patch(route('website-design.update'), ['theme' => $this->sunset(), 'revision' => 0])
+            ->assertRedirect(route('website-design.edit'));
+
+        $setting = WebsiteThemeSetting::query()->findOrFail(WebsiteThemeSetting::ID);
+        $this->assertSame(1, $setting->revision);
+        $this->assertSame('#FF5E3A', $setting->theme['accent']);
+        $this->assertTrue(AuditLog::query()->where('action', 'website_theme_updated')->where('actor_admin_id', $this->owner->id)->exists());
+
+        auth()->logout();
+        $this->get('/en')->assertOk()
+            ->assertSee('--tp-orange:#FF5E3A', false)
+            ->assertSee("--tp-font-display:'Oswald'", false)
+            ->assertSee('https://fonts.bunny.net/css?family=oswald:700|rubik:400,500,600,700,800&amp;display=swap', false)
+            ->assertSee('<meta name="theme-color" content="#140B0D">', false);
+    }
+
+    public function test_heading_effects_are_printed_only_when_switched_on(): void
+    {
+        $this->get('/en')->assertOk()
+            ->assertSee('<html lang="en" data-fx-scope="h1">', false)
+            ->assertDontSee('--tp-fx-', false);
+
+        $effects = [...WebsiteTheme::DEFAULTS, 'fxScope' => 'all', 'fxStroke' => 2, 'fxStrokeColor' => '#112233',
+            'fxBevel' => 2, 'fxBevelColor' => '#7A2E00', 'fxShadow' => 'soft', 'fxShadowColor' => '#000000', 'fxShadowStrength' => 50,
+            'fxPlate' => 'glass', 'fxPlateColor' => '#0A0E18', 'fxPlateOpacity' => 60, 'fxSpacing' => 5];
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => $effects, 'revision' => 0])->assertSessionHasNoErrors();
+        auth()->logout();
+
+        $this->get('/en')->assertOk()
+            ->assertSee('<html lang="en" data-fx-scope="all" data-fx-stroke data-fx-shadow data-fx-plate="glass" data-fx-spacing>', false)
+            ->assertSee('--tp-fx-stroke:2px #112233', false)
+            ->assertSee('--tp-fx-shadow:-1px -1px 0 rgba(255,255,255,0.35),0 1px 0 #7A2E00,0 2px 0 #7A2E00,0 2px 14px rgba(0,0,0,0.65)', false)
+            ->assertSee('--tp-fx-plate:rgba(10,14,24,0.6)', false)
+            ->assertSee('--tp-fx-spacing:0.05em', false);
+
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...$effects, 'fxShadow' => 'neon', 'fxBevel' => 11], 'revision' => 1])
+            ->assertSessionHasErrors(['theme.fxShadow', 'theme.fxBevel']);
+    }
+
+    public function test_vehicle_card_look_is_adjustable_and_defaults_to_the_original(): void
+    {
+        $this->get('/en')->assertOk()
+            ->assertSee('--tp-card-border-scooter:var(--tp-line);--tp-card-border-car:var(--tp-orange)', false)
+            ->assertSee('--tp-card-strip:rgba(6,7,9,0.45);--tp-card-strip-blur:8px', false)
+            ->assertSee('--tp-card-box:rgba(20,22,26,0.35);--tp-card-chip:rgba(255,255,255,0.08)', false);
+
+        $cards = [...WebsiteTheme::DEFAULTS, 'cardBorder' => 'custom', 'cardBorderColor' => '#00ff88',
+            'cardStripOpacity' => 70, 'cardStripBlur' => 0, 'cardBoxOpacity' => 95, 'cardChipOpacity' => 20];
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => $cards, 'revision' => 0])->assertSessionHasNoErrors();
+        $this->assertSame('#00FF88', WebsiteThemeSetting::query()->findOrFail(WebsiteThemeSetting::ID)->theme['cardBorderColor']);
+        auth()->logout();
+
+        $this->get('/en/scooters')->assertOk()
+            ->assertSee('--tp-card-border-scooter:#00FF88;--tp-card-border-car:#00FF88', false)
+            ->assertSee('--tp-card-strip:rgba(6,7,9,0.7);--tp-card-strip-blur:0px', false)
+            ->assertSee('--tp-card-box:rgba(20,22,26,0.95);--tp-card-chip:rgba(255,255,255,0.2)', false);
+
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...$cards,
+            'cardBorder' => 'dotted', 'cardBorderColor' => 'red;}', 'cardStripOpacity' => 96, 'cardStripBlur' => -1, 'cardChipOpacity' => 41,
+        ], 'revision' => 1])->assertSessionHasErrors(['theme.cardBorder', 'theme.cardBorderColor', 'theme.cardStripOpacity', 'theme.cardStripBlur', 'theme.cardChipOpacity']);
+
+        // A theme saved before these settings existed keeps the original card look.
+        $old = array_diff_key(WebsiteTheme::DEFAULTS, array_flip(['cardBorder', 'cardBorderColor', 'cardStripOpacity', 'cardStripBlur', 'cardBoxOpacity', 'cardChipOpacity']));
+        $this->assertSame(WebsiteTheme::cards(WebsiteTheme::DEFAULTS), WebsiteTheme::cards($old));
+    }
+
+    public function test_stale_revision_and_bad_values_are_rejected(): void
+    {
+        $this->actingAs($this->owner);
+        $this->patch(route('website-design.update'), ['theme' => $this->sunset(), 'revision' => 5])->assertSessionHasErrors('revision');
+
+        $bad = [...$this->sunset(), 'accent' => 'red;}body{display:none', 'display' => 'Comic Sans', 'radius' => 99];
+        $this->patch(route('website-design.update'), ['theme' => $bad, 'revision' => 0])
+            ->assertSessionHasErrors(['theme.accent', 'theme.display', 'theme.radius']);
+        $this->patch(route('website-design.update'), ['theme' => [...$this->sunset(), 'extra' => 'x'], 'revision' => 0])
+            ->assertSessionHasErrors('theme');
+
+        $this->assertSame(0, WebsiteThemeSetting::query()->findOrFail(WebsiteThemeSetting::ID)->revision);
+    }
+
+    public function test_stored_junk_never_reaches_the_page(): void
+    {
+        WebsiteThemeSetting::query()->whereKey(WebsiteThemeSetting::ID)->update(['theme' => json_encode(['accent' => '#12345</style><script>', 'body' => 'Evil', 'h1' => 500])]);
+
+        $this->get('/en')->assertOk()
+            ->assertDontSee('</style><script>', false)
+            ->assertSee('--tp-orange:#FF7A1A', false)
+            ->assertSee('--tp-h1-size:104px', false);
+    }
+
+    public function test_presets_are_saved_and_deleted_by_the_owner(): void
+    {
+        $this->actingAs($this->owner);
+        $this->post(route('website-design.presets.store'), ['name' => '  New   Year ', 'theme' => $this->sunset()])->assertRedirect();
+
+        $preset = WebsiteThemePreset::query()->sole();
+        $this->assertSame('New Year', $preset->name);
+        $this->get(route('website-design.edit'))->assertInertia(fn ($page) => $page->where('presets.0.name', 'New Year')->where('presets.0.theme.display', 'Oswald'));
+
+        $this->delete(route('website-design.presets.destroy', $preset))->assertRedirect();
+        $this->assertSame(0, WebsiteThemePreset::query()->count());
+        $this->assertTrue(AuditLog::query()->where('action', 'website_theme_preset_deleted')->exists());
+    }
+
+    public function test_second_admin_cannot_open_or_change_the_design(): void
+    {
+        $reviewer = User::factory()->create(['role' => 'booking_reviewer']);
+        $this->actingAs($reviewer);
+
+        $this->get(route('website-design.edit'))->assertForbidden();
+        $this->patch(route('website-design.update'), ['theme' => $this->sunset(), 'revision' => 0])->assertForbidden();
+        $this->post(route('website-design.presets.store'), ['name' => 'X', 'theme' => $this->sunset()])->assertForbidden();
+        $this->assertSame(0, WebsiteThemeSetting::query()->findOrFail(WebsiteThemeSetting::ID)->revision);
+    }
+
+    public function test_only_preview_requests_may_be_framed_by_the_admin(): void
+    {
+        config(['app.url' => 'https://admin.example.test', 'website.url' => 'https://rent.example.test']);
+
+        $normal = $this->get('/en');
+        $normal->assertOk()->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $this->assertStringContainsString("frame-ancestors 'self';", (string) $normal->headers->get('Content-Security-Policy'));
+        $normal->assertDontSee('data-design-preview-origin', false);
+
+        $preview = $this->get('/en/policies/terms?design-preview=1');
+        $preview->assertOk()->assertHeaderMissing('X-Frame-Options')
+            ->assertSee('data-design-preview-origin="https://admin.example.test"', false);
+        $this->assertStringContainsString("frame-ancestors 'self' https://admin.example.test;", (string) $preview->headers->get('Content-Security-Policy'));
+
+        // Forms and accounts are never framed, even with the flag.
+        $this->get('/en/account/login?design-preview=1')->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+
+        // The classic design has no live preview at all.
+        config(['website.design' => 'classic']);
+        $this->get('/en?design-preview=1')->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
+
+    public function test_admin_page_may_frame_the_public_site(): void
+    {
+        config(['website.url' => 'https://rent.example.test']);
+
+        $csp = (string) $this->actingAs($this->owner)->get(route('website-design.edit'))->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("frame-src 'self' https://rent.example.test", $csp);
+    }
+}

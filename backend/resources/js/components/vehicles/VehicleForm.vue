@@ -535,6 +535,108 @@ function submit(): void {
                     :message="form.errors.transmission"
                 />
             </div>
+            <div v-if="form.type === 'car'">
+                <Label for="vehicle_trim">{{ t('Trim badge') }}</Label>
+                <Input
+                    id="vehicle_trim"
+                    v-model="form.trim"
+                    maxlength="20"
+                    placeholder="RS"
+                    class="mt-2"
+                    aria-describedby="vehicle-specifications-help vehicle_trim_error"
+                    :aria-invalid="!!form.errors.trim"
+                />
+                <InputError
+                    id="vehicle_trim_error"
+                    class="mt-1"
+                    aria-live="polite"
+                    :message="form.errors.trim"
+                />
+            </div>
+            <div v-if="form.type === 'car'">
+                <Label for="vehicle_bags">{{ t('Bags') }}</Label>
+                <Input
+                    id="vehicle_bags"
+                    v-model.number="form.bags"
+                    type="number"
+                    inputmode="numeric"
+                    min="0"
+                    max="20"
+                    step="1"
+                    class="mt-2"
+                    aria-describedby="vehicle-specifications-help vehicle_bags_error"
+                    :aria-invalid="!!form.errors.bags"
+                />
+                <InputError
+                    id="vehicle_bags_error"
+                    class="mt-1"
+                    aria-live="polite"
+                    :message="form.errors.bags"
+                />
+            </div>
+            <div v-if="form.type === 'car'">
+                <Label for="vehicle_bluetooth">{{ t('Bluetooth') }}</Label>
+                <AdminSelect
+                    id="vehicle_bluetooth"
+                    v-model="form.bluetooth"
+                    class="mt-2"
+                    :aria-invalid="!!form.errors.bluetooth"
+                    aria-describedby="vehicle-specifications-help vehicle_bluetooth_error"
+                    :options="[
+                        { value: null, label: t('Not specified') },
+                        { value: 1, label: t('Yes') },
+                        { value: 0, label: t('No') },
+                    ]"
+                />
+                <InputError
+                    id="vehicle_bluetooth_error"
+                    class="mt-1"
+                    aria-live="polite"
+                    :message="form.errors.bluetooth"
+                />
+            </div>
+            <div v-if="form.type === 'car'">
+                <Label for="vehicle_rear_camera">{{ t('Rear camera') }}</Label>
+                <AdminSelect
+                    id="vehicle_rear_camera"
+                    v-model="form.rear_camera"
+                    class="mt-2"
+                    :aria-invalid="!!form.errors.rear_camera"
+                    aria-describedby="vehicle-specifications-help vehicle_rear_camera_error"
+                    :options="[
+                        { value: null, label: t('Not specified') },
+                        { value: 1, label: t('Yes') },
+                        { value: 0, label: t('No') },
+                    ]"
+                />
+                <InputError
+                    id="vehicle_rear_camera_error"
+                    class="mt-1"
+                    aria-live="polite"
+                    :message="form.errors.rear_camera"
+                />
+            </div>
+            <div v-if="form.type === 'car'">
+                <Label for="vehicle_hybrid">{{ t('Hybrid') }}</Label>
+                <AdminSelect
+                    id="vehicle_hybrid"
+                    v-model="form.hybrid"
+                    class="mt-2"
+                    :aria-invalid="!!form.errors.hybrid"
+                    aria-describedby="vehicle-specifications-help vehicle_hybrid_error"
+                    :options="[
+                        { value: null, label: t('Not specified') },
+                        { value: 1, label: t('Yes') },
+                        { value: 0, label: t('No') },
+                    ]"
+                />
+                <InputError
+                    id="vehicle_hybrid_error"
+                    class="mt-1"
+                    aria-live="polite"
+                    :message="form.errors.hybrid"
+                />
+            </div>
         </section>
 
         <section class="grid gap-5 px-4 py-6 sm:px-6 lg:grid-cols-2 lg:px-8">

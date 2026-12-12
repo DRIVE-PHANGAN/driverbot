@@ -23,7 +23,9 @@
       "2026_12_09_000001_add_vehicle_icon_path",
       "2026_12_08_000001_add_admin_finance_access",
       "2026_12_09_000002_create_vehicle_finance_tables",
-      "2026_12_10_000001_create_booking_offer_links"
+      "2026_12_10_000001_create_booking_offer_links",
+      "2026_12_10_000001_create_website_theme_tables",
+      "2026_12_12_000001_add_vehicle_card_features"
     ],
     "smoke": [
       [
