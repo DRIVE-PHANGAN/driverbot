@@ -68,6 +68,7 @@ class PricingPresetTest extends TestCase
 
     public function test_create_persists_all_exact_integer_prices_and_bot_quote_keeps_hundred_baht_rounding(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00:00', 'Asia/Bangkok'));
         RentalPolicy::query()->updateOrCreate(['id' => 1], ['minimum_days' => 3]);
         $prices = $this->matrix(1000);
         $prices['low']['1d'] = 230;

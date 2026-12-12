@@ -1,0 +1,57 @@
+name: Выпустить production
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Выпустить или только показать текущую версию
+        required: true
+        type: choice
+        default: release
+        options:
+          - release
+          - status
+      commit:
+        description: Точный SHA (40 символов); пусто — origin на момент нажатия кнопки
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drive-phangan-production-release
+  cancel-in-progress: false
+
+jobs:
+  production:
+    if: github.repository_id == '1038582247' && github.ref == 'refs/heads/origin'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: production
+    steps:
+      - name: Checkout trusted origin workflow revision
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Release or inspect production through the restricted gateway
+        env:
+          PRODUCTION_DEPLOY_SSH_KEY: ${{ secrets.PRODUCTION_DEPLOY_SSH_KEY }}
+          RELEASE_COMMIT: ${{ inputs.commit || github.sha }}
+          RELEASE_ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          if [ "$RELEASE_ACTION" = status ]; then
+            python3 deploy/scripts/release-production.py --status
+          else
+            python3 deploy/scripts/release-production.py
+          fi
+      - name: Keep the public release receipt
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: production-release-${{ github.run_id }}
+          path: release-receipt.json
+          if-no-files-found: ignore
+          retention-days: 30

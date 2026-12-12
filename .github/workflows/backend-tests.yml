@@ -97,7 +97,7 @@ jobs:
         run: python3 -m unittest discover -s ../deploy/artifact -p 'test_*.py' -v
 
       - name: Check live release security boundaries
-        run: python3 -m unittest discover -s ../deploy/scripts -p 'test_deploy_live_release.py' -v
+        run: python3 -m unittest discover -s ../deploy/scripts -p 'test_*release*.py' -v
 
       - name: Run CI checks
         run: composer ci:check
