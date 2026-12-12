@@ -173,6 +173,64 @@ const fxRows = computed<
     },
 ]);
 
+type CardSlider =
+    'cardStripOpacity' | 'cardStripBlur' | 'cardBoxOpacity' | 'cardChipOpacity';
+
+const cardBorderLabels: Record<string, [string, string]> = {
+    auto: [
+        'As designed (scooters: thin line, cars: accent)',
+        'Как в дизайне (скутеры — тонкая линия, авто — акцент)',
+    ],
+    accent: ['Accent colour on all cards', 'Цвет акцента у всех карточек'],
+    line: ['Thin line on all cards', 'Тонкая линия у всех карточек'],
+    custom: ['My own colour', 'Свой цвет'],
+    none: ['No frame', 'Без рамки'],
+};
+
+const cardRows: { key: CardSlider; label: [string, string]; unit: string }[] = [
+    {
+        key: 'cardStripOpacity',
+        label: [
+            'Scooter price strip darkness',
+            'Затемнение полосы с ценами у скутеров',
+        ],
+        unit: '%',
+    },
+    {
+        key: 'cardStripBlur',
+        label: [
+            'Price strip blur (frosted glass)',
+            'Размытие под полосой цен (матовое стекло)',
+        ],
+        unit: 'px',
+    },
+    {
+        key: 'cardBoxOpacity',
+        label: ['Price boxes darkness', 'Затемнение плашек с ценами'],
+        unit: '%',
+    },
+    {
+        key: 'cardChipOpacity',
+        label: [
+            'Scooter spec chips glass',
+            'Стекло плашек с характеристиками скутеров',
+        ],
+        unit: '%',
+    },
+];
+
+function resetCards(): void {
+    const theme = { ...form.theme };
+
+    for (const key of Object.keys(DEFAULT_THEME) as (keyof WebsiteTheme)[]) {
+        if (key.startsWith('card')) {
+            (theme as Record<string, unknown>)[key] = DEFAULT_THEME[key];
+        }
+    }
+
+    apply(theme);
+}
+
 function clearEffects(): void {
     const theme = { ...form.theme };
 
@@ -595,6 +653,105 @@ const chip =
                         step="2"
                     />
                 </div>
+            </fieldset>
+
+            <fieldset class="space-y-3" data-vehicle-cards>
+                <legend class="text-sm font-semibold">
+                    {{ tr('Vehicle cards', 'Карточки транспорта') }}
+                </legend>
+                <p class="text-xs text-muted-foreground">
+                    {{
+                        tr(
+                            'How scooter and car cards look in the catalogue. Corner rounding is set above in "Shape and size".',
+                            'Как выглядят карточки скутеров и авто в каталоге. Скругление углов настраивается выше, в «Форма и размер».',
+                        )
+                    }}
+                </p>
+                <Button
+                    v-if="previewPages.scooters && previewPage !== 'scooters'"
+                    type="button"
+                    variant="outline"
+                    class="min-h-11 w-full"
+                    @click="previewPage = 'scooters'"
+                >
+                    {{
+                        tr(
+                            'Show scooters in the preview',
+                            'Показать скутеры в превью',
+                        )
+                    }}
+                </Button>
+                <div class="space-y-1 rounded-lg border p-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <Label for="website-card-border" class="text-sm">{{
+                            tr('Card frame', 'Рамка карточки')
+                        }}</Label>
+                        <input
+                            v-if="form.theme.cardBorder === 'custom'"
+                            type="color"
+                            class="h-11 w-14 cursor-pointer rounded-md border bg-transparent p-1"
+                            :aria-label="
+                                tr('Card frame colour', 'Цвет рамки карточки')
+                            "
+                            :value="form.theme.cardBorderColor.toLowerCase()"
+                            @input="
+                                setColor(
+                                    'cardBorderColor',
+                                    ($event.target as HTMLInputElement).value,
+                                )
+                            "
+                        />
+                    </div>
+                    <select
+                        id="website-card-border"
+                        v-model="form.theme.cardBorder"
+                        class="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                    >
+                        <option
+                            v-for="choice in FX_CHOICES.cardBorder"
+                            :key="choice"
+                            :value="choice"
+                        >
+                            {{ tr(...cardBorderLabels[choice]) }}
+                        </option>
+                    </select>
+                </div>
+                <div
+                    v-for="row in cardRows"
+                    :key="row.key"
+                    class="space-y-1 rounded-lg border p-3"
+                >
+                    <Label :for="`website-${row.key}`" class="text-sm"
+                        >{{ tr(...row.label) }}: {{ form.theme[row.key]
+                        }}{{ row.unit }}</Label
+                    >
+                    <input
+                        :id="`website-${row.key}`"
+                        v-model.number="form.theme[row.key]"
+                        type="range"
+                        class="w-full accent-orange-500"
+                        :min="RANGES[row.key][0]"
+                        :max="RANGES[row.key][1]"
+                        step="1"
+                    />
+                </div>
+                <InputError
+                    v-for="key in [
+                        'cardBorder',
+                        'cardBorderColor',
+                        ...cardRows.map((row) => row.key),
+                    ]"
+                    :key="`error-${key}`"
+                    :message="form.errors[`theme.${key}` as never]"
+                />
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="min-h-11 w-full"
+                    @click="resetCards"
+                >
+                    {{ tr('Cards as designed', 'Карточки как в дизайне') }}
+                </Button>
             </fieldset>
 
             <fieldset class="space-y-3" data-heading-effects>

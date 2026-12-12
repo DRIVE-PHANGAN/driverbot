@@ -27,6 +27,12 @@ export type WebsiteTheme = {
     fxPlateColor: string;
     fxPlateOpacity: number;
     fxSpacing: number;
+    cardBorder: string;
+    cardBorderColor: string;
+    cardStripOpacity: number;
+    cardStripBlur: number;
+    cardBoxOpacity: number;
+    cardChipOpacity: number;
 };
 
 export type WebsiteThemeColor =
@@ -45,12 +51,14 @@ export const FX_COLORS = [
     'fxShadowColor',
     'fxBevelColor',
     'fxPlateColor',
+    'cardBorderColor',
 ] as const;
 
 export const FX_CHOICES = {
     fxScope: ['h1', 'all'],
     fxShadow: ['auto', 'none', 'soft', 'hard', 'long', 'glow'],
     fxPlate: ['none', 'solid', 'glass'],
+    cardBorder: ['auto', 'accent', 'line', 'custom', 'none'],
 } as const;
 
 type NumberKey =
@@ -60,7 +68,11 @@ type NumberKey =
     | 'fxShadowStrength'
     | 'fxBevel'
     | 'fxPlateOpacity'
-    | 'fxSpacing';
+    | 'fxSpacing'
+    | 'cardStripOpacity'
+    | 'cardStripBlur'
+    | 'cardBoxOpacity'
+    | 'cardChipOpacity';
 
 export const RANGES: Record<NumberKey, readonly [number, number]> = {
     radius: [0, 36],
@@ -70,6 +82,10 @@ export const RANGES: Record<NumberKey, readonly [number, number]> = {
     fxBevel: [0, 10],
     fxPlateOpacity: [0, 100],
     fxSpacing: [-4, 20],
+    cardStripOpacity: [0, 95],
+    cardStripBlur: [0, 20],
+    cardBoxOpacity: [0, 95],
+    cardChipOpacity: [0, 40],
 };
 
 export const THEME_COLORS: Record<WebsiteThemeColor, string> = {
@@ -135,6 +151,12 @@ export const DEFAULT_THEME: WebsiteTheme = {
     fxPlateColor: '#0A0E18',
     fxPlateOpacity: 60,
     fxSpacing: 0,
+    cardBorder: 'auto',
+    cardBorderColor: '#FF7A1A',
+    cardStripOpacity: 45,
+    cardStripBlur: 8,
+    cardBoxOpacity: 35,
+    cardChipOpacity: 8,
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -210,7 +232,7 @@ export function themeVariables(theme: WebsiteTheme): Record<string, string> {
     vars['--tp-sans'] = `'${theme.body}','Noto Sans Thai',system-ui,sans-serif`;
     vars['--tp-radius'] = `${theme.radius}px`;
     vars['--tp-h1-size'] = `${theme.h1}px`;
-    Object.assign(vars, themeEffects(theme).variables);
+    Object.assign(vars, themeEffects(theme).variables, themeCards(theme));
 
     return vars;
 }
@@ -295,6 +317,32 @@ export function themeEffects(theme: WebsiteTheme): {
     }
 
     return { attributes, variables };
+}
+
+/**
+ * Vehicle card look, read by website.css and website-v2.css. The defaults give
+ * the original hard-coded look. Mirrors WebsiteTheme::cards() on the server.
+ */
+export function themeCards(theme: WebsiteTheme): Record<string, string> {
+    const borders: Record<string, [string, string]> = {
+        accent: ['var(--tp-orange)', 'var(--tp-orange)'],
+        line: ['var(--tp-line)', 'var(--tp-line)'],
+        custom: [theme.cardBorderColor, theme.cardBorderColor],
+        none: ['transparent', 'transparent'],
+    };
+    const [scooter, car] = borders[theme.cardBorder] ?? [
+        'var(--tp-line)',
+        'var(--tp-orange)',
+    ];
+
+    return {
+        '--tp-card-border-scooter': scooter,
+        '--tp-card-border-car': car,
+        '--tp-card-strip': rgba('#060709', theme.cardStripOpacity),
+        '--tp-card-strip-blur': `${theme.cardStripBlur}px`,
+        '--tp-card-box': rgba('#14161A', theme.cardBoxOpacity),
+        '--tp-card-chip': rgba('#FFFFFF', theme.cardChipOpacity),
+    };
 }
 
 /** The same CSS the server prints into the page, for "Copy CSS". */

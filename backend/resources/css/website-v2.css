@@ -2969,6 +2969,10 @@ body.design-v2 .mini-card-face {
         border-color 0.25s ease,
         transform 0.25s ease;
 }
+/* Admin "Website design" > Vehicle cards: scooter card frame (WebsiteTheme::cards). */
+body.design-v2 .vehicle-grid-scooters .catalog-card-face {
+    border-color: var(--tp-card-border-scooter, var(--tp-line));
+}
 body.design-v2 .vehicle-card:hover .catalog-card-face,
 body.design-v2 .source-mini-card:hover .mini-card-face {
     border-color: color-mix(in srgb, var(--tp-orange) 55%, transparent);
@@ -3089,7 +3093,7 @@ body.design-v2 .vehicle-grid-cars {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border: 2px solid var(--tp-orange);
+    border: 2px solid var(--tp-card-border-car, var(--tp-orange));
     border-radius: var(--tp-radius);
     background:
         radial-gradient(

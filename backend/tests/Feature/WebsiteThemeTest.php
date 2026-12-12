@@ -90,6 +90,33 @@ class WebsiteThemeTest extends TestCase
             ->assertSessionHasErrors(['theme.fxShadow', 'theme.fxBevel']);
     }
 
+    public function test_vehicle_card_look_is_adjustable_and_defaults_to_the_original(): void
+    {
+        $this->get('/en')->assertOk()
+            ->assertSee('--tp-card-border-scooter:var(--tp-line);--tp-card-border-car:var(--tp-orange)', false)
+            ->assertSee('--tp-card-strip:rgba(6,7,9,0.45);--tp-card-strip-blur:8px', false)
+            ->assertSee('--tp-card-box:rgba(20,22,26,0.35);--tp-card-chip:rgba(255,255,255,0.08)', false);
+
+        $cards = [...WebsiteTheme::DEFAULTS, 'cardBorder' => 'custom', 'cardBorderColor' => '#00ff88',
+            'cardStripOpacity' => 70, 'cardStripBlur' => 0, 'cardBoxOpacity' => 95, 'cardChipOpacity' => 20];
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => $cards, 'revision' => 0])->assertSessionHasNoErrors();
+        $this->assertSame('#00FF88', WebsiteThemeSetting::query()->findOrFail(WebsiteThemeSetting::ID)->theme['cardBorderColor']);
+        auth()->logout();
+
+        $this->get('/en/scooters')->assertOk()
+            ->assertSee('--tp-card-border-scooter:#00FF88;--tp-card-border-car:#00FF88', false)
+            ->assertSee('--tp-card-strip:rgba(6,7,9,0.7);--tp-card-strip-blur:0px', false)
+            ->assertSee('--tp-card-box:rgba(20,22,26,0.95);--tp-card-chip:rgba(255,255,255,0.2)', false);
+
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...$cards,
+            'cardBorder' => 'dotted', 'cardBorderColor' => 'red;}', 'cardStripOpacity' => 96, 'cardStripBlur' => -1, 'cardChipOpacity' => 41,
+        ], 'revision' => 1])->assertSessionHasErrors(['theme.cardBorder', 'theme.cardBorderColor', 'theme.cardStripOpacity', 'theme.cardStripBlur', 'theme.cardChipOpacity']);
+
+        // A theme saved before these settings existed keeps the original card look.
+        $old = array_diff_key(WebsiteTheme::DEFAULTS, array_flip(['cardBorder', 'cardBorderColor', 'cardStripOpacity', 'cardStripBlur', 'cardBoxOpacity', 'cardChipOpacity']));
+        $this->assertSame(WebsiteTheme::cards(WebsiteTheme::DEFAULTS), WebsiteTheme::cards($old));
+    }
+
     public function test_stale_revision_and_bad_values_are_rejected(): void
     {
         $this->actingAs($this->owner);
