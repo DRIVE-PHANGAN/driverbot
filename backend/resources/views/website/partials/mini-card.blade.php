@@ -57,6 +57,7 @@
                     </p>
                 @endforeach
             </div>
+            @if($miniStatus === 'not_checked' && !$miniQuote && (int) ($miniExample['day']['total_days'] ?? 0) > 0)<p class="mini-card-price-basis">{{ $t('preview_minimum', ['count' => $miniExample['day']['total_days']]) }}</p>@endif
             @if($miniType === 'car' && $vehicle['engine_cc'] !== null)<p class="mini-card-engine">{{ $vehicle['engine_cc'] }}cc</p>@endif
             <a class="button button-primary mini-card-cta" href="{{ $vehicle['url'] }}">{{ $t('details') }} <span aria-hidden="true">›</span><span class="sr-only">: {{ $miniName }}</span></a>
         </div>

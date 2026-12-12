@@ -25,6 +25,9 @@ class RequireAdminCapability
         if ($request->routeIs('timeline.index')) {
             $capability = 'view_timeline';
         }
+        if ($request->routeIs('finance.*')) {
+            $capability = 'view_finance';
+        }
         if ($request->routeIs('bookings.quote')) {
             $capability = 'quote_for_admin';
         }

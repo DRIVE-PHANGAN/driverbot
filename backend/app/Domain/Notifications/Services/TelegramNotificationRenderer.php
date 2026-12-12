@@ -127,6 +127,7 @@ class TelegramNotificationRenderer
                 'booking.pending_reminder' => 'notifications.admin.pending_reminder',
                 'booking.cancelled_by_client' => 'notifications.admin.cancelled_by_client',
                 'booking.expired' => 'notifications.admin.expired',
+                'booking.confirmed_by_client' => 'notifications.admin.confirmed_by_client',
                 default => throw NotificationDeliveryException::permanent(
                     "Unsupported admin notification event [{$notification->event_type}].",
                 ),

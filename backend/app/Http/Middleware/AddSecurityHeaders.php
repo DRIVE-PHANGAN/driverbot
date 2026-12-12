@@ -25,6 +25,7 @@ class AddSecurityHeaders
         if (! config('security.csp.enabled') || ! WebsiteThemePreview::requested($request)) {
             $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         }
+        $isOffer = $request->routeIs('website.offer*') || preg_match('~(?:^|/)offer(?:/|$)~i', $request->decodedPath()) === 1;
         $isRecovery = $request->is('forgot-password', 'reset-password', 'reset-password/*', '*/auth/*', '*/account', '*/account/*');
         $response->headers->set('Referrer-Policy', $isRecovery ? 'no-referrer' : 'strict-origin-when-cross-origin');
         if ($isRecovery) {
@@ -44,9 +45,9 @@ class AddSecurityHeaders
         }
         // Apply these outside the website route middleware as well, including rejected
         // owner access, CSRF errors, validation failures and throttled submissions.
-        if ($request->routeIs('website.*')) {
+        if ($request->routeIs('website.*') || $isOffer) {
             $isContactValidation = $request->attributes->get('website_contact_private') === true;
-            $isPrivateWebsite = $isContactValidation || $request->routeIs('website.booking*', 'website.status', 'website.quote', 'website.availability', 'website.contact.prepare');
+            $isPrivateWebsite = $isOffer || $isContactValidation || $request->routeIs('website.booking*', 'website.status', 'website.quote', 'website.availability', 'website.contact.prepare');
             if (! WebsiteSettings::indexable() || $isPrivateWebsite || $request->query() !== []) {
                 $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
             }
@@ -61,7 +62,7 @@ class AddSecurityHeaders
             $response->headers->set('Cache-Control', 'no-store, private');
             $response->headers->set('Referrer-Policy', 'no-referrer');
         }
-        if (app(VerifiedWebsiteReviews::class)->browserWidgetConfiguration($request) !== null) {
+        if (! $isOffer && app(VerifiedWebsiteReviews::class)->browserWidgetConfiguration($request) !== null) {
             // Referrer-restricted browser keys need the public origin. Private
             // account/request pages keep the no-referrer policy above.
             $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');

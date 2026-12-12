@@ -24,6 +24,7 @@ return [
         'pending_reminder' => "<b>Request :booking needs a decision</b>\nCustomer: :customer\nVehicle: :vehicle\nRental period: :period\nRental days: :days\nTotal: :price",
         'pending' => "<b>New request :booking</b>\nCustomer: :customer\nPhone: :phone\nTelegram: :telegram\nVehicle: :vehicle\nRental period: :period\nRental days: :days\nTotal: :price\nHelmets: :helmets\nDelivery: :delivery\nAddress: :address\nComment: :comment",
         'cancelled_by_client' => "<b>Customer cancelled booking :booking</b>\nCustomer: :customer\nPhone: :phone\nTelegram: :telegram\nVehicle: :vehicle\nRental period: :period",
+        'confirmed_by_client' => "<b>Customer confirmed booking :booking by link</b>\nCustomer: :customer\nPhone: :phone\nTelegram: :telegram\nVehicle: :vehicle\nRental period: :period\nRental days: :days\nTotal: :price",
         'expired' => "<b>Booking request :booking expired</b>\nCustomer: :customer\nPhone: :phone\nTelegram: :telegram\nVehicle: :vehicle\nRental period: :period\nRental days: :days\nThe request was not confirmed before the deadline and the vehicle was released.",
     ],
     'buttons' => [

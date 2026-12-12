@@ -57,6 +57,7 @@ import {
     timelineGridWidth,
     timelineOccupancyLayout,
     timelinePointerMoved,
+    timelineRowHeight,
     timelineScaledVehicleWidth,
     timelineVisibleDay,
 } from '@/lib/timelineGeometry';
@@ -1218,29 +1219,13 @@ function vehicleDetails(row: TimelineVehicle): string {
 
 function rowStyle(row: TimelineVehicle): Record<string, string> {
     return {
-        minHeight: `${Math.max(
-            32,
-            (unref(display).compact ? 36 : 52) * zoom.value,
-            ...occupancyLanes(
-                row.occupancies,
-                props.timeline.range.starts_on,
-            ).map((item) => {
-                const lane = timelineOccupancyLayout(
-                    zoom.value,
-                    unref(display).compact,
-                    item.lane,
-                );
-
-                return (
-                    lane.top +
-                    lane.height +
-                    (row.occupancies.some(
-                        (entry) => entry.status === 'completed',
-                    )
-                        ? 28
-                        : 4)
-                );
-            }),
+        minHeight: `${timelineRowHeight(
+            zoom.value,
+            unref(display).compact,
+            occupancyLanes(row.occupancies, props.timeline.range.starts_on),
+            props.timeline.dates.flatMap((_, index) =>
+                isCellFree(row, index) ? [index] : [],
+            ),
         )}px`,
         width: `${gridWidth.value}px`,
         '--bike-color': vehicleRowColor(row.id),

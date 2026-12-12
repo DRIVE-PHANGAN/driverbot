@@ -51,7 +51,7 @@ class AdminBookingPresenter
                 'to_status' => $history->getRawOriginal('to_status'),
                 'created_at' => $this->dateTime($history->created_at),
             ])->values()->all(),
-            'actions' => array_fill_keys(['approve', 'reject', 'activate', 'cancel', 'no_show', 'change_dates', 'edit_note',
+            'actions' => array_fill_keys(['approve', 'offer_link', 'reject', 'activate', 'cancel', 'no_show', 'change_dates', 'edit_note',
                 'recalculate_price', 'override_price', 'extend', 'restore_completion'], false)
                 + ['complete' => $booking->bookingStatus() === BookingStatus::Active
                     && app(AdminCapabilityAuthorizer::class)->allows($this->authenticatedAdminId(), 'complete_rentals')],
@@ -268,6 +268,7 @@ class AdminBookingPresenter
 
         return [
             'approve' => $status === BookingStatus::Pending && (bool) $booking->pendingExpiresAt()?->isFuture(),
+            'offer_link' => $status === BookingStatus::Pending && (bool) $booking->pendingExpiresAt()?->isFuture(),
             'reject' => $status === BookingStatus::Pending && ($booking->pendingExpiresAt() === null || $booking->pendingExpiresAt()->isFuture()),
             'activate' => $status === BookingStatus::Approved,
             'complete' => $status === BookingStatus::Active,

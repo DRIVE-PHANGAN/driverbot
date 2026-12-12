@@ -3930,6 +3930,16 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
 .source-catalog-card .card-context {
     padding: 10px 2px 0;
 }
+.source-catalog-card .card-price-basis,
+.source-mini-card .mini-card-price-basis {
+    margin: 6px 0 0;
+    color: #d0d3d8;
+    font-size: 12px;
+    line-height: 1.4;
+}
+.source-mini-card .mini-card-price-basis {
+    margin-bottom: 10px;
+}
 .source-catalog-card .card-minimum {
     margin: 0 0 4px;
 }
@@ -4128,7 +4138,7 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
         position: relative;
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: 'image' 'name' 'rates' 'specs' 'cta';
+        grid-template-areas: 'image' 'name' 'rates' 'price-basis' 'specs' 'cta';
         min-height: 396px;
         padding-bottom: 13px;
         border-radius: 14px;
@@ -4219,6 +4229,10 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
     .vehicle-card-car.source-catalog-card .card-price {
         grid-area: rates;
         margin: 12px 15px 0;
+    }
+    .vehicle-card-car.source-catalog-card .card-price-basis {
+        grid-area: price-basis;
+        margin: 4px 15px 0;
     }
     .vehicle-card-car.source-catalog-card .card-rate-row > .button {
         grid-area: cta;

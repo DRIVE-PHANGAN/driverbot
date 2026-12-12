@@ -28,6 +28,9 @@ export function useAdminCapabilities() {
     const canViewTimeline = computed(
         () => page.props.adminCapabilities?.view_timeline === true,
     );
+    const canViewFinance = computed(
+        () => page.props.adminCapabilities?.view_finance === true,
+    );
 
     return {
         canManage,
@@ -38,5 +41,6 @@ export function useAdminCapabilities() {
         canManualPriceOnCreate,
         canExtendBookings,
         canViewTimeline,
+        canViewFinance,
     };
 }

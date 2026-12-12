@@ -8,6 +8,7 @@ import {
     Coins,
     LayoutDashboard,
     Users,
+    Wallet,
     Globe,
     Palette,
 } from '@lucide/vue';
@@ -84,16 +85,20 @@ watch(isMobile, (mobile) => {
         setOpenMobile(false);
     }
 });
-const { canManage, canReviewBookings, canViewTimeline } =
+const { canManage, canReviewBookings, canViewTimeline, canViewFinance } =
     useAdminCapabilities();
-const visibleNavItems = computed(() =>
-    mainNavItems.filter(
+const visibleNavItems = computed<NavItem[]>(() => [
+    ...mainNavItems.filter(
         (item) =>
             canManage.value ||
             (canReviewBookings.value && item.href === '/bookings') ||
             (canViewTimeline.value && item.href === '/timeline'),
     ),
-);
+    // Private owner area: listed only for the account holding the finance right.
+    ...(canViewFinance.value
+        ? [{ title: 'Finance', href: '/finance', icon: Wallet }]
+        : []),
+]);
 const homeHref = computed(() => (canManage.value ? dashboard() : '/bookings'));
 const { ct } = useWebsiteCms();
 const websiteCms = computed(

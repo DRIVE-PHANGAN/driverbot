@@ -28,6 +28,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $remember_token
  * @property string $role
  * @property bool $is_active
+ * @property bool $can_view_finance Granted only by the admin:finance-access command.
  * @property int $session_version
  * @property Carbon|null $last_login_at
  * @property Carbon|null $created_at
@@ -42,7 +43,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
     protected $table = 'admin_users';
 
-    protected $attributes = ['session_version' => 0];
+    protected $attributes = ['session_version' => 0, 'can_view_finance' => false];
 
     /** @return HasOne<AdminTelegramBinding, $this> */
     public function telegramBinding(): HasOne
@@ -67,6 +68,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'can_view_finance' => 'boolean',
             'session_version' => 'integer',
             'last_login_at' => 'datetime',
             /* @chisel-2fa */

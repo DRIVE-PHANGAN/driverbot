@@ -26,7 +26,7 @@ class WebsiteCardPresentationTest extends TestCase
     public function test_desktop_and_mini_cards_round_only_the_daily_thb_display(): void
     {
         $example = ['pricePreview' => [
-            'day' => ['average_daily' => 216.67, 'currency' => 'THB'],
+            'day' => ['average_daily' => 216.67, 'currency' => 'THB', 'total_days' => 5],
             'month' => ['final_total' => 3900.25, 'currency' => 'THB'],
         ]];
         $quoted = [
@@ -46,6 +46,30 @@ class WebsiteCardPresentationTest extends TestCase
             $this->assertStringNotContainsString('233.33', $quotedCard->evaluate("string(($selector)[1])"));
             $this->assertStringContainsString('700.25', $quotedCard->evaluate("string(($selector)[2])"));
             $this->assertSame('Average per day', $quotedCard->evaluate('string(//*[@title="Average per day"]//*[@class="sr-only"])'));
+        }
+    }
+
+    public function test_preview_caption_requires_actual_positive_days_and_is_hidden_for_selected_dates(): void
+    {
+        foreach (['card', 'mini-card'] as $partial) {
+            $preview = ['day' => ['average_daily' => 250, 'currency' => 'THB'], 'month' => null];
+            foreach ([null, 0, 7] as $days) {
+                $preview['day']['total_days'] = $days;
+                if ($days === null) {
+                    unset($preview['day']['total_days']);
+                }
+                $card = $this->card($partial, ['pricePreview' => $preview]);
+                $this->assertSame($days === 7 ? 1.0 : 0.0, $card->evaluate('count(//p[contains(@class,"price-basis")])'));
+                if ($days === 7) {
+                    $this->assertSame('Based on 7 rental days', $card->evaluate('string(//p[contains(@class,"price-basis")])'));
+                }
+            }
+            $quoted = $this->card($partial, [
+                'pricePreview' => $preview,
+                'availability' => ['status' => 'available'],
+                'quote' => ['average_daily' => 250, 'final_total' => 1250, 'currency' => 'THB', 'total_days' => 5],
+            ]);
+            $this->assertSame(0.0, $quoted->evaluate('count(//p[contains(@class,"price-basis")])'));
         }
     }
 

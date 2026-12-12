@@ -46,6 +46,7 @@ use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -189,9 +190,16 @@ class WebsiteController extends Controller
     {
         $model = $this->catalog->find((int) $vehicle);
         $this->ownerHash($request);
+        $dates = null;
+        if ($request->session()->hasOldInput('starts_on') || $request->session()->hasOldInput('ends_on')) {
+            // Match the repopulated form, not a different query period. Invalid
+            // flashed dates stay editable without a quote or a redirect loop.
+            $validator = Validator::make($request->session()->getOldInput(), $this->dateRules(false));
+            $dates = $validator->fails() ? [] : $validator->validated();
+        }
 
         return $this->page($request, 'booking', [
-            ...$this->vehicleData($request, $locale, $model), 'idempotencyKey' => (string) Str::uuid(),
+            ...$this->vehicleData($request, $locale, $model, $dates), 'idempotencyKey' => (string) Str::uuid(),
             'submitUrl' => route('website.booking.store', ['locale' => $locale, 'vehicle' => $model->id]),
             'contactChannels' => ['telegram_username', 'whatsapp', 'phone', 'email'],
             'phoneCountries' => app(PhoneNumberService::class)->countries($locale),
@@ -406,10 +414,13 @@ class WebsiteController extends Controller
                 'minimum_days' => app(CustomerRentalPolicy::class)->minimumDays((int) $category->id)])->all());
     }
 
-    /** @return array<string, mixed> */
-    private function vehicleData(Request $request, string $locale, Vehicle $model): array
+    /**
+     * @param  array<string, mixed>|null  $dates
+     * @return array<string, mixed>
+     */
+    private function vehicleData(Request $request, string $locale, Vehicle $model, ?array $dates = null): array
     {
-        $dates = $request->validate($this->dateRules(false), WebsiteValidation::messages($locale), WebsiteValidation::attributes($locale));
+        $dates ??= $request->validate($this->dateRules(false), WebsiteValidation::messages($locale), WebsiteValidation::attributes($locale));
         $vehicle = $this->catalog->present($model, $locale, $dates);
         $quote = $vehicle['quote'];
         $quoteError = null;
@@ -444,7 +455,7 @@ class WebsiteController extends Controller
     /** @param array<string,mixed> $data */
     public function customerPage(Request $request, string $view, array $data): Response
     {
-        abort_unless(in_array($view, ['customer-login', 'customer-account', 'customer-email-password', 'customer-bot-login'], true), 404);
+        abort_unless(in_array($view, ['customer-login', 'customer-account', 'customer-email-password', 'customer-bot-login', 'offer'], true), 404);
 
         return $this->page($request, $view, $data);
     }
@@ -504,7 +515,7 @@ class WebsiteController extends Controller
             $languages[] = ['locale' => $language, 'url' => route($pageRoute, [...$pageParameters, ...$languageQuery, 'locale' => $language])];
         }
         $contactValidation = $request->attributes->get('website_contact_private') === true;
-        $private = $contactValidation || ($view === 'policy' && $data['policy'] === 'privacy') || in_array($view, ['booking', 'status'], true) || str_starts_with($view, 'customer-') || $request->routeIs('website.contact.prepare');
+        $private = $contactValidation || ($view === 'policy' && $data['policy'] === 'privacy') || in_array($view, ['booking', 'status', 'offer'], true) || str_starts_with($view, 'customer-') || $request->routeIs('website.contact.prepare');
         $path = $request->routeIs('website.contact.prepare') ? '/'.$locale.'/policies/contact' : '/'.ltrim($request->path(), '/');
         if (str_starts_with($view, 'customer-')) {
             $path = '/'.$locale.($view === 'customer-account' ? '/account' : '/account/login');

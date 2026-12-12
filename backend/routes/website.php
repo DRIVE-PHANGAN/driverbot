@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Website\VerifiedWebsiteReviews;
+use App\Http\Controllers\Website\BookingOfferController;
 use App\Http\Controllers\Website\CustomerAccountController;
 use App\Http\Controllers\Website\CustomerNativeAuthController;
 use App\Http\Controllers\Website\WebsiteController;
@@ -42,6 +43,8 @@ Route::middleware(WebsiteAccess::class)->name('website.')->group(function (): vo
         Route::get('/vehicles/{slug}', [WebsiteController::class, 'vehicle'])->where('slug', '[0-9]+-.+')->name('vehicle');
         Route::get('/book/{vehicle}', [WebsiteController::class, 'booking'])->whereNumber('vehicle')->name('booking');
         Route::post('/book/{vehicle}', [WebsiteController::class, 'store'])->whereNumber('vehicle')->middleware('throttle:website-submit')->block(10, 10)->name('booking.store');
+        Route::get('/offer/{token}', [BookingOfferController::class, 'show'])->where('token', '[a-f0-9]{64}')->middleware('throttle:website-read')->name('offer');
+        Route::post('/offer/{token}', [BookingOfferController::class, 'confirm'])->where('token', '[a-f0-9]{64}')->middleware('throttle:website-submit')->block(10, 10)->name('offer.confirm');
         Route::get('/requests/{reference}', [WebsiteController::class, 'status'])->whereUuid('reference')->name('status');
         Route::post('/requests/{reference}/cancel', [WebsiteController::class, 'cancel'])->whereUuid('reference')->middleware('throttle:website-submit')->block(10, 10)->name('booking.cancel');
         Route::get('/policies/{policy}', [WebsiteController::class, 'policy'])->where('policy', 'terms|privacy|contact')->name('policy');

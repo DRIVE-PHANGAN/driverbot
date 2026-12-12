@@ -84,6 +84,9 @@ jobs:
       - name: Audit frontend runtime dependencies
         run: npm audit --omit=dev --audit-level=high
 
+      - name: Audit frontend development dependencies
+        run: npm audit --audit-level=moderate
+
       - name: Build frontend
         run: npm run build
 
@@ -92,6 +95,9 @@ jobs:
 
       - name: Check runtime artifact packaging boundaries
         run: python3 -m unittest discover -s ../deploy/artifact -p 'test_*.py' -v
+
+      - name: Check live release security boundaries
+        run: python3 -m unittest discover -s ../deploy/scripts -p 'test_*release*.py' -v
 
       - name: Run CI checks
         run: composer ci:check

@@ -191,6 +191,14 @@ class BookingEventRecorder
                 excludedAdminId: $actor->type === ActorType::Admin ? $actor->adminId : null,
             );
         }
+        if ($status === BookingStatus::Approved && $actor->type === ActorType::Customer) {
+            // The customer confirmed a booking link the team sent; tell the team.
+            $this->outbox->enqueueAdmins(
+                'booking.confirmed_by_client',
+                "booking:{$booking->public_id}:status:{$history->id}:admin",
+                ['booking_public_id' => $booking->public_id, 'status' => $status->value, 'reason' => null],
+            );
+        }
 
         if ($status === BookingStatus::Approved) {
             $this->outbox->schedulePickupReminders($booking);

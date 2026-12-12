@@ -2,13 +2,20 @@
 
 Production rewrite of the Drive Phangan rental system. Laravel owns business logic,
 data and the admin application. The Node.js Telegram bot uses the versioned Laravel
-Bot API in the target mode; its direct Knex mode is retained only for rollback.
+Bot API in the production mode; direct Knex mode remains as historical code.
 
 ## Current operating documentation (December 2026)
 
-- [Pricing guide in Russian](docs/PRICING_GUIDE_RU.md): package totals, calendar months, seasonal selection, rounding, manual prices and worked examples.
-- [Administrator guide](ADMIN_GUIDE_RU.md) and [operator permissions](docs/OPERATOR_ROLES_RU.md): current staff workflows and access boundaries.
-- [Operations](OPERATIONS_RUNBOOK.md): current server topology and the distinction between an installed release and enabled public booking.
+- [Owner documentation in Russian](docs/owner/README.md): owner, pricing, operator roles and deployment guides in one place.
+- [Pricing guide in Russian](docs/owner/PRICING_GUIDE_RU.md): package totals, card daily averages, both rounding controls, calendar months and worked examples.
+- [Owner guide](docs/owner/OWNER_GUIDE_RU.md) and [operator permissions](docs/owner/OPERATOR_ROLES_RU.md): current staff workflows and access boundaries.
+- [Project map](docs/owner/PROJECT_MAP_RU.md) and [agent start](docs/owner/AGENT_START_HERE_RU.md): handover to the owner's developer or Claude agent.
+- [Production release guide](docs/owner/DEPLOYMENT_GUIDE_RU.md): manual GitHub release after CI, one production server, no mandatory TEST stage.
+
+The production server is `2.29.18.203`. GitHub remains the shared source of code;
+existing owner/team access is preserved. The main branch is named `origin`.
+The permanent server documentation copy lives at `/srv/drive-phangan/docs`.
+An accepted commit, successful CI and an installed production release are separate states.
 
 The dated `STAGE_*` documents retain implementation history. Their historical counts, original pricing algorithm and old deployment statuses are not current production settings. See the current guides before changing a tariff or deploying.
 
@@ -62,7 +69,12 @@ npm start
 Do not run two instances with the same Telegram token. Token rotation and the full
 cutover/rollback procedure are documented in `STAGE_8_BOT_API.md`.
 
-## Legacy rollback bot
+## Historical legacy bot reference
+
+This mode is retained for historical reference. It is not the current production
+release or rollback route. Do not import the old database, restart old-server
+writers, or run a second bot with the production Telegram token. Follow the
+[current release guide](docs/owner/DEPLOYMENT_GUIDE_RU.md) for production changes.
 
 ```powershell
 cd bot
@@ -138,7 +150,7 @@ npm run precheck
 
 ## Current boundary
 
-Stages 0-8 are complete. In target mode Laravel is the only writer of business data;
-permanent dual-write is prohibited. Stage 9 must deliver queued Telegram notifications,
-pending expiry and reminders before production cutover. Stage 10 covers deployment,
-backup/restore and final release hardening.
+Laravel is the only production writer of business data; permanent dual-write is
+prohibited. The public website, admin and Telegram bot use this shared backend.
+The dated stage documents describe implementation history. Check the current
+owner/release guides, CI and installed manifest for the present operating state.

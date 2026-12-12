@@ -40,6 +40,35 @@ export function timelineOccupancyLayout(
     };
 }
 
+export function timelineRowHeight(
+    zoom: number,
+    compact: boolean,
+    placements: Array<{
+        lane: number;
+        status?: string;
+        display_start_index: number;
+        display_span_days: number;
+    }>,
+    selectableDays: number[],
+): number {
+    return Math.max(
+        32,
+        (compact ? 36 : 52) * zoom,
+        ...placements.map((item) => {
+            const layout = timelineOccupancyLayout(zoom, compact, item.lane);
+            const needsHistorySpace =
+                item.status === 'completed' &&
+                selectableDays.some(
+                    (day) =>
+                        day + 1 > item.display_start_index &&
+                        day < item.display_start_index + item.display_span_days,
+                );
+
+            return layout.top + layout.height + (needsHistorySpace ? 28 : 4);
+        }),
+    );
+}
+
 export function timelineGridWidth(
     vehicleWidth: number,
     days: number,
