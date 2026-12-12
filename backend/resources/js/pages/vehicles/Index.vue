@@ -586,13 +586,13 @@ function reloadFleet(): void {
                                     <td v-else class="px-4 py-3 lg:px-6">
                                         <div class="flex items-center gap-3">
                                             <div
-                                                class="group relative grid h-18 w-24 shrink-0 origin-left place-items-center overflow-hidden rounded-md border bg-black transition-[scale,box-shadow] duration-200 hover:z-20 hover:scale-160 hover:shadow-2xl hover:shadow-black motion-reduce:transition-none"
+                                                class="fleet-icon relative grid h-18 w-24 shrink-0 place-items-center overflow-hidden rounded-md border bg-black"
                                             >
                                                 <img
                                                     v-if="vehicle.icon_url"
                                                     :src="vehicle.icon_url"
                                                     alt=""
-                                                    class="h-full w-full object-contain transition-[filter] duration-200 group-hover:brightness-125 group-hover:contrast-125 motion-reduce:transition-none"
+                                                    class="h-full w-full object-contain"
                                                     data-fleet-vehicle-icon
                                                 />
                                                 <img
@@ -762,13 +762,13 @@ function reloadFleet(): void {
                         />
                         <div
                             v-if="!editMode"
-                            class="group relative grid h-21 w-30 shrink-0 origin-left place-items-center overflow-hidden rounded-md border bg-black transition-[scale,box-shadow] duration-200 hover:z-20 hover:scale-140 hover:shadow-2xl hover:shadow-black motion-reduce:transition-none"
+                            class="fleet-icon relative grid h-21 w-30 shrink-0 place-items-center overflow-hidden rounded-md border bg-black"
                         >
                             <img
                                 v-if="vehicle.icon_url"
                                 :src="vehicle.icon_url"
                                 alt=""
-                                class="h-full w-full object-contain transition-[filter] duration-200 group-hover:brightness-125 group-hover:contrast-125 motion-reduce:transition-none"
+                                class="h-full w-full object-contain"
                                 data-fleet-vehicle-icon
                             /><img
                                 v-else-if="vehicle.primary_photo"
@@ -858,3 +858,73 @@ function reloadFleet(): void {
         </section>
     </div>
 </template>
+
+<style scoped>
+/* Fleet icon hover: the black tile grows to the left (away from the name), the bike lights up and a highlight sweeps across once. */
+.fleet-icon {
+    transform-origin: right center;
+    transition:
+        scale 220ms ease-out,
+        box-shadow 220ms ease-out;
+}
+
+.fleet-icon img {
+    transition: filter 220ms ease-out;
+}
+
+.fleet-icon::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+        110deg,
+        transparent 35%,
+        rgb(255 255 255 / 0.7) 50%,
+        transparent 65%
+    );
+    background-size: 250% 100%;
+    background-position: 130% 0;
+    opacity: 0;
+}
+
+.fleet-icon:hover {
+    z-index: 20;
+    scale: 1.5;
+    box-shadow:
+        0 0 0 1px rgb(255 255 255 / 0.35),
+        0 0 28px 4px rgb(255 255 255 / 0.28),
+        0 18px 40px rgb(0 0 0 / 0.8);
+}
+
+.fleet-icon:hover img {
+    filter: brightness(1.6) contrast(1.3) saturate(1.25)
+        drop-shadow(0 0 8px rgb(255 255 255 / 0.55));
+}
+
+.fleet-icon:hover::after {
+    animation: fleet-icon-shine 750ms ease-out 1;
+}
+
+@keyframes fleet-icon-shine {
+    0% {
+        background-position: 130% 0;
+        opacity: 1;
+    }
+    100% {
+        background-position: -30% 0;
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fleet-icon,
+    .fleet-icon img {
+        transition: none;
+    }
+
+    .fleet-icon:hover::after {
+        animation: none;
+    }
+}
+</style>
