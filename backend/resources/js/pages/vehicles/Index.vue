@@ -586,7 +586,7 @@ function reloadFleet(): void {
                                     <td v-else class="px-4 py-3 lg:px-6">
                                         <div class="flex items-center gap-3">
                                             <div
-                                                class="grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-md border bg-muted"
+                                                class="grid h-18 w-24 shrink-0 place-items-center overflow-hidden rounded-md border bg-black"
                                             >
                                                 <img
                                                     v-if="vehicle.icon_url"
@@ -762,7 +762,7 @@ function reloadFleet(): void {
                         />
                         <div
                             v-if="!editMode"
-                            class="grid h-14 w-20 shrink-0 place-items-center overflow-hidden rounded-md border bg-muted"
+                            class="grid h-21 w-30 shrink-0 place-items-center overflow-hidden rounded-md border bg-black"
                         >
                             <img
                                 v-if="vehicle.icon_url"
