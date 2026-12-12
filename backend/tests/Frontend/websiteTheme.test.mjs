@@ -25,8 +25,8 @@ test('preview themes keep only safe, known values', () => {
     assert.equal(theme.bg, DEFAULT_THEME.bg);
     assert.equal(theme.display, 'Anton');
     assert.equal(theme.body, 'Inter');
-    assert.equal(theme.radius, 36);
-    assert.equal(theme.h1, 44);
+    assert.equal(theme.radius, 48);
+    assert.equal(theme.h1, 32);
     assert.equal('extra' in theme, false);
     assert.deepEqual(normalizeTheme(null), DEFAULT_THEME);
 });
@@ -44,7 +44,8 @@ test('theme variables, fonts and CSS match the server output', () => {
 });
 
 test('heading effects match the server output', () => {
-    assert.deepEqual(themeEffects(DEFAULT_THEME), {
+    // Card hover is on by default; the heading effects themselves are not.
+    assert.deepEqual(themeEffects(normalizeTheme({ cardHover: 'none' })), {
         attributes: { 'data-fx-scope': 'h1' },
         variables: {},
     });
@@ -59,6 +60,7 @@ test('heading effects match the server output', () => {
             fxShadowStrength: 50,
             fxPlate: 'glass',
             fxSpacing: 5,
+            cardHover: 'none',
         }),
     );
 
@@ -87,6 +89,11 @@ test('vehicle card settings match the server output and default to the original 
         '--tp-card-strip-blur': '8px',
         '--tp-card-box': 'rgba(20,22,26,0.35)',
         '--tp-card-chip': 'rgba(255,255,255,0.08)',
+        '--tp-card-img-scale': '1',
+        '--tp-card-img-height': '1',
+        '--tp-card-title-scale': '1',
+        '--tp-card-img-x': '0%',
+        '--tp-card-img-fill': '1',
     });
 
     const custom = normalizeTheme({
@@ -96,6 +103,11 @@ test('vehicle card settings match the server output and default to the original 
         cardStripBlur: 0,
         cardBoxOpacity: 99,
         cardChipOpacity: 20,
+        cardImageSize: 125,
+        cardImageHeight: 160,
+        cardTitleSize: 90,
+        cardImageX: -12,
+        cardTitleFx: 'on',
     });
 
     assert.deepEqual(themeCards(custom), {
@@ -103,9 +115,50 @@ test('vehicle card settings match the server output and default to the original 
         '--tp-card-border-car': '#00FF88',
         '--tp-card-strip': 'rgba(6,7,9,0.7)',
         '--tp-card-strip-blur': '0px',
-        '--tp-card-box': 'rgba(20,22,26,0.95)',
+        '--tp-card-box': 'rgba(20,22,26,0.99)',
         '--tp-card-chip': 'rgba(255,255,255,0.2)',
+        '--tp-card-img-scale': '1.25',
+        '--tp-card-img-height': '1.6',
+        '--tp-card-title-scale': '0.9',
+        '--tp-card-img-x': '-12%',
+        '--tp-card-img-fill': '1.24',
     });
+    // Bevel and shadow match WebsiteTheme::effects() on the server (see WebsiteThemeTest).
+    const panels = themeEffects(
+        normalizeTheme({ cardBevel: 4, panelShadow: 50 }),
+    );
+    assert.equal(panels.attributes['data-panel-fx'], '');
+    assert.equal(
+        panels.variables['--tp-panel-bevel'],
+        'inset 0 4px 6px rgba(255,255,255,0.09), inset 0 -4px 6px rgba(0,0,0,0.31)',
+    );
+    assert.equal(
+        panels.variables['--tp-panel-shadow'],
+        '0 25px 50px rgba(0,0,0,0.5)',
+    );
+    assert.equal(
+        themeEffects(DEFAULT_THEME).attributes['data-panel-fx'],
+        undefined,
+    );
+    // Card hover matches WebsiteTheme::effects() on the server.
+    const hover = themeEffects(
+        normalizeTheme({ cardHover: 'shine', cardHoverStrength: 100 }),
+    );
+    assert.equal(hover.attributes['data-card-hover'], 'shine');
+    assert.equal(hover.variables['--tp-hover-bright'], '1.4');
+    assert.equal(hover.variables['--tp-hover-contrast'], '1.2');
+    assert.equal(
+        themeEffects(normalizeTheme({ cardHover: 'none' })).attributes[
+            'data-card-hover'
+        ],
+        undefined,
+    );
+    // Card titles take the heading effects only when switched on.
+    assert.equal(themeEffects(custom).attributes['data-fx-cards'], '');
+    assert.equal(
+        themeEffects(DEFAULT_THEME).attributes['data-fx-cards'],
+        undefined,
+    );
     assert.equal(themeVariables(custom)['--tp-card-strip'], 'rgba(6,7,9,0.7)');
     assert.equal(normalizeTheme({ cardBorder: 'red' }).cardBorder, 'auto');
     assert.equal(

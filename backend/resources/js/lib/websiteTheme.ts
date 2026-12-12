@@ -33,6 +33,17 @@ export type WebsiteTheme = {
     cardStripBlur: number;
     cardBoxOpacity: number;
     cardChipOpacity: number;
+    cardTitleFx: string;
+    cardImageSize: number;
+    cardImageHeight: number;
+    cardTitleSize: number;
+    cardImageX: number;
+    cardHover: string;
+    cardHoverStrength: number;
+    cardBevel: number;
+    panelShadow: number;
+    h2Ratio: number;
+    footerSize: number;
 };
 
 export type WebsiteThemeColor =
@@ -59,6 +70,8 @@ export const FX_CHOICES = {
     fxShadow: ['auto', 'none', 'soft', 'hard', 'long', 'glow'],
     fxPlate: ['none', 'solid', 'glass'],
     cardBorder: ['auto', 'accent', 'line', 'custom', 'none'],
+    cardTitleFx: ['off', 'on'],
+    cardHover: ['none', 'bright', 'shine'],
 } as const;
 
 type NumberKey =
@@ -72,20 +85,38 @@ type NumberKey =
     | 'cardStripOpacity'
     | 'cardStripBlur'
     | 'cardBoxOpacity'
-    | 'cardChipOpacity';
+    | 'cardChipOpacity'
+    | 'cardImageSize'
+    | 'cardImageHeight'
+    | 'cardTitleSize'
+    | 'cardImageX'
+    | 'cardHoverStrength'
+    | 'cardBevel'
+    | 'panelShadow'
+    | 'h2Ratio'
+    | 'footerSize';
 
 export const RANGES: Record<NumberKey, readonly [number, number]> = {
-    radius: [0, 36],
-    h1: [44, 104],
-    fxStroke: [0, 6],
+    radius: [0, 48],
+    h1: [32, 140],
+    fxStroke: [0, 12],
     fxShadowStrength: [0, 100],
-    fxBevel: [0, 10],
+    fxBevel: [0, 20],
     fxPlateOpacity: [0, 100],
-    fxSpacing: [-4, 20],
-    cardStripOpacity: [0, 95],
-    cardStripBlur: [0, 20],
-    cardBoxOpacity: [0, 95],
-    cardChipOpacity: [0, 40],
+    fxSpacing: [-10, 40],
+    cardStripOpacity: [0, 100],
+    cardStripBlur: [0, 30],
+    cardBoxOpacity: [0, 100],
+    cardChipOpacity: [0, 100],
+    cardImageSize: [50, 200],
+    cardImageHeight: [50, 200],
+    cardTitleSize: [50, 250],
+    cardImageX: [-40, 40],
+    cardHoverStrength: [0, 100],
+    cardBevel: [0, 20],
+    panelShadow: [0, 150],
+    h2Ratio: [30, 100],
+    footerSize: [70, 200],
 };
 
 export const THEME_COLORS: Record<WebsiteThemeColor, string> = {
@@ -109,6 +140,14 @@ export const DISPLAY_FONTS: Record<string, number> = {
     Rubik: 800,
     'Playfair Display': 800,
     Manrope: 800,
+    'Exo 2': 800,
+    'Roboto Condensed': 800,
+    'Rubik Mono One': 400,
+    'Yanone Kaffeesatz': 700,
+    Comfortaa: 700,
+    Play: 700,
+    Lobster: 400,
+    Pacifico: 400,
 };
 
 export const BODY_FONTS = [
@@ -120,6 +159,14 @@ export const BODY_FONTS = [
     'Golos Text',
     'Onest',
     'Roboto',
+    'Open Sans',
+    'PT Sans',
+    'Fira Sans',
+    'Exo 2',
+    'IBM Plex Sans',
+    'Noto Sans',
+    'Ubuntu',
+    'Comfortaa',
 ];
 
 export const RADIUS_RANGE = RANGES.radius;
@@ -157,6 +204,17 @@ export const DEFAULT_THEME: WebsiteTheme = {
     cardStripBlur: 8,
     cardBoxOpacity: 35,
     cardChipOpacity: 8,
+    cardTitleFx: 'off',
+    cardImageSize: 100,
+    cardImageHeight: 100,
+    cardTitleSize: 100,
+    cardImageX: 0,
+    cardHover: 'bright',
+    cardHoverStrength: 50,
+    cardBevel: 0,
+    panelShadow: 35,
+    h2Ratio: 64,
+    footerSize: 100,
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -232,6 +290,8 @@ export function themeVariables(theme: WebsiteTheme): Record<string, string> {
     vars['--tp-sans'] = `'${theme.body}','Noto Sans Thai',system-ui,sans-serif`;
     vars['--tp-radius'] = `${theme.radius}px`;
     vars['--tp-h1-size'] = `${theme.h1}px`;
+    vars['--tp-h2-ratio'] = String(theme.h2Ratio / 100);
+    vars['--tp-footer-scale'] = String(theme.footerSize / 100);
     Object.assign(vars, themeEffects(theme).variables, themeCards(theme));
 
     return vars;
@@ -257,6 +317,42 @@ export function themeEffects(theme: WebsiteTheme): {
         'data-fx-scope': theme.fxScope,
     };
     const variables: Record<string, string> = {};
+
+    if (theme.cardTitleFx === 'on') {
+        attributes['data-fx-cards'] = '';
+    }
+
+    // Vehicle card hover; mirrors WebsiteTheme::effects().
+    if (theme.cardHover !== 'none') {
+        const hover = theme.cardHoverStrength;
+        attributes['data-card-hover'] = theme.cardHover;
+        variables['--tp-hover-bright'] = String(
+            (100 + Math.round(hover * 0.4)) / 100,
+        );
+        variables['--tp-hover-contrast'] = String(
+            (100 + Math.round(hover * 0.2)) / 100,
+        );
+        variables['--tp-hover-shine'] = rgba(
+            '#FFFFFF',
+            Math.round(hover * 0.4),
+        );
+    }
+
+    // Bevel and shadow of vehicle cards and page panels; mirrors WebsiteTheme::effects().
+    if (theme.cardBevel > 0 || theme.panelShadow !== 35) {
+        const bevel = theme.cardBevel;
+        const shadow = theme.panelShadow;
+        const blur = Math.round(bevel * 1.5);
+        attributes['data-panel-fx'] = '';
+        variables['--tp-panel-bevel'] =
+            bevel === 0
+                ? 'inset 0 0 0 transparent'
+                : `inset 0 ${bevel}px ${blur}px ${rgba('#FFFFFF', 4 + Math.round(bevel * 1.2))}, inset 0 -${bevel}px ${blur}px ${rgba('#000000', 15 + bevel * 4)}`;
+        variables['--tp-panel-shadow'] =
+            shadow === 0
+                ? '0 0 0 transparent'
+                : `0 ${Math.round(shadow / 2)}px ${shadow}px ${rgba('#000000', Math.min(90, shadow))}`;
+    }
 
     if (theme.fxStroke > 0) {
         attributes['data-fx-stroke'] = '';
@@ -342,6 +438,13 @@ export function themeCards(theme: WebsiteTheme): Record<string, string> {
         '--tp-card-strip-blur': `${theme.cardStripBlur}px`,
         '--tp-card-box': rgba('#14161A', theme.cardBoxOpacity),
         '--tp-card-chip': rgba('#FFFFFF', theme.cardChipOpacity),
+        '--tp-card-img-scale': String(theme.cardImageSize / 100),
+        '--tp-card-img-height': String(theme.cardImageHeight / 100),
+        '--tp-card-title-scale': String(theme.cardTitleSize / 100),
+        '--tp-card-img-x': `${theme.cardImageX}%`,
+        '--tp-card-img-fill': String(
+            (100 + 2 * Math.abs(theme.cardImageX)) / 100,
+        ),
     };
 }
 

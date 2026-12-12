@@ -70,7 +70,7 @@ class WebsiteThemeTest extends TestCase
     public function test_heading_effects_are_printed_only_when_switched_on(): void
     {
         $this->get('/en')->assertOk()
-            ->assertSee('<html lang="en" data-fx-scope="h1">', false)
+            ->assertSee('<html lang="en" data-fx-scope="h1" data-card-hover="bright">', false)
             ->assertDontSee('--tp-fx-', false);
 
         $effects = [...WebsiteTheme::DEFAULTS, 'fxScope' => 'all', 'fxStroke' => 2, 'fxStrokeColor' => '#112233',
@@ -80,14 +80,51 @@ class WebsiteThemeTest extends TestCase
         auth()->logout();
 
         $this->get('/en')->assertOk()
-            ->assertSee('<html lang="en" data-fx-scope="all" data-fx-stroke data-fx-shadow data-fx-plate="glass" data-fx-spacing>', false)
+            ->assertSee('<html lang="en" data-fx-scope="all" data-fx-stroke data-fx-shadow data-fx-plate="glass" data-card-hover="bright" data-fx-spacing>', false)
             ->assertSee('--tp-fx-stroke:2px #112233', false)
             ->assertSee('--tp-fx-shadow:-1px -1px 0 rgba(255,255,255,0.35),0 1px 0 #7A2E00,0 2px 0 #7A2E00,0 2px 14px rgba(0,0,0,0.65)', false)
             ->assertSee('--tp-fx-plate:rgba(10,14,24,0.6)', false)
             ->assertSee('--tp-fx-spacing:0.05em', false);
 
-        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...$effects, 'fxShadow' => 'neon', 'fxBevel' => 11], 'revision' => 1])
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...$effects, 'fxShadow' => 'neon', 'fxBevel' => 21], 'revision' => 1])
             ->assertSessionHasErrors(['theme.fxShadow', 'theme.fxBevel']);
+    }
+
+    public function test_bevel_shadow_heading_footer_and_new_fonts_are_adjustable(): void
+    {
+        $this->get('/en')->assertOk()->assertDontSee('data-panel-fx', false)
+            ->assertSee('--tp-h2-ratio:0.64;--tp-footer-scale:1', false);
+
+        $theme = [...WebsiteTheme::DEFAULTS, 'cardBevel' => 4, 'panelShadow' => 50, 'h2Ratio' => 70, 'footerSize' => 120,
+            'display' => 'Exo 2', 'body' => 'PT Sans'];
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => $theme, 'revision' => 0])->assertSessionHasNoErrors();
+        auth()->logout();
+
+        $this->get('/en')->assertOk()
+            ->assertSee('data-panel-fx', false)
+            ->assertSee('--tp-panel-bevel:inset 0 4px 6px rgba(255,255,255,0.09), inset 0 -4px 6px rgba(0,0,0,0.31)', false)
+            ->assertSee('--tp-panel-shadow:0 25px 50px rgba(0,0,0,0.5)', false)
+            ->assertSee('--tp-h2-ratio:0.7;--tp-footer-scale:1.2', false)
+            ->assertSee('family=exo-2:800|pt-sans:400,500,600,700,800', false);
+
+        // Shadow 0 removes it; out-of-range values and unknown fonts are refused.
+        $this->assertStringContainsString('--tp-panel-shadow:0 0 0 transparent', WebsiteTheme::css([...WebsiteTheme::DEFAULTS, 'panelShadow' => 0]));
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...$theme,
+            'cardBevel' => 21, 'panelShadow' => 151, 'h2Ratio' => 29, 'footerSize' => 201, 'display' => 'Comic Sans',
+        ], 'revision' => 1])->assertSessionHasErrors(['theme.cardBevel', 'theme.panelShadow', 'theme.h2Ratio', 'theme.footerSize', 'theme.display']);
+    }
+
+    public function test_vehicle_cards_light_up_on_hover_as_chosen(): void
+    {
+        $this->get('/en')->assertOk()->assertSee('data-card-hover="bright"', false)
+            ->assertSee('--tp-hover-bright:1.2;--tp-hover-contrast:1.1;--tp-hover-shine:rgba(255,255,255,0.2)', false);
+
+        $this->assertStringContainsString('data-card-hover="shine"', WebsiteTheme::htmlAttributes([...WebsiteTheme::DEFAULTS, 'cardHover' => 'shine']));
+        $this->assertStringNotContainsString('data-card-hover', WebsiteTheme::htmlAttributes([...WebsiteTheme::DEFAULTS, 'cardHover' => 'none']));
+        $this->assertStringContainsString('--tp-hover-bright:1.4;--tp-hover-contrast:1.2', WebsiteTheme::css([...WebsiteTheme::DEFAULTS, 'cardHoverStrength' => 100]));
+
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...WebsiteTheme::DEFAULTS, 'cardHover' => 'spin', 'cardHoverStrength' => 101], 'revision' => 0])
+            ->assertSessionHasErrors(['theme.cardHover', 'theme.cardHoverStrength']);
     }
 
     public function test_vehicle_card_look_is_adjustable_and_defaults_to_the_original(): void
@@ -95,10 +132,13 @@ class WebsiteThemeTest extends TestCase
         $this->get('/en')->assertOk()
             ->assertSee('--tp-card-border-scooter:var(--tp-line);--tp-card-border-car:var(--tp-orange)', false)
             ->assertSee('--tp-card-strip:rgba(6,7,9,0.45);--tp-card-strip-blur:8px', false)
-            ->assertSee('--tp-card-box:rgba(20,22,26,0.35);--tp-card-chip:rgba(255,255,255,0.08)', false);
+            ->assertSee('--tp-card-box:rgba(20,22,26,0.35);--tp-card-chip:rgba(255,255,255,0.08)', false)
+            ->assertSee('--tp-card-img-scale:1;--tp-card-img-height:1;--tp-card-title-scale:1', false)
+            ->assertDontSee('data-fx-cards', false);
 
         $cards = [...WebsiteTheme::DEFAULTS, 'cardBorder' => 'custom', 'cardBorderColor' => '#00ff88',
-            'cardStripOpacity' => 70, 'cardStripBlur' => 0, 'cardBoxOpacity' => 95, 'cardChipOpacity' => 20];
+            'cardStripOpacity' => 70, 'cardStripBlur' => 0, 'cardBoxOpacity' => 95, 'cardChipOpacity' => 20,
+            'cardImageSize' => 125, 'cardImageHeight' => 80, 'cardTitleSize' => 110, 'cardTitleFx' => 'on', 'cardImageX' => -10];
         $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => $cards, 'revision' => 0])->assertSessionHasNoErrors();
         $this->assertSame('#00FF88', WebsiteThemeSetting::query()->findOrFail(WebsiteThemeSetting::ID)->theme['cardBorderColor']);
         auth()->logout();
@@ -106,14 +146,20 @@ class WebsiteThemeTest extends TestCase
         $this->get('/en/scooters')->assertOk()
             ->assertSee('--tp-card-border-scooter:#00FF88;--tp-card-border-car:#00FF88', false)
             ->assertSee('--tp-card-strip:rgba(6,7,9,0.7);--tp-card-strip-blur:0px', false)
-            ->assertSee('--tp-card-box:rgba(20,22,26,0.95);--tp-card-chip:rgba(255,255,255,0.2)', false);
+            ->assertSee('--tp-card-box:rgba(20,22,26,0.95);--tp-card-chip:rgba(255,255,255,0.2)', false)
+            ->assertSee('--tp-card-img-scale:1.25;--tp-card-img-height:0.8;--tp-card-title-scale:1.1;--tp-card-img-x:-10%;--tp-card-img-fill:1.2', false)
+            ->assertSee('data-fx-cards', false);
 
         $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...$cards,
-            'cardBorder' => 'dotted', 'cardBorderColor' => 'red;}', 'cardStripOpacity' => 96, 'cardStripBlur' => -1, 'cardChipOpacity' => 41,
-        ], 'revision' => 1])->assertSessionHasErrors(['theme.cardBorder', 'theme.cardBorderColor', 'theme.cardStripOpacity', 'theme.cardStripBlur', 'theme.cardChipOpacity']);
+            'cardBorder' => 'dotted', 'cardBorderColor' => 'red;}', 'cardStripOpacity' => 101, 'cardStripBlur' => -1, 'cardChipOpacity' => 101,
+            'cardImageSize' => 201, 'cardImageHeight' => 49, 'cardTitleSize' => 'big', 'cardTitleFx' => 'yes', 'cardImageX' => 41,
+        ], 'revision' => 1])->assertSessionHasErrors(['theme.cardBorder', 'theme.cardBorderColor', 'theme.cardStripOpacity', 'theme.cardStripBlur', 'theme.cardChipOpacity',
+            'theme.cardImageSize', 'theme.cardImageHeight', 'theme.cardTitleSize', 'theme.cardTitleFx', 'theme.cardImageX']);
 
         // A theme saved before these settings existed keeps the original card look.
-        $old = array_diff_key(WebsiteTheme::DEFAULTS, array_flip(['cardBorder', 'cardBorderColor', 'cardStripOpacity', 'cardStripBlur', 'cardBoxOpacity', 'cardChipOpacity']));
+        $old = array_diff_key(WebsiteTheme::DEFAULTS, array_flip(['cardBorder', 'cardBorderColor', 'cardStripOpacity', 'cardStripBlur', 'cardBoxOpacity', 'cardChipOpacity',
+            'cardImageSize', 'cardImageHeight', 'cardTitleSize', 'cardTitleFx']));
+        $this->assertStringNotContainsString('data-fx-cards', WebsiteTheme::htmlAttributes($old));
         $this->assertSame(WebsiteTheme::cards(WebsiteTheme::DEFAULTS), WebsiteTheme::cards($old));
     }
 
@@ -138,7 +184,7 @@ class WebsiteThemeTest extends TestCase
         $this->get('/en')->assertOk()
             ->assertDontSee('</style><script>', false)
             ->assertSee('--tp-orange:#FF7A1A', false)
-            ->assertSee('--tp-h1-size:104px', false);
+            ->assertSee('--tp-h1-size:140px', false);
     }
 
     public function test_presets_are_saved_and_deleted_by_the_owner(): void

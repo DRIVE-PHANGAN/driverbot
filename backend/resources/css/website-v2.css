@@ -97,7 +97,7 @@ body.design-v2::before {
     margin: 10px 0 0;
     font-family: var(--tp-display);
     font-weight: 400;
-    font-size: calc(var(--tp-h1-size) * 0.64);
+    font-size: calc(var(--tp-h1-size) * var(--tp-h2-ratio, 0.64));
     line-height: 1.04;
     text-transform: uppercase;
     text-wrap: balance;
@@ -1120,6 +1120,8 @@ body.design-v2::before {
     -webkit-backdrop-filter: blur(16px) saturate(140%);
     border-top: 1px solid color-mix(in srgb, var(--tp-text) 12%, transparent);
     color: var(--tp-soft);
+    /* Admin "Website design" > footer text size. */
+    font-size: calc(100% * var(--tp-footer-scale, 1));
 }
 .v2-ftr-bar nav a {
     color: var(--tp-text);
@@ -1156,14 +1158,17 @@ body.design-v2::before {
     white-space: nowrap;
 }
 @media (max-width: 760px) {
+    /* Links wrap to a second row when a larger footer text size no longer fits one row. */
     .v2-ftr nav {
-        gap: 9px;
+        flex-wrap: wrap;
+        gap: 8px 9px;
         justify-content: space-between;
         width: 100%;
-        font-size: clamp(11px, 3.4vw, 14px);
+        font-size: calc(clamp(11px, 3.4vw, 14px) * var(--tp-footer-scale, 1));
     }
     .v2-ftr address {
-        font-size: clamp(10px, 3.2vw, 14px);
+        font-size: calc(clamp(10px, 3.2vw, 14px) * var(--tp-footer-scale, 1));
+        white-space: normal;
     }
 }
 .v2-ftr nav a {
@@ -2910,7 +2915,7 @@ body.design-v2 .button-outline:hover {
     margin: 10px 0 0;
     font-family: var(--tp-display);
     font-weight: 400;
-    font-size: calc(var(--tp-h1-size) * 0.64);
+    font-size: calc(var(--tp-h1-size) * var(--tp-h2-ratio, 0.64));
     line-height: 1.04;
     text-transform: uppercase;
 }
@@ -3082,6 +3087,60 @@ html[data-fx-plate='glass'][data-fx-scope='all']
     backdrop-filter: blur(10px);
 }
 
+/* Card titles of cars and scooters take the heading effects when the admin switches
+   "Effects on card titles" on (WebsiteTheme::effects() adds data-fx-cards). */
+html[data-fx-cards][data-fx-stroke]
+    :is(.car-card-head h3, .vehicle-grid-scooters .vehicle-card-heading h3) {
+    -webkit-text-stroke: var(--tp-fx-stroke);
+    paint-order: stroke fill;
+}
+html[data-fx-cards][data-fx-shadow]
+    :is(.car-card-head h3, .vehicle-grid-scooters .vehicle-card-heading h3) {
+    text-shadow: var(--tp-fx-shadow);
+}
+html[data-fx-cards][data-fx-spacing]
+    :is(.car-card-head h3, .vehicle-grid-scooters .vehicle-card-heading h3) {
+    letter-spacing: var(--tp-fx-spacing);
+}
+/* Card title size, picture size and car picture height from the admin "Vehicle cards" sliders.
+   The scooter name stays centred over the left panel; a larger name grows evenly to both
+   sides (over the picture) instead of being cut off. */
+body.design-v2
+    .vehicle-grid-scooters
+    .source-catalog-card
+    .vehicle-card-heading {
+    z-index: 2;
+}
+body.design-v2
+    .vehicle-grid-scooters
+    .source-catalog-card
+    .vehicle-card-heading
+    h3 {
+    justify-self: unsafe center;
+    width: max-content;
+    max-width: calc(96cqw / var(--tp-card-title-scale, 1));
+    /* Same centre line as the year chip under it (the heading column is 8px wider). */
+    position: relative;
+    left: calc(-4px / var(--tp-card-title-scale, 1));
+}
+body.design-v2
+    :is(
+        .car-card-head h3,
+        .vehicle-grid-scooters .source-catalog-card .vehicle-card-heading h3
+    ) {
+    zoom: var(--tp-card-title-scale, 1);
+}
+body.design-v2
+    .vehicle-grid-scooters
+    .source-catalog-card
+    .catalog-card-image
+    img {
+    /* A moved picture grows just enough (--tp-card-img-fill) to leave no empty edge. */
+    scale: calc(var(--tp-card-img-scale, 1) * var(--tp-card-img-fill, 1));
+    translate: var(--tp-card-img-x, 0%) 0;
+    transform-origin: 50% 70%;
+}
+
 /* 7. car catalog card from the owner's card mockup (partials/card-car-v2.blade.php) */
 body.design-v2 .vehicle-grid-cars {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3122,9 +3181,10 @@ body.design-v2 .vehicle-grid-cars {
     padding: 26px 24px 0;
     text-align: center;
 }
+/* The name and its RS badge always share one line; a long name is shortened with "…". */
 .car-card-head h3 {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: center;
     gap: 6px 12px;
@@ -3148,6 +3208,16 @@ body.design-v2 .vehicle-grid-cars {
     paint-order: stroke fill;
 }
 /* The owner's RS badge artwork (Fleet trim "RS"); other trims stay as text. */
+.car-card-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.car-card-trim,
+.car-card-trim-logo {
+    flex: none;
+}
 .car-card-trim-logo {
     width: auto;
     height: 0.82em;
@@ -3184,7 +3254,7 @@ body.design-v2 .vehicle-grid-cars {
     padding: 0 8px;
     border: 1px solid color-mix(in srgb, var(--tp-text) 16%, transparent);
     border-radius: 10px;
-    background: color-mix(in srgb, var(--tp-text) 5%, transparent);
+    background: var(--tp-card-chip, rgb(255 255 255 / 8%));
 }
 .car-card-chips dt,
 .car-card-chips dd {
@@ -3205,7 +3275,7 @@ body.design-v2 .vehicle-grid-cars {
 .car-card-image {
     display: grid;
     place-items: center;
-    aspect-ratio: 16 / 10;
+    aspect-ratio: 16 / calc(10 * var(--tp-card-img-height, 1));
     margin-top: 8px;
 }
 .car-card-v2 .car-card-image {
@@ -3230,7 +3300,11 @@ body.design-v2 .vehicle-grid-cars {
     object-position: 50% 58%;
     /* Vertical card: the studio renders place the car right of centre (about 62% across, made for
        the wide card), so the photo is enlarged and moved left to keep the car in the middle. */
-    transform: translateX(-16%) scale(1.32);
+    transform: translateX(-19%) scale(1.38);
+    /* A moved picture grows just enough (--tp-card-img-fill) to leave no empty edge. */
+    scale: calc(var(--tp-card-img-scale, 1) * var(--tp-card-img-fill, 1));
+    /* Admin "Picture position left / right". */
+    translate: var(--tp-card-img-x, 0%) 0;
 }
 .car-card-image .photo-pending {
     display: grid;
@@ -3288,7 +3362,7 @@ body.design-v2 .vehicle-grid-cars {
     padding: 10px 12px;
     border: 1px solid color-mix(in srgb, var(--tp-text) 16%, transparent);
     border-radius: 10px;
-    background: color-mix(in srgb, var(--tp-text) 6%, transparent);
+    background: var(--tp-card-box, rgb(20 22 26 / 35%));
 }
 .car-card-price strong {
     color: var(--tp-text);
@@ -3390,7 +3464,7 @@ body.design-v2 .vehicle-grid-cars {
         gap: 2.6cqw;
         min-height: clamp(40px, 7cqw, 58px);
         padding: 0 3cqw;
-        background: color-mix(in srgb, var(--tp-bg) 55%, transparent);
+        background: var(--tp-card-chip, rgb(255 255 255 / 8%));
         backdrop-filter: blur(6px);
     }
     .car-card-chips dd {
@@ -3401,7 +3475,9 @@ body.design-v2 .vehicle-grid-cars {
         grid-column: 1 / -1;
         grid-row: 1 / 5;
         aspect-ratio: auto;
-        min-height: clamp(250px, 46cqw, 440px);
+        min-height: calc(
+            clamp(250px, 46cqw, 440px) * var(--tp-card-img-height, 1)
+        );
         margin: 0;
         overflow: hidden;
         -webkit-mask-image: none;
@@ -3416,6 +3492,7 @@ body.design-v2 .vehicle-grid-cars {
         object-fit: cover;
         object-position: 50% 58%;
         transform: none;
+        transform-origin: 62% 60%;
         -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%);
         mask-image: linear-gradient(90deg, transparent, #000 30%);
     }
@@ -3431,7 +3508,8 @@ body.design-v2 .vehicle-grid-cars {
         justify-content: space-between;
         gap: 0 1.4cqw;
         padding: 1.6cqw 3cqw;
-        background: color-mix(in srgb, var(--tp-bg) 40%, transparent);
+        background: var(--tp-card-strip, rgb(6 7 9 / 45%));
+        backdrop-filter: blur(var(--tp-card-strip-blur, 8px));
     }
     .car-card-features li {
         flex: 0 1 auto;
@@ -3449,7 +3527,7 @@ body.design-v2 .vehicle-grid-cars {
         align-items: center;
         gap: 2cqw;
         padding: 2cqw 2.4cqw;
-        background: color-mix(in srgb, var(--tp-bg) 70%, transparent);
+        background: var(--tp-card-strip, rgb(6 7 9 / 45%));
     }
     .car-card-price {
         align-items: center;
@@ -3595,4 +3673,146 @@ body.design-v2
     margin-left: 8px;
     color: inherit;
     text-decoration: underline;
+}
+
+/* Bevel and shadow of vehicle cards and page panels from the admin "Vehicle cards" sliders.
+   WebsiteTheme::effects() adds data-panel-fx only when they differ from the designed look. */
+html[data-panel-fx]
+    :is(
+        .car-card-v2,
+        body.design-v2 .vehicle-grid-scooters .source-catalog-card,
+        .v2-ride,
+        .v2-tp-item,
+        .v2-tp-cta-card,
+        .v2-tc-card,
+        .v2-tc-builder,
+        .v2-tc-place
+    ) {
+    box-shadow: var(--tp-panel-bevel), var(--tp-panel-shadow);
+}
+
+/* Vehicle card hover from the admin "Vehicle cards" settings (data-card-hover on <html>):
+   the picture gets brighter and more contrasted; "shine" also sweeps a light across the card. */
+:is(
+    .car-card-v2 .car-card-image img,
+    body.design-v2
+        .vehicle-grid-scooters
+        .source-catalog-card
+        .catalog-card-image
+        img
+) {
+    transition: filter 0.35s ease;
+}
+html[data-card-hover]
+    :is(
+        .car-card-v2:hover .car-card-image img,
+        body.design-v2
+            .vehicle-grid-scooters
+            .source-catalog-card:hover
+            .catalog-card-image
+            img
+    ) {
+    filter: brightness(var(--tp-hover-bright, 1.2))
+        contrast(var(--tp-hover-contrast, 1.1)) saturate(1.08);
+}
+html[data-card-hover]
+    body.design-v2
+    .vehicle-grid-scooters
+    .source-catalog-card {
+    transition: transform 0.25s ease;
+}
+html[data-card-hover]
+    body.design-v2
+    .vehicle-grid-scooters
+    .source-catalog-card:hover {
+    transform: translateY(-3px);
+}
+html[data-card-hover='shine']
+    :is(
+        .car-card-v2,
+        body.design-v2 .vehicle-grid-scooters .source-catalog-card
+    ) {
+    position: relative;
+}
+html[data-card-hover='shine']
+    :is(
+        .car-card-v2,
+        body.design-v2 .vehicle-grid-scooters .source-catalog-card
+    )::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    background: linear-gradient(
+            115deg,
+            transparent 38%,
+            var(--tp-hover-shine, rgb(255 255 255 / 20%)) 50%,
+            transparent 62%
+        )
+        no-repeat;
+    background-size: 250% 100%;
+    background-position: 150% 0;
+    pointer-events: none;
+    opacity: 0;
+}
+html[data-card-hover='shine']
+    :is(
+        .car-card-v2,
+        body.design-v2 .vehicle-grid-scooters .source-catalog-card
+    ):hover::after {
+    animation: tp-card-shine 0.9s ease-out;
+}
+@keyframes tp-card-shine {
+    from {
+        background-position: 150% 0;
+        opacity: 1;
+    }
+    to {
+        background-position: -50% 0;
+        opacity: 1;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    html[data-card-hover]
+        body.design-v2
+        .vehicle-grid-scooters
+        .source-catalog-card:hover {
+        transform: none;
+    }
+    html[data-card-hover='shine']
+        :is(
+            .car-card-v2,
+            body.design-v2 .vehicle-grid-scooters .source-catalog-card
+        ):hover::after {
+        animation: none;
+    }
+}
+
+/* One look for the main title of every page: the catalog pages (scooters, cars, island guide)
+   and the information pages used their own fixed font and size (Bebas 52px on a phone) and
+   ignored the admin "Website design" font, size and effects. Now they follow the same theme as
+   the home page and the rental terms; on a phone all page titles are the same size. */
+html body.design-v2.source-page .catalog-hero h1,
+html body.design-v2 .information-hero h1 {
+    font-family: var(--tp-display);
+    font-weight: var(--tp-display-weight);
+    font-size: calc(var(--tp-h1-size) * 0.84);
+    line-height: 1;
+    letter-spacing: 0;
+}
+@media (max-width: 760px) {
+    html body.design-v2.source-page .catalog-hero h1,
+    html body.design-v2 .information-hero h1,
+    html body.design-v2 .v2-tp-h1 {
+        font-size: calc(var(--tp-h1-size) * 0.8);
+    }
+}
+html[data-fx-shadow] body.design-v2.source-page .catalog-hero h1,
+html[data-fx-shadow] body.design-v2 .information-hero h1 {
+    text-shadow: var(--tp-fx-shadow);
+}
+html[data-fx-spacing] body.design-v2.source-page .catalog-hero h1,
+html[data-fx-spacing] body.design-v2 .information-hero h1 {
+    letter-spacing: var(--tp-fx-spacing);
 }

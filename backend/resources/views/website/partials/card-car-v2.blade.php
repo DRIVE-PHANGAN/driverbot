@@ -41,7 +41,7 @@
 <article class="vehicle-card vehicle-card-car car-card-v2" data-vehicle-card="{{ $vehicle['id'] }}">
     <a class="car-card-link" href="{{ $vehicle['url'] }}" aria-label="{{ $vehicle['name'] }}" title="{{ $vehicle['name'] }}">
         <div class="car-card-head">
-            <h3>{{ $carTitle }}@if(strcasecmp($carTrim, 'RS') === 0)<img class="car-card-trim-logo" src="/website/images/v2/trim-rs.webp" alt="RS" width="376" height="96">@elseif($carTrim !== '')<span class="car-card-trim">{{ $carTrim }}</span>@endif</h3>
+            <h3><span class="car-card-name">{{ $carTitle }}</span>@if(strcasecmp($carTrim, 'RS') === 0)<img class="car-card-trim-logo" src="/website/images/v2/trim-rs.webp" alt="RS" width="376" height="96">@elseif($carTrim !== '')<span class="car-card-trim">{{ $carTrim }}</span>@endif</h3>
             @if($carSubtitle !== [] || ($vehicle['hybrid'] ?? null) === true)
                 <p class="car-card-sub"><span>{{ implode(' · ', $carSubtitle) }}</span>@if(($vehicle['hybrid'] ?? null) === true)<b class="car-card-hybrid">{{ $t('card_hybrid_badge') }}</b>@endif</p>
             @endif
