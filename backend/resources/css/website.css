@@ -3737,6 +3737,7 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
 }
 .vehicle-grid-scooters .source-catalog-card .card-specs > div {
     min-height: 45.5px;
+    background: var(--tp-card-chip, #ffffff14);
 }
 .vehicle-grid-scooters
     .source-catalog-card
@@ -3797,6 +3798,64 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
     min-height: 0;
     padding: 9px 8px;
     background: #0f1114;
+}
+/* Let the scooter artwork run under the price strip and show through a dark glass. */
+.vehicle-grid-scooters .source-catalog-card .vehicle-visual {
+    overflow: visible;
+}
+.vehicle-grid-scooters .source-catalog-card .catalog-card-image {
+    bottom: -80px;
+}
+.vehicle-grid-scooters .source-catalog-card .website-cover-artwork {
+    top: calc(-17.44cqw + max(0px, 50% - 130px));
+    mask-image: linear-gradient(transparent, #000 24px);
+}
+/* Dark glass backing; both prices and the button share one width and height. */
+.vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-offer {
+    position: relative;
+    margin: 0 4px 4px;
+    padding: 6px;
+    border: 1px solid rgb(255 255 255 / 8%);
+    border-radius: 10px;
+    /* Admin "Website design" > Vehicle cards (WebsiteTheme::cards) may change these. */
+    background: var(--tp-card-strip, rgb(6 7 9 / 45%));
+    backdrop-filter: blur(var(--tp-card-strip-blur, 8px));
+}
+.vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-rate-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 6px;
+}
+.vehicle-grid-scooters
+    .source-catalog-card
+    .catalog-card-face
+    .card-offer
+    .preview-rates {
+    display: contents;
+}
+.vehicle-grid-scooters
+    .source-catalog-card
+    .catalog-card-face
+    .card-offer
+    .preview-rates
+    > div,
+.vehicle-grid-scooters
+    .source-catalog-card
+    .catalog-card-face
+    .card-rate-row
+    > .button {
+    box-sizing: border-box;
+    height: 36px;
+    min-height: 36px;
+    border-radius: 10px;
+}
+.vehicle-grid-scooters
+    .source-catalog-card
+    .catalog-card-face
+    .card-offer
+    .preview-rates
+    > div {
+    background: var(--tp-card-box, rgb(20 22 26 / 35%));
 }
 .source-catalog-card .card-rate-row,
 .vehicle-grid-scooters .source-catalog-card .card-rate-row {

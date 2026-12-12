@@ -107,7 +107,7 @@ class PublicCatalog
             'availability' => ['status' => $checked ? ($available ? 'available' : 'unavailable') : 'not_checked',
                 'starts_on' => $checked ? $dates['starts_on'] : null, 'ends_on' => $checked ? $dates['ends_on'] : null,
                 'inclusive' => false, 'interval_semantics' => 'half_open', 'pickup_time' => '12:00', 'return_time' => '12:00', 'timezone' => 'Asia/Bangkok'],
-            ...$vehicle->only(['year', 'brand', 'model', 'engine_cc', 'color', 'abs', 'seats', 'transmission']),
+            ...$vehicle->only(['year', 'brand', 'model', 'engine_cc', 'color', 'abs', 'seats', 'transmission', 'trim', 'bags', 'bluetooth', 'rear_camera', 'hybrid']),
             'category' => $vehicle->category?->name, 'description' => $description ?: $vehicle->description,
             'photos' => $photos, 'primary_photo' => $photos[0] ?? null, 'quote' => $quote,
             // Informational selected-period average also explains a busy card's

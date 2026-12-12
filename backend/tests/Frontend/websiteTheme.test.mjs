@@ -4,6 +4,7 @@ import {
     DEFAULT_THEME,
     normalizeTheme,
     themeCss,
+    themeCards,
     themeEffects,
     themeFontsUrl,
     themeVariables,
@@ -76,4 +77,41 @@ test('heading effects match the server output', () => {
         '--tp-fx-spacing': '0.05em',
     });
     assert.equal(normalizeTheme({ fxShadow: 'neon' }).fxShadow, 'auto');
+});
+
+test('vehicle card settings match the server output and default to the original look', () => {
+    assert.deepEqual(themeCards(DEFAULT_THEME), {
+        '--tp-card-border-scooter': 'var(--tp-line)',
+        '--tp-card-border-car': 'var(--tp-orange)',
+        '--tp-card-strip': 'rgba(6,7,9,0.45)',
+        '--tp-card-strip-blur': '8px',
+        '--tp-card-box': 'rgba(20,22,26,0.35)',
+        '--tp-card-chip': 'rgba(255,255,255,0.08)',
+    });
+
+    const custom = normalizeTheme({
+        cardBorder: 'custom',
+        cardBorderColor: '#00ff88',
+        cardStripOpacity: 70,
+        cardStripBlur: 0,
+        cardBoxOpacity: 99,
+        cardChipOpacity: 20,
+    });
+
+    assert.deepEqual(themeCards(custom), {
+        '--tp-card-border-scooter': '#00FF88',
+        '--tp-card-border-car': '#00FF88',
+        '--tp-card-strip': 'rgba(6,7,9,0.7)',
+        '--tp-card-strip-blur': '0px',
+        '--tp-card-box': 'rgba(20,22,26,0.95)',
+        '--tp-card-chip': 'rgba(255,255,255,0.2)',
+    });
+    assert.equal(themeVariables(custom)['--tp-card-strip'], 'rgba(6,7,9,0.7)');
+    assert.equal(normalizeTheme({ cardBorder: 'red' }).cardBorder, 'auto');
+    assert.equal(
+        themeCards(normalizeTheme({ cardBorder: 'none' }))[
+            '--tp-card-border-car'
+        ],
+        'transparent',
+    );
 });

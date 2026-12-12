@@ -49,7 +49,7 @@ class WebsiteCardPresentationTest extends TestCase
         }
     }
 
-    public function test_preview_caption_requires_actual_positive_days_and_is_hidden_for_selected_dates(): void
+    public function test_cards_do_not_show_the_rental_days_caption(): void
     {
         foreach (['card', 'mini-card'] as $partial) {
             $preview = ['day' => ['average_daily' => 250, 'currency' => 'THB'], 'month' => null];
@@ -59,10 +59,8 @@ class WebsiteCardPresentationTest extends TestCase
                     unset($preview['day']['total_days']);
                 }
                 $card = $this->card($partial, ['pricePreview' => $preview]);
-                $this->assertSame($days === 7 ? 1.0 : 0.0, $card->evaluate('count(//p[contains(@class,"price-basis")])'));
-                if ($days === 7) {
-                    $this->assertSame('Based on 7 rental days', $card->evaluate('string(//p[contains(@class,"price-basis")])'));
-                }
+                $this->assertSame(0.0, $card->evaluate('count(//p[contains(@class,"price-basis")])'));
+                $this->assertSame(0.0, $card->evaluate('count(//*[contains(text(),"rental days")])'));
             }
             $quoted = $this->card($partial, [
                 'pricePreview' => $preview,

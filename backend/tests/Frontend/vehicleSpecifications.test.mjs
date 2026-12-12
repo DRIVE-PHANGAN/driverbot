@@ -17,9 +17,15 @@ test('new and legacy vehicles keep unknown specifications empty and submit null'
             abs: null,
             seats: null,
             transmission: null,
+            trim: null,
+            bags: null,
+            bluetooth: null,
+            rear_camera: null,
+            hybrid: null,
         },
     );
     assert.equal(vehicleSpecificationFields({ abs: false }).abs, 0);
+    assert.equal(vehicleSpecificationFields({ hybrid: false }).hybrid, 0);
     assert.equal(vehicleSpecificationFields({ abs: true }).abs, 1);
 });
 
@@ -32,6 +38,11 @@ test('known specifications round-trip without inferring details from the vehicle
         abs: false,
         seats: 2,
         transmission: 'automatic',
+        trim: 'RS',
+        bags: 4,
+        bluetooth: true,
+        rear_camera: false,
+        hybrid: null,
     };
     assert.deepEqual(
         vehicleSpecificationPayload(vehicleSpecificationFields(source)),
@@ -77,7 +88,17 @@ test('Fleet form reuses custom selects, visible labels and optional numeric boun
     );
     assert.doesNotMatch(form, /<select\b/);
 
-    for (const field of ['engine_cc', 'abs', 'seats', 'transmission']) {
+    for (const field of [
+        'engine_cc',
+        'abs',
+        'seats',
+        'transmission',
+        'trim',
+        'bags',
+        'bluetooth',
+        'rear_camera',
+        'hybrid',
+    ]) {
         assert.match(form, new RegExp(`id="vehicle_${field}"`));
     }
 

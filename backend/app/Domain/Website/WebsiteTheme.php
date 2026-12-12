@@ -40,13 +40,14 @@ class WebsiteTheme
     public const H1 = [44, 104];
 
     /** Heading effect colours (not page colours, so they get no --tp-* variable of their own). */
-    public const FX_COLORS = ['fxStrokeColor', 'fxShadowColor', 'fxBevelColor', 'fxPlateColor'];
+    public const FX_COLORS = ['fxStrokeColor', 'fxShadowColor', 'fxBevelColor', 'fxPlateColor', 'cardBorderColor'];
 
-    /** @var array<string, list<string>> heading effect => allowed values */
+    /** @var array<string, list<string>> heading effect / vehicle card choice => allowed values */
     public const FX_CHOICES = [
         'fxScope' => ['h1', 'all'],
         'fxShadow' => ['auto', 'none', 'soft', 'hard', 'long', 'glow'],
         'fxPlate' => ['none', 'solid', 'glass'],
+        'cardBorder' => ['auto', 'accent', 'line', 'custom', 'none'],
     ];
 
     /** @var array<string, array{int, int}> whole-number settings => [min, max] */
@@ -54,6 +55,7 @@ class WebsiteTheme
         'radius' => self::RADIUS, 'h1' => self::H1,
         'fxStroke' => [0, 6], 'fxShadowStrength' => [0, 100], 'fxBevel' => [0, 10],
         'fxPlateOpacity' => [0, 100], 'fxSpacing' => [-4, 20],
+        'cardStripOpacity' => [0, 95], 'cardStripBlur' => [0, 20], 'cardBoxOpacity' => [0, 95], 'cardChipOpacity' => [0, 40],
     ];
 
     public const DEFAULTS = [
@@ -66,6 +68,8 @@ class WebsiteTheme
         'fxBevel' => 0, 'fxBevelColor' => '#7A2E00',
         'fxPlate' => 'none', 'fxPlateColor' => '#0A0E18', 'fxPlateOpacity' => 60,
         'fxSpacing' => 0,
+        'cardBorder' => 'auto', 'cardBorderColor' => '#FF7A1A',
+        'cardStripOpacity' => 45, 'cardStripBlur' => 8, 'cardBoxOpacity' => 35, 'cardChipOpacity' => 8,
     ];
 
     /** Built-in starting points shown in the admin panel. */
@@ -237,7 +241,7 @@ class WebsiteTheme
         $vars[] = "--tp-sans:'$body','Noto Sans Thai',system-ui,sans-serif";
         $vars[] = '--tp-radius:'.$theme['radius'].'px';
         $vars[] = '--tp-h1-size:'.$theme['h1'].'px';
-        foreach (self::effects($theme)['variables'] as $name => $value) {
+        foreach ([...self::effects($theme)['variables'], ...self::cards($theme)] as $name => $value) {
             $vars[] = "$name:$value";
         }
         $mobile = (int) round((int) $theme['h1'] * 0.7);
@@ -314,6 +318,34 @@ class WebsiteTheme
         }
 
         return ['attributes' => $attributes, 'variables' => $variables];
+    }
+
+    /**
+     * Vehicle card look, read by website.css and website-v2.css. The defaults give exactly the
+     * original hard-coded look. resources/js/lib/websiteTheme.ts mirrors this.
+     *
+     * @param  array<string, string|int>  $theme
+     * @return array<string, string>
+     */
+    public static function cards(array $theme): array
+    {
+        $theme = self::normalize($theme);
+        [$scooter, $car] = match ($theme['cardBorder']) {
+            'accent' => ['var(--tp-orange)', 'var(--tp-orange)'],
+            'line' => ['var(--tp-line)', 'var(--tp-line)'],
+            'custom' => [(string) $theme['cardBorderColor'], (string) $theme['cardBorderColor']],
+            'none' => ['transparent', 'transparent'],
+            default => ['var(--tp-line)', 'var(--tp-orange)'],
+        };
+
+        return [
+            '--tp-card-border-scooter' => $scooter,
+            '--tp-card-border-car' => $car,
+            '--tp-card-strip' => self::rgba('#060709', (int) $theme['cardStripOpacity']),
+            '--tp-card-strip-blur' => $theme['cardStripBlur'].'px',
+            '--tp-card-box' => self::rgba('#14161A', (int) $theme['cardBoxOpacity']),
+            '--tp-card-chip' => self::rgba('#FFFFFF', (int) $theme['cardChipOpacity']),
+        ];
     }
 
     /**
