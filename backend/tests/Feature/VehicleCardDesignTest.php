@@ -45,8 +45,14 @@ class VehicleCardDesignTest extends TestCase
             'pricePreview' => ['day' => ['average_daily' => 1500, 'currency' => 'THB', 'total_days' => 5], 'month' => ['final_total' => 26000, 'currency' => 'THB']],
         ]);
 
-        $this->assertSame('Honda HR-VRS', $full->evaluate('string(//h3)'));
-        $this->assertSame('RS', $full->evaluate('string(//h3/span[@class="car-card-trim"])'));
+        // The RS trim shows the owner's RS badge artwork; any other trim stays as text.
+        $this->assertSame('Honda HR-V', $full->evaluate('string(//h3)'));
+        $this->assertSame('RS', $full->evaluate('string(//h3/img[@class="car-card-trim-logo"]/@alt)'));
+        $this->assertSame('/website/images/v2/trim-rs.webp', $full->evaluate('string(//h3/img/@src)'));
+        $this->assertFileExists(public_path('website/images/v2/trim-rs.webp'));
+        $sport = $this->card(['brand' => 'Toyota', 'model' => 'Yaris', 'trim' => 'Sport']);
+        $this->assertSame('Sport', $sport->evaluate('string(//h3/span[@class="car-card-trim"])'));
+        $this->assertSame(0.0, $sport->evaluate('count(//h3/img)'));
         $this->assertSame('Midsize SUV · Automatic', $full->evaluate('string(//p[@class="car-card-sub"]/span)'));
         $this->assertSame('Hybrid', $full->evaluate('string(//b[@class="car-card-hybrid"])'));
         $this->assertSame('1.598 cc', $full->evaluate('string((//dl[@class="car-card-chips"]//dd)[2])'));
@@ -80,7 +86,8 @@ class VehicleCardDesignTest extends TestCase
 
         $this->assertStringContainsString('grid-template-columns: repeat(auto-fill, 430px);', $css);
         $this->assertStringContainsString('height: 227px;', $css);
-        $this->assertStringContainsString('@container (min-width: 440px)', $css);
+        $this->assertStringContainsString('@container (min-width: 500px)', $css);
+        $this->assertStringContainsString('grid-template-columns: repeat(3, minmax(0, 1fr));', $css);
         $this->assertStringContainsString('.catalog-mobile-grid {', $css);
     }
 

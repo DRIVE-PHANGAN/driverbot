@@ -68,11 +68,6 @@ const mainNavItems: NavItem[] = [
         href: '/settings/bot-texts',
         icon: Bot,
     },
-    {
-        title: 'Website design',
-        href: '/settings/website-design',
-        icon: Palette,
-    },
 ];
 const page = usePage();
 const { isMobile, setOpenMobile } = useSidebar();
@@ -106,8 +101,16 @@ const websiteCms = computed(
         (page.props.websiteCms as { can_manage?: boolean } | undefined)
             ?.can_manage === true,
 );
+// The public website's content and its look sit together under "Website".
 const websiteNav = computed<NavItem[]>(() => [
-    { title: ct('Website'), href: '/website/cards', icon: Globe },
+    ...(websiteCms.value
+        ? [{ title: ct('Website'), href: '/website/cards', icon: Globe }]
+        : []),
+    {
+        title: 'Website design',
+        href: '/settings/website-design',
+        icon: Palette,
+    },
 ]);
 </script>
 
@@ -129,7 +132,7 @@ const websiteNav = computed<NavItem[]>(() => [
         <SidebarContent id="app-sidebar-navigation">
             <NavMain :items="visibleNavItems" />
             <NavMain
-                v-if="canManage && websiteCms"
+                v-if="canManage"
                 :items="websiteNav"
                 :label="ct('Website')"
             />

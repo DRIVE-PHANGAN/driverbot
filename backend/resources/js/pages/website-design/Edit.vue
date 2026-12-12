@@ -4,6 +4,7 @@ import {
     Check,
     Copy,
     Monitor,
+    MousePointerClick,
     RotateCcw,
     Save,
     Smartphone,
@@ -176,7 +177,17 @@ const fxRows = computed<
 ]);
 
 type CardSlider =
-    'cardStripOpacity' | 'cardStripBlur' | 'cardBoxOpacity' | 'cardChipOpacity';
+    | 'cardStripOpacity'
+    | 'cardStripBlur'
+    | 'cardBoxOpacity'
+    | 'cardChipOpacity'
+    | 'cardImageSize'
+    | 'cardImageHeight'
+    | 'cardImageX'
+    | 'cardTitleSize'
+    | 'cardHoverStrength'
+    | 'cardBevel'
+    | 'panelShadow';
 
 const cardBorderLabels: Record<string, [string, string]> = {
     auto: [
@@ -193,8 +204,8 @@ const cardRows: { key: CardSlider; label: [string, string]; unit: string }[] = [
     {
         key: 'cardStripOpacity',
         label: [
-            'Scooter price strip darkness',
-            'Затемнение полосы с ценами у скутеров',
+            'Price strip darkness (scooters; car features and price bar)',
+            'Затемнение полосы с ценами (скутеры; у авто — полоса с удобствами и цены)',
         ],
         unit: '%',
     },
@@ -208,16 +219,72 @@ const cardRows: { key: CardSlider; label: [string, string]; unit: string }[] = [
     },
     {
         key: 'cardBoxOpacity',
-        label: ['Price boxes darkness', 'Затемнение плашек с ценами'],
+        label: [
+            'Price boxes darkness (cars and scooters)',
+            'Затемнение плашек с ценами (авто и скутеры)',
+        ],
         unit: '%',
     },
     {
         key: 'cardChipOpacity',
         label: [
-            'Scooter spec chips glass',
-            'Стекло плашек с характеристиками скутеров',
+            'Spec chips glass (year, engine and other chips)',
+            'Стекло плашек с характеристиками (год, двигатель и др.)',
         ],
         unit: '%',
+    },
+    {
+        key: 'cardImageSize',
+        label: [
+            'Vehicle picture size (cars and scooters)',
+            'Размер картинки транспорта (авто и скутеры)',
+        ],
+        unit: '%',
+    },
+    {
+        key: 'cardImageX',
+        label: [
+            'Picture position: left (−) / right (+)',
+            'Положение картинки: влево (−) / вправо (+)',
+        ],
+        unit: '%',
+    },
+    {
+        key: 'cardImageHeight',
+        label: ['Car picture height', 'Высота картинки у авто'],
+        unit: '%',
+    },
+    {
+        key: 'cardTitleSize',
+        label: [
+            'Card title size (cars and scooters)',
+            'Размер названия на карточке (авто и скутеры)',
+        ],
+        unit: '%',
+    },
+    {
+        key: 'cardHoverStrength',
+        label: [
+            'Hover effect strength (mouse on the card)',
+            'Сила эффекта при наведении мыши на карточку',
+        ],
+        unit: '%',
+    },
+    {
+        key: 'cardBevel',
+        label: [
+            'Bevel (3D edge) on cards and panels',
+            'Объём (3D-край) у карточек и панелей',
+        ],
+        unit: 'px',
+    },
+    {
+        key: 'panelShadow',
+        label: [
+            'Shadow under cards and panels (35 = as designed)',
+            'Тень под карточками и панелями (35 — как в дизайне)',
+        ],
+        unit: '',
     },
 ];
 
@@ -343,17 +410,157 @@ function sendTheme(): void {
         { type: PREVIEW_MESSAGE, theme: { ...form.theme } },
         props.previewOrigin,
     );
+    frame.value?.contentWindow?.postMessage(
+        { type: `${PREVIEW_MESSAGE}:pick`, on: picking.value },
+        props.previewOrigin,
+    );
+}
+
+// "Pick an element": a click in the preview opens the settings of that part of the page.
+const picking = ref(false);
+const picked = ref<string | null>(null);
+const pickSettings: Record<string, { label: [string, string]; ids: string[] }> =
+    {
+        cardTitle: {
+            label: ['Card title', 'Название на карточке'],
+            ids: [
+                'website-cardTitleSize',
+                'website-card-title-fx',
+                'website-font-display',
+            ],
+        },
+        cardImage: {
+            label: ['Vehicle picture', 'Картинка транспорта'],
+            ids: [
+                'website-cardImageSize',
+                'website-cardImageX',
+                'website-cardImageHeight',
+            ],
+        },
+        cardBox: {
+            label: ['Price box', 'Плашка с ценой'],
+            ids: ['website-cardBoxOpacity'],
+        },
+        cardChip: {
+            label: ['Spec chip', 'Плашка с характеристикой'],
+            ids: ['website-cardChipOpacity'],
+        },
+        cardStrip: {
+            label: ['Price strip', 'Полоса с ценами'],
+            ids: ['website-cardStripOpacity', 'website-cardStripBlur'],
+        },
+        button: {
+            label: ['Button', 'Кнопка'],
+            ids: [
+                'website-color-accent',
+                'website-color-accentHi',
+                'website-color-onAccent',
+            ],
+        },
+        card: {
+            label: ['Vehicle card', 'Карточка транспорта'],
+            ids: [
+                'website-card-border',
+                'website-card-hover',
+                'website-cardHoverStrength',
+                'website-cardBevel',
+                'website-panelShadow',
+                'website-radius',
+            ],
+        },
+        panel: {
+            label: ['Panel', 'Панель'],
+            ids: [
+                'website-cardBevel',
+                'website-panelShadow',
+                'website-radius',
+                'website-color-card',
+            ],
+        },
+        footer: {
+            label: ['Footer', 'Подвал'],
+            ids: ['website-footerSize'],
+        },
+        h1: {
+            label: ['Main heading', 'Главный заголовок'],
+            ids: ['website-h1', 'website-font-display', 'website-fx-scope'],
+        },
+        h2: {
+            label: ['Section heading', 'Заголовок раздела'],
+            ids: [
+                'website-h2Ratio',
+                'website-font-display',
+                'website-fx-scope',
+            ],
+        },
+        text: {
+            label: ['Text', 'Текст'],
+            ids: [
+                'website-font-body',
+                'website-color-text',
+                'website-color-soft',
+            ],
+        },
+    };
+
+function togglePicking(): void {
+    picking.value = !picking.value;
+    picked.value = null;
+    sendTheme();
+}
+
+function showPicked(target: string): void {
+    const settings = pickSettings[target];
+
+    if (!settings) {
+        return;
+    }
+
+    picked.value = target;
+    const boxes = settings.ids
+        .map((id) => document.getElementById(id))
+        .map(
+            (element) =>
+                element?.closest<HTMLElement>('.rounded-lg, .space-y-1') ??
+                element,
+        )
+        .filter(
+            (element): element is HTMLElement => element instanceof HTMLElement,
+        );
+
+    boxes[0]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    for (const box of boxes) {
+        box.classList.add('ring-2', 'ring-orange-500', 'ring-offset-2');
+        window.setTimeout(
+            () =>
+                box.classList.remove(
+                    'ring-2',
+                    'ring-orange-500',
+                    'ring-offset-2',
+                ),
+            2500,
+        );
+    }
 }
 
 function onMessage(event: MessageEvent): void {
-    const data = event.data as { type?: unknown } | null;
+    const data = event.data as { type?: unknown; target?: unknown } | null;
 
     if (
-        event.origin === props.previewOrigin &&
-        event.source === frame.value?.contentWindow &&
-        data?.type === `${PREVIEW_MESSAGE}:ready`
+        event.origin !== props.previewOrigin ||
+        event.source !== frame.value?.contentWindow
     ) {
+        return;
+    }
+
+    if (data?.type === `${PREVIEW_MESSAGE}:ready`) {
         sendTheme();
+    } else if (
+        data?.type === `${PREVIEW_MESSAGE}:picked` &&
+        typeof data.target === 'string'
+    ) {
+        showPicked(data.target);
     }
 }
 
@@ -688,6 +895,41 @@ const chip =
                         step="2"
                     />
                 </div>
+                <div class="space-y-1">
+                    <Label for="website-h2Ratio"
+                        >{{
+                            tr(
+                                'Section heading size (share of the main heading)',
+                                'Размер заголовков разделов (доля от главного)',
+                            )
+                        }}: {{ form.theme.h2Ratio }}%</Label
+                    >
+                    <input
+                        id="website-h2Ratio"
+                        v-model.number="form.theme.h2Ratio"
+                        type="range"
+                        class="w-full accent-orange-500"
+                        :min="RANGES.h2Ratio[0]"
+                        :max="RANGES.h2Ratio[1]"
+                        step="1"
+                    />
+                </div>
+                <div class="space-y-1">
+                    <Label for="website-footerSize"
+                        >{{
+                            tr('Footer text size', 'Размер текста в подвале')
+                        }}: {{ form.theme.footerSize }}%</Label
+                    >
+                    <input
+                        id="website-footerSize"
+                        v-model.number="form.theme.footerSize"
+                        type="range"
+                        class="w-full accent-orange-500"
+                        :min="RANGES.footerSize[0]"
+                        :max="RANGES.footerSize[1]"
+                        step="5"
+                    />
+                </div>
             </fieldset>
 
             <fieldset class="space-y-3" data-vehicle-cards>
@@ -751,6 +993,67 @@ const chip =
                         </option>
                     </select>
                 </div>
+                <div class="space-y-1 rounded-lg border p-3">
+                    <Label for="website-card-title-fx" class="text-sm">{{
+                        tr(
+                            'Effects on card titles',
+                            'Эффекты на названиях карточек',
+                        )
+                    }}</Label>
+                    <select
+                        id="website-card-title-fx"
+                        v-model="form.theme.cardTitleFx"
+                        class="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                    >
+                        <option value="off">
+                            {{ tr('Off', 'Выключены') }}
+                        </option>
+                        <option value="on">
+                            {{
+                                tr(
+                                    'Same stroke, shadow, bevel and spacing as headings',
+                                    'Та же обводка, тень, объём и разрядка, что у заголовков',
+                                )
+                            }}
+                        </option>
+                    </select>
+                    <p class="text-xs text-muted-foreground">
+                        {{
+                            tr(
+                                'The effects themselves are set below in "Heading effects".',
+                                'Сами эффекты настраиваются ниже, в «Эффекты заголовков».',
+                            )
+                        }}
+                    </p>
+                </div>
+                <div class="space-y-1 rounded-lg border p-3">
+                    <Label for="website-card-hover" class="text-sm">{{
+                        tr('Hover effect', 'Эффект при наведении')
+                    }}</Label>
+                    <select
+                        id="website-card-hover"
+                        v-model="form.theme.cardHover"
+                        class="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                    >
+                        <option value="none">{{ tr('None', 'Нет') }}</option>
+                        <option value="bright">
+                            {{
+                                tr(
+                                    'Brighter, more contrast picture',
+                                    'Картинка ярче и контрастнее',
+                                )
+                            }}
+                        </option>
+                        <option value="shine">
+                            {{
+                                tr(
+                                    'Brighter picture and a light sweep',
+                                    'Ярче и пробегающий блик',
+                                )
+                            }}
+                        </option>
+                    </select>
+                </div>
                 <div
                     v-for="row in cardRows"
                     :key="row.key"
@@ -774,6 +1077,8 @@ const chip =
                     v-for="key in [
                         'cardBorder',
                         'cardBorderColor',
+                        'cardTitleFx',
+                        'cardHover',
                         ...cardRows.map((row) => row.key),
                     ]"
                     :key="`error-${key}`"
@@ -984,6 +1289,19 @@ const chip =
                     :aria-label="tr('Screen', 'Экран')"
                 >
                     <Button
+                        v-if="previewOrigin"
+                        type="button"
+                        size="sm"
+                        class="min-h-11"
+                        :variant="picking ? 'default' : 'outline'"
+                        :aria-pressed="picking"
+                        data-preview-pick
+                        @click="togglePicking"
+                        ><MousePointerClick aria-hidden="true" />{{
+                            tr('Pick an element', 'Выбрать элемент')
+                        }}</Button
+                    >
+                    <Button
                         type="button"
                         size="sm"
                         class="min-h-11"
@@ -1009,6 +1327,20 @@ const chip =
                     /></Button>
                 </div>
             </div>
+            <p
+                v-if="picking"
+                class="rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-sm text-orange-900 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-100"
+                role="status"
+            >
+                {{
+                    picked
+                        ? `${tr('Selected', 'Выбрано')}: ${tr(...pickSettings[picked].label)} — ${tr('its settings are highlighted on the left.', 'его настройки подсвечены слева.')}`
+                        : tr(
+                              'Click any part of the preview to open its settings. Links do not open while this is on.',
+                              'Нажмите на любую часть превью — откроются её настройки. Пока режим включён, ссылки не открываются.',
+                          )
+                }}
+            </p>
             <div
                 v-if="previewUrl"
                 class="flex min-h-0 flex-1 justify-center overflow-hidden rounded-lg border bg-muted"

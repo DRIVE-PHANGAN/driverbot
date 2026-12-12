@@ -31,13 +31,17 @@ class WebsiteTheme
     public const DISPLAY_FONTS = [
         'Anton' => 400, 'Oswald' => 700, 'Russo One' => 400, 'Unbounded' => 800,
         'Montserrat' => 800, 'Rubik' => 800, 'Playfair Display' => 800, 'Manrope' => 800,
+        // All of these also have Cyrillic letters for the Russian and Ukrainian pages.
+        'Exo 2' => 800, 'Roboto Condensed' => 800, 'Rubik Mono One' => 400, 'Yanone Kaffeesatz' => 700,
+        'Comfortaa' => 700, 'Play' => 700, 'Lobster' => 400, 'Pacifico' => 400,
     ];
 
-    public const BODY_FONTS = ['Manrope', 'Inter', 'Montserrat', 'Rubik', 'Nunito Sans', 'Golos Text', 'Onest', 'Roboto'];
+    public const BODY_FONTS = ['Manrope', 'Inter', 'Montserrat', 'Rubik', 'Nunito Sans', 'Golos Text', 'Onest', 'Roboto',
+        'Open Sans', 'PT Sans', 'Fira Sans', 'Exo 2', 'IBM Plex Sans', 'Noto Sans', 'Ubuntu', 'Comfortaa'];
 
-    public const RADIUS = [0, 36];
+    public const RADIUS = [0, 48];
 
-    public const H1 = [44, 104];
+    public const H1 = [32, 140];
 
     /** Heading effect colours (not page colours, so they get no --tp-* variable of their own). */
     public const FX_COLORS = ['fxStrokeColor', 'fxShadowColor', 'fxBevelColor', 'fxPlateColor', 'cardBorderColor'];
@@ -48,14 +52,18 @@ class WebsiteTheme
         'fxShadow' => ['auto', 'none', 'soft', 'hard', 'long', 'glow'],
         'fxPlate' => ['none', 'solid', 'glass'],
         'cardBorder' => ['auto', 'accent', 'line', 'custom', 'none'],
+        'cardTitleFx' => ['off', 'on'],
+        'cardHover' => ['none', 'bright', 'shine'],
     ];
 
     /** @var array<string, array{int, int}> whole-number settings => [min, max] */
     public const RANGES = [
         'radius' => self::RADIUS, 'h1' => self::H1,
-        'fxStroke' => [0, 6], 'fxShadowStrength' => [0, 100], 'fxBevel' => [0, 10],
-        'fxPlateOpacity' => [0, 100], 'fxSpacing' => [-4, 20],
-        'cardStripOpacity' => [0, 95], 'cardStripBlur' => [0, 20], 'cardBoxOpacity' => [0, 95], 'cardChipOpacity' => [0, 40],
+        'fxStroke' => [0, 12], 'fxShadowStrength' => [0, 100], 'fxBevel' => [0, 20],
+        'fxPlateOpacity' => [0, 100], 'fxSpacing' => [-10, 40],
+        'cardStripOpacity' => [0, 100], 'cardStripBlur' => [0, 30], 'cardBoxOpacity' => [0, 100], 'cardChipOpacity' => [0, 100],
+        'cardImageSize' => [50, 200], 'cardImageHeight' => [50, 200], 'cardTitleSize' => [50, 250], 'cardImageX' => [-40, 40], 'cardHoverStrength' => [0, 100],
+        'cardBevel' => [0, 20], 'panelShadow' => [0, 150], 'h2Ratio' => [30, 100], 'footerSize' => [70, 200],
     ];
 
     public const DEFAULTS = [
@@ -70,6 +78,8 @@ class WebsiteTheme
         'fxSpacing' => 0,
         'cardBorder' => 'auto', 'cardBorderColor' => '#FF7A1A',
         'cardStripOpacity' => 45, 'cardStripBlur' => 8, 'cardBoxOpacity' => 35, 'cardChipOpacity' => 8,
+        'cardTitleFx' => 'off', 'cardImageSize' => 100, 'cardImageHeight' => 100, 'cardTitleSize' => 100, 'cardImageX' => 0, 'cardHover' => 'bright', 'cardHoverStrength' => 50,
+        'cardBevel' => 0, 'panelShadow' => 35, 'h2Ratio' => 64, 'footerSize' => 100,
     ];
 
     /** Built-in starting points shown in the admin panel. */
@@ -241,6 +251,8 @@ class WebsiteTheme
         $vars[] = "--tp-sans:'$body','Noto Sans Thai',system-ui,sans-serif";
         $vars[] = '--tp-radius:'.$theme['radius'].'px';
         $vars[] = '--tp-h1-size:'.$theme['h1'].'px';
+        $vars[] = '--tp-h2-ratio:'.((int) $theme['h2Ratio'] / 100);
+        $vars[] = '--tp-footer-scale:'.((int) $theme['footerSize'] / 100);
         foreach ([...self::effects($theme)['variables'], ...self::cards($theme)] as $name => $value) {
             $vars[] = "$name:$value";
         }
@@ -260,6 +272,10 @@ class WebsiteTheme
     {
         $theme = self::normalize($theme);
         $attributes = ['data-fx-scope' => (string) $theme['fxScope']];
+        // Card titles (cars and scooters) take the same stroke, shadow, bevel and spacing when asked.
+        if ($theme['cardTitleFx'] === 'on') {
+            $attributes['data-fx-cards'] = '';
+        }
         $variables = [];
 
         $stroke = (int) $theme['fxStroke'];
@@ -311,6 +327,28 @@ class WebsiteTheme
             $variables['--tp-fx-plate'] = self::rgba((string) $theme['fxPlateColor'], (int) $theme['fxPlateOpacity']);
         }
 
+        // Vehicle card hover: brighter, more contrasted picture, and for "shine" a light sweep.
+        if ($theme['cardHover'] !== 'none') {
+            $hover = (int) $theme['cardHoverStrength'];
+            $attributes['data-card-hover'] = (string) $theme['cardHover'];
+            $variables['--tp-hover-bright'] = (string) ((100 + (int) round($hover * 0.4)) / 100);
+            $variables['--tp-hover-contrast'] = (string) ((100 + (int) round($hover * 0.2)) / 100);
+            $variables['--tp-hover-shine'] = self::rgba('#FFFFFF', (int) round($hover * 0.4));
+        }
+
+        // Bevel and shadow of vehicle cards and page panels. The defaults (no bevel, shadow 35)
+        // keep the designed look, so nothing is printed for them.
+        $bevel = (int) $theme['cardBevel'];
+        $panelShadow = (int) $theme['panelShadow'];
+        if ($bevel > 0 || $panelShadow !== 35) {
+            $attributes['data-panel-fx'] = '';
+            $blur = (int) round($bevel * 1.5);
+            $variables['--tp-panel-bevel'] = $bevel === 0 ? 'inset 0 0 0 transparent'
+                : "inset 0 {$bevel}px {$blur}px ".self::rgba('#FFFFFF', 4 + (int) round($bevel * 1.2)).", inset 0 -{$bevel}px {$blur}px ".self::rgba('#000000', 15 + $bevel * 4);
+            $variables['--tp-panel-shadow'] = $panelShadow === 0 ? '0 0 0 transparent'
+                : '0 '.(int) round($panelShadow / 2)."px {$panelShadow}px ".self::rgba('#000000', min(90, $panelShadow));
+        }
+
         $spacing = (int) $theme['fxSpacing'];
         if ($spacing !== 0) {
             $attributes['data-fx-spacing'] = '';
@@ -345,6 +383,11 @@ class WebsiteTheme
             '--tp-card-strip-blur' => $theme['cardStripBlur'].'px',
             '--tp-card-box' => self::rgba('#14161A', (int) $theme['cardBoxOpacity']),
             '--tp-card-chip' => self::rgba('#FFFFFF', (int) $theme['cardChipOpacity']),
+            '--tp-card-img-scale' => (string) ((int) $theme['cardImageSize'] / 100),
+            '--tp-card-img-height' => (string) ((int) $theme['cardImageHeight'] / 100),
+            '--tp-card-title-scale' => (string) ((int) $theme['cardTitleSize'] / 100),
+            '--tp-card-img-x' => (int) $theme['cardImageX'].'%',
+            '--tp-card-img-fill' => (string) ((100 + 2 * abs((int) $theme['cardImageX'])) / 100),
         ];
     }
 

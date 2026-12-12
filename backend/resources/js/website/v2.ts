@@ -357,7 +357,11 @@ function setupThemePreview(): void {
         const root = document.documentElement;
 
         for (const name of root.getAttributeNames()) {
-            if (name.startsWith('data-fx-')) {
+            if (
+                name.startsWith('data-fx-') ||
+                name === 'data-panel-fx' ||
+                name === 'data-card-hover'
+            ) {
                 root.removeAttribute(name);
             }
         }
@@ -402,6 +406,7 @@ function setupThemePreview(): void {
         apply();
     });
     mobile.addEventListener('change', apply);
+    setupPreviewPicker(origin);
     // Keep the next pages inside the preview frame too.
     document.addEventListener('click', (event) => {
         const link = (
@@ -419,6 +424,124 @@ function setupThemePreview(): void {
     window.parent.postMessage(
         { type: `${PREVIEW_MESSAGE}:ready`, path: window.location.pathname },
         origin,
+    );
+}
+
+/** Parts of the page the admin can click in the preview, most specific first. */
+const PICK_TARGETS: [selector: string, target: string][] = [
+    [
+        '.car-card-head h3, .vehicle-grid-scooters .vehicle-card-heading h3',
+        'cardTitle',
+    ],
+    ['.car-card-price, .vehicle-grid-scooters .preview-rates > div', 'cardBox'],
+    [
+        '.car-card-chips > div, .vehicle-grid-scooters .card-specs > div',
+        'cardChip',
+    ],
+    ['.car-card-button, .v2-btn, .button', 'button'],
+    [
+        '.car-card-features, .car-card-offer, .vehicle-grid-scooters .card-offer',
+        'cardStrip',
+    ],
+    ['.car-card-image, .vehicle-grid-scooters .vehicle-visual', 'cardImage'],
+    ['.car-card-v2, .source-catalog-card', 'card'],
+    [
+        '.v2-tc-card, .v2-tc-builder, .v2-tc-place, .v2-ride, .v2-tp-item, .v2-tp-cta-card',
+        'panel',
+    ],
+    ['.v2-ftr-bar', 'footer'],
+    ['.v2-h1, .v2-tp-h1, h1', 'h1'],
+    ['.v2-h2, .v2-reviews-band h2, h2', 'h2'],
+    ['body', 'text'],
+];
+
+function pickTarget(
+    element: Element | null,
+): { element: Element; target: string } | null {
+    for (const [selector, target] of PICK_TARGETS) {
+        const match = element?.closest(selector);
+
+        if (match) {
+            return { element: match, target };
+        }
+    }
+
+    return null;
+}
+
+/**
+ * "Pick an element" in the admin design editor: while it is on, a click in the preview does
+ * not follow links but tells the editor which part was clicked, so it can open its settings.
+ */
+function setupPreviewPicker(origin: string): void {
+    let picking = false;
+    const outline = document.createElement('div');
+    outline.setAttribute('aria-hidden', 'true');
+    outline.style.cssText =
+        'position:fixed;z-index:2147483647;pointer-events:none;display:none;border:2px dashed #ff7a1a;border-radius:8px;box-shadow:0 0 0 9999px rgb(0 0 0 / 15%)';
+    document.body.append(outline);
+    const hide = () => {
+        outline.style.display = 'none';
+    };
+
+    window.addEventListener('message', (event) => {
+        const data = event.data as { type?: unknown; on?: unknown } | null;
+
+        if (
+            event.origin === origin &&
+            event.source === window.parent &&
+            data?.type === `${PREVIEW_MESSAGE}:pick`
+        ) {
+            picking = data.on === true;
+            document.documentElement.style.cursor = picking ? 'crosshair' : '';
+
+            if (!picking) {
+                hide();
+            }
+        }
+    });
+    document.addEventListener('mousemove', (event) => {
+        const picked = picking
+            ? pickTarget(event.target as Element | null)
+            : null;
+
+        if (!picked || picked.target === 'text') {
+            hide();
+
+            return;
+        }
+
+        const box = picked.element.getBoundingClientRect();
+        Object.assign(outline.style, {
+            display: 'block',
+            left: `${box.left - 3}px`,
+            top: `${box.top - 3}px`,
+            width: `${box.width + 6}px`,
+            height: `${box.height + 6}px`,
+        });
+    });
+    document.addEventListener(
+        'click',
+        (event) => {
+            if (!picking) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+            const picked = pickTarget(event.target as Element | null);
+
+            if (picked) {
+                window.parent.postMessage(
+                    {
+                        type: `${PREVIEW_MESSAGE}:picked`,
+                        target: picked.target,
+                    },
+                    origin,
+                );
+            }
+        },
+        true,
     );
 }
 
