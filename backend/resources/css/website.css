@@ -3809,13 +3809,33 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
     top: calc(-17.44cqw + max(0px, 50% - 130px));
     mask-image: linear-gradient(transparent, #000 24px);
 }
-.vehicle-grid-scooters .source-catalog-card .card-offer {
+/* Dark glass backing; both prices and the button share one width and height. */
+.vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-offer {
     position: relative;
-    background: linear-gradient(transparent, rgb(8 9 11 / 35%));
+    margin: 0 4px 4px;
+    padding: 6px;
+    border: 1px solid rgb(255 255 255 / 8%);
+    border-radius: 10px;
+    background: rgb(6 7 9 / 45%);
+    backdrop-filter: blur(8px);
 }
-.vehicle-grid-scooters .source-catalog-card .card-offer .preview-rates > div {
+.vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-rate-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 6px;
+}
+.vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-offer .preview-rates {
+    display: contents;
+}
+.vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-offer .preview-rates > div,
+.vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-rate-row > .button {
+    box-sizing: border-box;
+    height: 36px;
+    min-height: 36px;
+    border-radius: 10px;
+}
+.vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-offer .preview-rates > div {
     background: rgb(20 22 26 / 35%);
-    backdrop-filter: blur(6px);
 }
 .source-catalog-card .card-rate-row,
 .vehicle-grid-scooters .source-catalog-card .card-rate-row {
