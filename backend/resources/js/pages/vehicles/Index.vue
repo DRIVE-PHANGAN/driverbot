@@ -860,71 +860,60 @@ function reloadFleet(): void {
 </template>
 
 <style scoped>
-/* Fleet icon hover: the black tile grows to the left (away from the name), the bike lights up and a highlight sweeps across once. */
+/* Fleet icon hover: the black tile grows to the left (away from the name) and the bike
+   lights up with a soft, warm, matte glow, like a lamp behind it, with a warm outline. */
 .fleet-icon {
     transform-origin: right center;
     transition:
-        scale 220ms ease-out,
-        box-shadow 220ms ease-out;
+        scale 260ms ease-out,
+        box-shadow 260ms ease-out,
+        border-color 260ms ease-out;
 }
 
-.fleet-icon img {
-    transition: filter 220ms ease-out;
-}
-
-.fleet-icon::after {
+.fleet-icon::before {
     content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(
-        110deg,
-        transparent 35%,
-        rgb(255 255 255 / 0.7) 50%,
-        transparent 65%
+    background: radial-gradient(
+        ellipse 70% 65% at 50% 55%,
+        rgb(255 168 76 / 0.34),
+        rgb(255 140 50 / 0.12) 55%,
+        transparent 80%
     );
-    background-size: 250% 100%;
-    background-position: 130% 0;
     opacity: 0;
+    transition: opacity 260ms ease-out;
+}
+
+.fleet-icon img {
+    position: relative;
+    transition: filter 260ms ease-out;
 }
 
 .fleet-icon:hover {
     z-index: 20;
     scale: 1.5;
+    border-color: rgb(255 176 96 / 0.85);
     box-shadow:
-        0 0 0 1px rgb(255 255 255 / 0.35),
-        0 0 28px 4px rgb(255 255 255 / 0.28),
+        0 0 0 1px rgb(255 176 96 / 0.55),
+        0 0 22px 3px rgb(255 150 60 / 0.38),
         0 18px 40px rgb(0 0 0 / 0.8);
 }
 
+.fleet-icon:hover::before {
+    opacity: 1;
+}
+
 .fleet-icon:hover img {
-    filter: brightness(1.6) contrast(1.3) saturate(1.25)
-        drop-shadow(0 0 8px rgb(255 255 255 / 0.55));
-}
-
-.fleet-icon:hover::after {
-    animation: fleet-icon-shine 750ms ease-out 1;
-}
-
-@keyframes fleet-icon-shine {
-    0% {
-        background-position: 130% 0;
-        opacity: 1;
-    }
-    100% {
-        background-position: -30% 0;
-        opacity: 1;
-    }
+    filter: brightness(1.45) contrast(1.12) saturate(1.15)
+        drop-shadow(0 0 10px rgb(255 170 80 / 0.55));
 }
 
 @media (prefers-reduced-motion: reduce) {
     .fleet-icon,
+    .fleet-icon::before,
     .fleet-icon img {
         transition: none;
-    }
-
-    .fleet-icon:hover::after {
-        animation: none;
     }
 }
 </style>
