@@ -596,15 +596,19 @@ function formError(errors: object, key: string): string | undefined {
                                         tabindex="-1"
                                         aria-hidden="true"
                                     >
-                                        <img
-                                            :src="booking.vehicle.icon_url"
-                                            alt=""
-                                            loading="lazy"
-                                            width="126"
-                                            height="84"
-                                            class="h-21 w-32 rounded-md bg-black object-contain"
-                                            data-booking-vehicle-icon
-                                        />
+                                        <span
+                                            class="vehicle-icon-glow vehicle-icon-glow--grow-right relative grid h-21 w-32 place-items-center overflow-hidden rounded-md border bg-black"
+                                        >
+                                            <img
+                                                :src="booking.vehicle.icon_url"
+                                                alt=""
+                                                loading="lazy"
+                                                width="126"
+                                                height="84"
+                                                class="h-full w-full object-contain"
+                                                data-booking-vehicle-icon
+                                            />
+                                        </span>
                                     </Link>
                                 </td>
                                 <td class="px-4 py-3">
@@ -844,16 +848,20 @@ function formError(errors: object, key: string): string | undefined {
                             class="block px-4 py-4 hover:bg-muted/30"
                         >
                             <div class="flex items-start justify-between gap-3">
-                                <img
+                                <span
                                     v-if="booking.vehicle.icon_url"
-                                    :src="booking.vehicle.icon_url"
-                                    alt=""
-                                    loading="lazy"
-                                    width="108"
-                                    height="72"
-                                    class="h-18 w-27 shrink-0 rounded-md bg-black object-contain"
-                                    data-booking-vehicle-icon
-                                />
+                                    class="vehicle-icon-glow vehicle-icon-glow--grow-right relative grid h-18 w-27 shrink-0 place-items-center overflow-hidden rounded-md border bg-black"
+                                >
+                                    <img
+                                        :src="booking.vehicle.icon_url"
+                                        alt=""
+                                        loading="lazy"
+                                        width="108"
+                                        height="72"
+                                        class="h-full w-full object-contain"
+                                        data-booking-vehicle-icon
+                                    />
+                                </span>
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate font-medium">
                                         {{ booking.customer.name }}

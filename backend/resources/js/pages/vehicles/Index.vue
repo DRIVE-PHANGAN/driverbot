@@ -586,7 +586,7 @@ function reloadFleet(): void {
                                     <td v-else class="px-4 py-3 lg:px-6">
                                         <div class="flex items-center gap-3">
                                             <div
-                                                class="fleet-icon relative grid h-18 w-24 shrink-0 place-items-center overflow-hidden rounded-md border bg-black"
+                                                class="vehicle-icon-glow relative grid h-18 w-24 shrink-0 place-items-center overflow-hidden rounded-md border bg-black"
                                             >
                                                 <img
                                                     v-if="vehicle.icon_url"
@@ -762,7 +762,7 @@ function reloadFleet(): void {
                         />
                         <div
                             v-if="!editMode"
-                            class="fleet-icon relative grid h-21 w-30 shrink-0 place-items-center overflow-hidden rounded-md border bg-black"
+                            class="vehicle-icon-glow relative grid h-21 w-30 shrink-0 place-items-center overflow-hidden rounded-md border bg-black"
                         >
                             <img
                                 v-if="vehicle.icon_url"
@@ -858,62 +858,3 @@ function reloadFleet(): void {
         </section>
     </div>
 </template>
-
-<style scoped>
-/* Fleet icon hover: the black tile grows to the left (away from the name) and the bike
-   lights up with a soft, warm, matte glow, like a lamp behind it, with a warm outline. */
-.fleet-icon {
-    transform-origin: right center;
-    transition:
-        scale 260ms ease-out,
-        box-shadow 260ms ease-out,
-        border-color 260ms ease-out;
-}
-
-.fleet-icon::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(
-        ellipse 70% 65% at 50% 55%,
-        rgb(255 168 76 / 0.34),
-        rgb(255 140 50 / 0.12) 55%,
-        transparent 80%
-    );
-    opacity: 0;
-    transition: opacity 260ms ease-out;
-}
-
-.fleet-icon img {
-    position: relative;
-    transition: filter 260ms ease-out;
-}
-
-.fleet-icon:hover {
-    z-index: 20;
-    scale: 1.5;
-    border-color: rgb(255 176 96 / 0.85);
-    box-shadow:
-        0 0 0 1px rgb(255 176 96 / 0.55),
-        0 0 22px 3px rgb(255 150 60 / 0.38),
-        0 18px 40px rgb(0 0 0 / 0.8);
-}
-
-.fleet-icon:hover::before {
-    opacity: 1;
-}
-
-.fleet-icon:hover img {
-    filter: brightness(1.45) contrast(1.12) saturate(1.15)
-        drop-shadow(0 0 10px rgb(255 170 80 / 0.55));
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .fleet-icon,
-    .fleet-icon::before,
-    .fleet-icon img {
-        transition: none;
-    }
-}
-</style>
