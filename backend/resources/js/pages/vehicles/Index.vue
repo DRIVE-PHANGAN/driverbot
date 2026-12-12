@@ -4,8 +4,10 @@ import {
     Bike,
     CircleOff,
     Eye,
+    GripVertical,
     Image,
     Pencil,
+    PencilLine,
     Plus,
     RotateCcw,
     Search,
@@ -13,17 +15,24 @@ import {
     Tags,
     TriangleAlert,
 } from '@lucide/vue';
-import { reactive } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useMediaQuery } from '@vueuse/core';
 import AdminPagination from '@/components/AdminPagination.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import VehicleLifecycleActions from '@/components/vehicles/VehicleLifecycleActions.vue';
 import FleetPrices from '@/components/vehicles/FleetPrices.vue';
+import FleetRowEditor from '@/components/vehicles/FleetRowEditor.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useLocale } from '@/composables/useLocale';
+import { adminRequest } from '@/lib/adminRequest';
 import { formatDateTime } from '@/lib/bookings';
-import type { CategoryOption, PaginatedVehicles } from '@/types';
+import type {
+    CategoryOption,
+    PaginatedVehicles,
+    PresetOption,
+    VehicleListItem,
+} from '@/types';
 
 type Filters = {
     tab: 'fleet' | 'archive';
@@ -49,6 +58,7 @@ const props = defineProps<{
     options: {
         types: string[];
         categories: CategoryOption[];
+        pricing_presets: PresetOption[];
     };
 }>();
 
@@ -98,6 +108,109 @@ function resetFilters(): void {
     });
     applyFilters();
 }
+
+const editMode = ref(false);
+const order = ref<number[]>(props.vehicles.data.map((vehicle) => vehicle.id));
+const armed = ref<number | null>(null);
+const draggingId = ref<number | null>(null);
+const savingOrder = ref(false);
+const orderMessage = ref('');
+const orderError = ref('');
+const rows = computed<VehicleListItem[]>(() =>
+    order.value
+        .map((id) => props.vehicles.data.find((vehicle) => vehicle.id === id))
+        .filter((vehicle): vehicle is VehicleListItem => vehicle !== undefined),
+);
+
+watch(
+    () => props.vehicles.data,
+    (vehicles) => {
+        order.value = vehicles.map((vehicle) => vehicle.id);
+    },
+);
+
+function serverOrder(): string {
+    return props.vehicles.data.map((vehicle) => vehicle.id).join(',');
+}
+
+function onDragStart(event: DragEvent, id: number): void {
+    draggingId.value = id;
+
+    if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', String(id));
+    }
+}
+
+function onDragOver(event: DragEvent, targetId: number): void {
+    const moving = draggingId.value;
+
+    if (moving === null) {
+        return;
+    }
+
+    event.preventDefault();
+
+    if (moving === targetId) {
+        return;
+    }
+
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const after = event.clientY > box.top + box.height / 2;
+    const next = order.value.filter((id) => id !== moving);
+    next.splice(next.indexOf(targetId) + (after ? 1 : 0), 0, moving);
+
+    if (next.join(',') !== order.value.join(',')) {
+        order.value = next;
+    }
+}
+
+function onDragEnd(): void {
+    draggingId.value = null;
+    armed.value = null;
+
+    if (order.value.join(',') !== serverOrder()) {
+        void saveOrder();
+    }
+}
+
+function moveBy(id: number, step: number): void {
+    const index = order.value.indexOf(id);
+    const target = index + step;
+
+    if (savingOrder.value || target < 0 || target >= order.value.length) {
+        return;
+    }
+
+    const next = [...order.value];
+    [next[index], next[target]] = [next[target], next[index]];
+    order.value = next;
+    void saveOrder();
+}
+
+async function saveOrder(): Promise<void> {
+    savingOrder.value = true;
+    orderError.value = '';
+    orderMessage.value = '';
+
+    try {
+        await adminRequest('/vehicles/order', 'PATCH', { ids: order.value });
+        orderMessage.value = t('Order saved.');
+        router.reload({ only: ['vehicles'] });
+    } catch (cause) {
+        order.value = props.vehicles.data.map((vehicle) => vehicle.id);
+        orderError.value =
+            cause instanceof Error && cause.message
+                ? cause.message
+                : t('Unable to save the order.');
+    } finally {
+        savingOrder.value = false;
+    }
+}
+
+function reloadFleet(): void {
+    router.reload({ only: ['vehicles', 'summary'] });
+}
 </script>
 
 <template>
@@ -113,6 +226,17 @@ function resetFilters(): void {
                 <h1 class="text-2xl font-semibold">{{ t('Fleet') }}</h1>
             </div>
             <div class="flex flex-wrap gap-2">
+                <Button
+                    v-if="filters.tab === 'fleet'"
+                    type="button"
+                    :variant="editMode ? 'default' : 'outline'"
+                    :aria-pressed="editMode"
+                    data-fleet-edit-mode
+                    @click="editMode = !editMode"
+                    ><PencilLine />{{
+                        editMode ? t('Finish editing') : t('Edit mode')
+                    }}</Button
+                >
                 <Button as-child variant="outline">
                     <Link href="/categories"
                         ><Tags />{{ t('Categories') }}</Link
@@ -337,16 +461,49 @@ function resetFilters(): void {
                 />
             </template>
             <template v-else>
+                <div
+                    class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2 text-xs text-muted-foreground sm:px-6 lg:px-8"
+                >
+                    <span class="hidden md:inline">{{
+                        t(
+                            'Drag a row by its handle to change the order. The same order is used in the bot, on the website and in the booking form.',
+                        )
+                    }}</span>
+                    <span v-if="savingOrder">{{ t('Saving…') }}</span>
+                    <span
+                        v-else-if="orderError"
+                        role="alert"
+                        class="text-destructive"
+                        >{{ orderError }}</span
+                    >
+                    <span
+                        v-else-if="orderMessage"
+                        role="status"
+                        class="text-emerald-600"
+                        >{{ orderMessage }}</span
+                    >
+                </div>
                 <div class="hidden overflow-x-auto md:block">
                     <table class="w-full min-w-[980px] text-sm">
                         <thead
                             class="border-b bg-muted/35 text-left text-xs text-muted-foreground"
                         >
                             <tr>
-                                <th class="px-4 py-3 font-medium lg:px-6">
+                                <th class="w-8 py-3 pl-2">
+                                    <span class="sr-only">{{
+                                        t('Order')
+                                    }}</span>
+                                </th>
+                                <th
+                                    class="px-4 py-3 font-medium lg:px-6"
+                                    :colspan="editMode ? 2 : 1"
+                                >
                                     {{ t('Vehicle') }}
                                 </th>
-                                <th class="px-4 py-3 font-medium">
+                                <th
+                                    v-if="!editMode"
+                                    class="px-4 py-3 font-medium"
+                                >
                                     {{ t('Category') }}
                                 </th>
                                 <th class="px-4 py-3 font-medium">
@@ -369,11 +526,61 @@ function resetFilters(): void {
                             </tr>
                         </thead>
                         <tbody class="divide-y">
-                            <template
-                                v-for="vehicle in vehicles.data"
-                                :key="vehicle.id"
-                                ><tr class="hover:bg-muted/25">
-                                    <td class="px-4 py-3 lg:px-6">
+                            <template v-for="vehicle in rows" :key="vehicle.id"
+                                ><tr
+                                    class="hover:bg-muted/25"
+                                    :class="{
+                                        'bg-primary/5 opacity-60':
+                                            draggingId === vehicle.id,
+                                    }"
+                                    :draggable="armed === vehicle.id"
+                                    :data-fleet-row="vehicle.id"
+                                    @dragstart="onDragStart($event, vehicle.id)"
+                                    @dragover="onDragOver($event, vehicle.id)"
+                                    @drop.prevent
+                                    @dragend="onDragEnd"
+                                >
+                                    <td class="py-3 pl-2 align-middle">
+                                        <button
+                                            type="button"
+                                            class="grid size-7 cursor-grab place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground active:cursor-grabbing disabled:opacity-40"
+                                            :title="
+                                                t(
+                                                    'Drag to reorder. Arrow keys move one place.',
+                                                )
+                                            "
+                                            :aria-label="
+                                                t('Move :name', {
+                                                    name: vehicle.name,
+                                                })
+                                            "
+                                            :disabled="savingOrder"
+                                            data-fleet-drag-handle
+                                            @pointerdown="armed = vehicle.id"
+                                            @pointerup="armed = null"
+                                            @keydown.up.prevent="
+                                                moveBy(vehicle.id, -1)
+                                            "
+                                            @keydown.down.prevent="
+                                                moveBy(vehicle.id, 1)
+                                            "
+                                        >
+                                            <GripVertical class="size-4" />
+                                        </button>
+                                    </td>
+                                    <td
+                                        v-if="editMode"
+                                        colspan="2"
+                                        class="px-4 py-3 lg:px-6"
+                                    >
+                                        <FleetRowEditor
+                                            :vehicle="vehicle"
+                                            :categories="options.categories"
+                                            :presets="options.pricing_presets"
+                                            @saved="reloadFleet"
+                                        />
+                                    </td>
+                                    <td v-else class="px-4 py-3 lg:px-6">
                                         <div class="flex items-center gap-3">
                                             <div
                                                 class="grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-md border bg-muted"
@@ -418,7 +625,7 @@ function resetFilters(): void {
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="px-4 py-3">
+                                    <td v-if="!editMode" class="px-4 py-3">
                                         <p>
                                             {{
                                                 vehicle.category?.name ??
@@ -518,7 +725,7 @@ function resetFilters(): void {
                                 <tr>
                                     <td
                                         :id="`fleet-price-row-${vehicle.id}`"
-                                        colspan="7"
+                                        colspan="8"
                                         class="p-0"
                                     ></td>
                                 </tr>
@@ -529,11 +736,20 @@ function resetFilters(): void {
 
                 <div class="divide-y md:hidden">
                     <article
-                        v-for="vehicle in vehicles.data"
+                        v-for="vehicle in rows"
                         :key="vehicle.id"
                         class="flex flex-wrap gap-3 px-4 py-4 hover:bg-muted/30"
                     >
+                        <FleetRowEditor
+                            v-if="editMode"
+                            class="w-full"
+                            :vehicle="vehicle"
+                            :categories="options.categories"
+                            :presets="options.pricing_presets"
+                            @saved="reloadFleet"
+                        />
                         <div
+                            v-if="!editMode"
                             class="grid h-14 w-20 shrink-0 place-items-center overflow-hidden rounded-md border bg-muted"
                         >
                             <img
@@ -549,7 +765,7 @@ function resetFilters(): void {
                                 class="size-5 text-muted-foreground"
                             />
                         </div>
-                        <div class="min-w-0 flex-1">
+                        <div v-if="!editMode" class="min-w-0 flex-1">
                             <div class="flex items-start justify-between gap-2">
                                 <Link
                                     :href="vehicleHref(vehicle.id)"

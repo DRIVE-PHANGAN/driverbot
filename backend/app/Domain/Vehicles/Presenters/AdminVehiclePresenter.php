@@ -42,6 +42,7 @@ class AdminVehiclePresenter
                 && (int) ($vehicle->getAttribute('occupancies_count') ?? 0) === 0,
             'is_visible_for_booking' => (bool) $vehicle->is_visible_for_booking,
             'sort_order' => (int) $vehicle->sort_order,
+            'pricing_preset_id' => $vehicle->pricing_preset_id === null ? null : (int) $vehicle->pricing_preset_id,
             'active_price_tiers_count' => $activePriceCount,
             'has_complete_pricing' => $activePriceCount === 15,
             'photos_count' => (int) ($vehicle->getAttribute('photos_count') ?? $vehicle->photos->count()),

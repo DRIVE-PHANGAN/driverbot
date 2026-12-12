@@ -25,6 +25,7 @@ use App\Http\Controllers\Settings\DisplayPreferenceController;
 use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\TimelineMaintenanceController;
 use App\Http\Controllers\Vehicles\CategoryController;
+use App\Http\Controllers\Vehicles\FleetOrderController;
 use App\Http\Controllers\Vehicles\RentalPolicyController;
 use App\Http\Controllers\Vehicles\VehicleController;
 use App\Http\Controllers\Vehicles\VehicleIconController;
@@ -76,6 +77,8 @@ Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::c
     Route::patch('bookings/{booking}/details', [BookingDetailsController::class, 'update'])->name('bookings.details.update');
     Route::get('vehicles/create', [VehicleController::class, 'create'])->name('vehicles.create');
     Route::post('vehicles', [VehicleController::class, 'store'])->name('vehicles.store');
+    Route::patch('vehicles/order', FleetOrderController::class)->name('vehicles.order');
+    Route::patch('vehicles/{vehicle}/quick', [VehicleController::class, 'quickUpdate'])->name('vehicles.quick-update');
     Route::get('vehicles/{vehicle}/edit', [VehicleController::class, 'edit'])->name('vehicles.edit');
     Route::patch('vehicles/{vehicle}', [VehicleController::class, 'update'])->name('vehicles.update');
     Route::post('vehicles/{vehicle}/archive', [VehicleLifecycleController::class, 'archive'])->name('vehicles.archive');
