@@ -163,7 +163,11 @@ const { t } = useLocale();
                 >
                     <!-- The vehicle's admin icon (Fleet → icon), or a plain scooter / car sign. -->
                     <div
-                        class="row-span-3 grid h-18 w-27 place-items-center overflow-hidden rounded-md bg-black sm:row-span-1"
+                        class="relative row-span-3 grid h-18 w-27 place-items-center overflow-hidden rounded-md border border-transparent bg-black sm:row-span-1"
+                        :class="{
+                            'vehicle-icon-glow vehicle-icon-glow--grow-right':
+                                booking.vehicle.icon_url,
+                        }"
                         data-dashboard-vehicle-icon
                     >
                         <img
