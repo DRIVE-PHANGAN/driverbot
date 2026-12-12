@@ -3737,6 +3737,7 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
 }
 .vehicle-grid-scooters .source-catalog-card .card-specs > div {
     min-height: 45.5px;
+    background: var(--tp-card-chip, #ffffff14);
 }
 .vehicle-grid-scooters
     .source-catalog-card
@@ -3816,8 +3817,9 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
     padding: 6px;
     border: 1px solid rgb(255 255 255 / 8%);
     border-radius: 10px;
-    background: rgb(6 7 9 / 45%);
-    backdrop-filter: blur(8px);
+    /* Admin "Website design" > Vehicle cards (WebsiteTheme::cards) may change these. */
+    background: var(--tp-card-strip, rgb(6 7 9 / 45%));
+    backdrop-filter: blur(var(--tp-card-strip-blur, 8px));
 }
 .vehicle-grid-scooters .source-catalog-card .catalog-card-face .card-rate-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3853,7 +3855,7 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
     .card-offer
     .preview-rates
     > div {
-    background: rgb(20 22 26 / 35%);
+    background: var(--tp-card-box, rgb(20 22 26 / 35%));
 }
 .source-catalog-card .card-rate-row,
 .vehicle-grid-scooters .source-catalog-card .card-rate-row {
