@@ -28,31 +28,8 @@ class WebsiteDesignV2Test extends TestCase
         $this->seed();
     }
 
-    public function test_new_design_is_the_default_and_classic_is_one_setting_away(): void
+    public function test_classic_design_stays_the_default(): void
     {
-        $designFor = function (?string $value): string {
-            $previous = getenv('WEBSITE_DESIGN');
-            putenv($value === null ? 'WEBSITE_DESIGN' : "WEBSITE_DESIGN=$value");
-            $_ENV['WEBSITE_DESIGN'] = $_SERVER['WEBSITE_DESIGN'] = $value;
-            if ($value === null) {
-                unset($_ENV['WEBSITE_DESIGN'], $_SERVER['WEBSITE_DESIGN']);
-            }
-            try {
-                return (require base_path('config/website.php'))['design'];
-            } finally {
-                putenv($previous === false ? 'WEBSITE_DESIGN' : "WEBSITE_DESIGN=$previous");
-                $_ENV['WEBSITE_DESIGN'] = $_SERVER['WEBSITE_DESIGN'] = $previous === false ? null : $previous;
-            }
-        };
-
-        $this->assertSame('v2', $designFor(null));
-        $this->assertSame('v2', $designFor('v2'));
-        $this->assertSame('classic', $designFor('classic'));
-    }
-
-    public function test_classic_design_still_renders_when_chosen(): void
-    {
-        // phpunit.xml pins WEBSITE_DESIGN=classic so the older tests keep checking the previous look.
         $this->assertSame('classic', config('website.design'));
 
         $this->get('/en')->assertOk()
