@@ -3798,6 +3798,20 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
     padding: 9px 8px;
     background: #0f1114;
 }
+/* Let the scooter artwork run under the price strip and show through a dark glass. */
+.vehicle-grid-scooters .source-catalog-card .catalog-card-image {
+    bottom: -80px;
+}
+.vehicle-grid-scooters .source-catalog-card .website-cover-artwork {
+    top: calc(-17.44cqw + max(0px, 50% - 130px));
+    mask-image: linear-gradient(transparent, #000 24px);
+}
+.vehicle-grid-scooters .source-catalog-card .card-offer {
+    position: relative;
+    background: rgb(8 9 11 / 58%);
+    backdrop-filter: blur(6px);
+    border-top: 1px solid rgb(255 255 255 / 8%);
+}
 .source-catalog-card .card-rate-row,
 .vehicle-grid-scooters .source-catalog-card .card-rate-row {
     display: grid;

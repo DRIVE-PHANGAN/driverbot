@@ -71,7 +71,6 @@
             </div>
             <a class="button button-primary" href="{{ $vehicle['url'] }}">{{ $t('details') }}<img class="card-details-chevron" src="/website/icons/details-chevron.svg" alt="" width="16" height="16" aria-hidden="true"></a>
         </div>
-        @if($hasPreview && (int) ($pricePreview['day']['total_days'] ?? 0) > 0)<p class="card-price-basis">{{ $t('preview_minimum', ['count' => $pricePreview['day']['total_days']]) }}</p>@endif
     </div>
     </div>
 </article>

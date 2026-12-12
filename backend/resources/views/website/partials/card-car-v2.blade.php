@@ -72,7 +72,6 @@
             <p @class(['car-card-price', 'is-empty' => $price === null])>@if($price)<strong><span>{{ $price['symbol'] }}</span> {{ $price['amount'] }}</strong> <b>{{ $price['label'] }}</b>@else<strong>—</strong> <b>{{ $loop->first ? $t('preview_day') : $t('choose_dates') }}</b>@endif</p>
         @endforeach
         <a class="car-card-button" href="{{ $vehicle['url'] }}">{{ $t('details') }}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
-        @if($hasPreview && (int) ($pricePreview['day']['total_days'] ?? 0) > 0)<p class="card-price-basis">{{ $t('preview_minimum', ['count' => $pricePreview['day']['total_days']]) }}</p>@endif
         @if($availabilityStatus === 'unavailable')<p class="card-price-basis">{{ $t('catalog_unavailable') }}</p>@endif
     </div>
 </article>
