@@ -159,11 +159,11 @@ const { t } = useLocale();
                     v-for="booking in bookings"
                     :key="booking.public_id"
                     :href="`/bookings/${booking.public_id}`"
-                    class="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3 px-4 py-3 hover:bg-muted/30 sm:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
+                    class="grid grid-cols-[6.75rem_minmax(0,1fr)] items-center gap-3 px-4 py-3 hover:bg-muted/30 sm:grid-cols-[6.75rem_minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
                 >
                     <!-- The vehicle's admin icon (Fleet → icon), or a plain scooter / car sign. -->
                     <div
-                        class="row-span-3 grid h-12 w-18 place-items-center sm:row-span-1"
+                        class="row-span-3 grid h-18 w-27 place-items-center overflow-hidden rounded-md bg-black sm:row-span-1"
                         data-dashboard-vehicle-icon
                     >
                         <img
@@ -171,9 +171,9 @@ const { t } = useLocale();
                             :src="booking.vehicle.icon_url"
                             alt=""
                             loading="lazy"
-                            width="72"
-                            height="48"
-                            class="h-12 w-18 object-contain"
+                            width="108"
+                            height="72"
+                            class="h-18 w-27 object-contain"
                         />
                         <component
                             :is="booking.vehicle.type === 'car' ? Car : Bike"

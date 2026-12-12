@@ -96,10 +96,17 @@ const publishedOptions = computed(() => [
     { value: 'on', label: t('Published') },
     { value: 'off', label: t('Hidden') },
 ]);
-const numberOrNull = (value: string): number | null =>
-    value.trim() === '' ? null : Number(value);
-const textOrNull = (value: string): string | null =>
-    value.trim() === '' ? null : value.trim();
+// A number input hands back a number, not text, so both helpers accept either.
+const textOrNull = (value: string | number | null): string | null => {
+    const trimmed = value === null ? '' : String(value).trim();
+
+    return trimmed === '' ? null : trimmed;
+};
+const numberOrNull = (value: string | number | null): number | null => {
+    const trimmed = textOrNull(value);
+
+    return trimmed === null ? null : Number(trimmed);
+};
 const saving = ref(false);
 const uploading = ref(false);
 const dragging = ref(false);
@@ -349,17 +356,17 @@ async function save(): Promise<void> {
 <template>
     <!-- Every short value sits in its own small block; long ones (name, category, preset) span more. -->
     <div class="flex items-start gap-3" data-fleet-row-editor>
-        <div class="w-16 shrink-0 space-y-1">
+        <div class="w-24 shrink-0 space-y-1">
             <label
                 :for="`fleet-icon-${vehicle.id}`"
                 data-fleet-icon-drop
                 :data-dragging="dragging || undefined"
                 :title="t('Drop an icon here or click to choose')"
-                class="grid h-12 w-16 cursor-pointer place-items-center overflow-hidden rounded-md border-2 border-dashed transition-colors"
+                class="grid h-18 w-24 cursor-pointer place-items-center overflow-hidden rounded-md border-2 border-dashed transition-colors"
                 :class="
                     dragging
                         ? 'border-primary bg-primary/10'
-                        : 'border-muted-foreground/30 bg-muted hover:border-muted-foreground/60'
+                        : 'border-muted-foreground/30 bg-black hover:border-muted-foreground/60'
                 "
                 @dragenter.prevent="onDragEnter"
                 @dragover.prevent

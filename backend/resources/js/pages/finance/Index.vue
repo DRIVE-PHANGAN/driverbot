@@ -1295,10 +1295,12 @@ watch(palette, (value) => saveDisplayPreference(PALETTE_KEY, value), {
 }
 .fin-name img,
 .fin-name b {
-    width: 54px;
-    height: 36px;
+    width: 81px;
+    height: 54px;
     flex: none;
     object-fit: contain;
+    border-radius: 6px;
+    background: #000;
 }
 .fin-name > span {
     min-width: 0;

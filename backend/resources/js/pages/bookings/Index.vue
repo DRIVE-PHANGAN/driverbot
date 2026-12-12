@@ -600,9 +600,9 @@ function formError(errors: object, key: string): string | undefined {
                                             :src="booking.vehicle.icon_url"
                                             alt=""
                                             loading="lazy"
-                                            width="84"
-                                            height="56"
-                                            class="h-14 w-21 object-contain"
+                                            width="126"
+                                            height="84"
+                                            class="h-21 w-32 rounded-md bg-black object-contain"
                                             data-booking-vehicle-icon
                                         />
                                     </Link>
@@ -849,9 +849,9 @@ function formError(errors: object, key: string): string | undefined {
                                     :src="booking.vehicle.icon_url"
                                     alt=""
                                     loading="lazy"
-                                    width="72"
-                                    height="48"
-                                    class="h-12 w-18 shrink-0 object-contain"
+                                    width="108"
+                                    height="72"
+                                    class="h-18 w-27 shrink-0 rounded-md bg-black object-contain"
                                     data-booking-vehicle-icon
                                 />
                                 <div class="min-w-0 flex-1">
