@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Domain\Website\WebsiteDesignPreview;
 use App\Domain\Website\WebsiteSettings;
 use Closure;
 use Illuminate\Http\Request;
@@ -24,7 +25,13 @@ class WebsiteAccess
         $contactValidation = $request->routeIs('website.policy') && $request->route('policy') === 'contact'
             && $request->hasSession() && ($request->session()->has('_old_input') || $request->session()->has('errors'));
         $request->attributes->set('website_contact_private', $contactValidation);
+        // An admin's hidden look at the new design; visitors keep the classic one.
+        $designPreview = WebsiteDesignPreview::apply($request);
         $response = $next($request);
+        if ($designPreview) {
+            $response->headers->set('Cache-Control', 'private, no-store');
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        }
         if ($request->routeIs('website.reviews.permit')
             || ($request->routeIs('website.home') && config('website.places_reviews.cards_enabled') === true)) {
             $response->headers->set('Cache-Control', 'private, no-store');

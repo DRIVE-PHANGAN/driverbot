@@ -46,6 +46,8 @@ const props = defineProps<{
     previewPages: Partial<Record<PreviewPage, string>>;
     previewOrigin: string | null;
     designEnabled: boolean;
+    hiddenPreviewUrl: string | null;
+    hiddenPreviewHours: number;
 }>();
 
 defineOptions({
@@ -341,18 +343,51 @@ const chip =
                         )
                     }}
                 </p>
-                <p
+                <div
                     v-if="!designEnabled"
-                    class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+                    class="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
                     role="note"
                 >
-                    {{
-                        tr(
-                            'The new website design is switched off on this server (WEBSITE_DESIGN). The theme is saved and applies once it is switched on.',
-                            'Новый дизайн сайта на этом сервере выключен (WEBSITE_DESIGN). Тема сохранится и заработает, когда его включат.',
-                        )
-                    }}
-                </p>
+                    <p>
+                        {{
+                            tr(
+                                'Visitors still see the classic website. The new design is visible only to you: in the preview below and through the button.',
+                                'Посетители пока видят старый сайт. Новый дизайн видите только вы: в превью ниже и по кнопке.',
+                            )
+                        }}
+                    </p>
+                    <p v-if="hiddenPreviewUrl">
+                        <a
+                            :href="hiddenPreviewUrl"
+                            target="_blank"
+                            rel="noopener"
+                            class="inline-flex items-center rounded-md bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700"
+                        >
+                            {{
+                                tr(
+                                    'Open the website in the new design (only you)',
+                                    'Открыть сайт в новом дизайне (видно только вам)',
+                                )
+                            }}
+                        </a>
+                        <span class="ml-2 text-xs">
+                            {{
+                                tr(
+                                    `Works in this browser for ${hiddenPreviewHours} hours.`,
+                                    `Действует в этом браузере ${hiddenPreviewHours} часов.`,
+                                )
+                            }}
+                        </span>
+                    </p>
+                    <p v-else>
+                        {{
+                            tr(
+                                'The website is switched off on this server, so there is nothing to preview.',
+                                'Сайт на этом сервере выключен, смотреть пока нечего.',
+                            )
+                        }}
+                    </p>
+                </div>
             </div>
 
             <fieldset class="space-y-3">
