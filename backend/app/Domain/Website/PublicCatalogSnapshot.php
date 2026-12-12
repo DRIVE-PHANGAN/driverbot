@@ -20,7 +20,7 @@ class PublicCatalogSnapshot
             throw new InvalidArgumentException('Public snapshot provenance or top-level whitelist is invalid.');
         }
         $fields = [
-            'vehicles' => ['id', 'external_code', 'inventory_code', 'type', 'category_id', 'name', 'year', 'description', 'description_ru', 'description_ua', 'brand', 'model', 'engine_cc', 'color', 'abs', 'seats', 'transmission', 'sort_order', 'calculation_settings'],
+            'vehicles' => ['id', 'external_code', 'inventory_code', 'type', 'category_id', 'name', 'year', 'description', 'description_ru', 'description_ua', 'brand', 'model', 'engine_cc', 'color', 'abs', 'seats', 'transmission', 'trim', 'bags', 'bluetooth', 'rear_camera', 'hybrid', 'sort_order', 'calculation_settings'],
             'categories' => ['id', 'code', 'name', 'vehicle_type', 'sort_order'],
             'photos' => ['id', 'vehicle_id', 'disk', 'file_path', 'alt_text', 'sort_order', 'is_primary'],
             'seasons' => ['id', 'key', 'name', 'sort_order'], 'months' => ['pricing_season_id', 'month'],

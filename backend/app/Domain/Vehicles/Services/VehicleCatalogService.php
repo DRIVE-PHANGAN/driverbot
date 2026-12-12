@@ -105,7 +105,7 @@ class VehicleCatalogService
             'name' => $name,
             'inventory_code' => $this->nullableString($attributes['inventory_code'] ?? null),
             'year' => $attributes['year'] ?? null,
-            ...collect(['brand', 'model', 'engine_cc', 'color', 'abs', 'seats', 'transmission'])->mapWithKeys(
+            ...collect(['brand', 'model', 'engine_cc', 'color', 'abs', 'seats', 'transmission', 'trim', 'bags', 'bluetooth', 'rear_camera', 'hybrid'])->mapWithKeys(
                 fn (string $field): array => [$field => array_key_exists($field, $attributes) ? $attributes[$field] : $vehicle?->getAttribute($field)],
             )->all(),
             'description' => $this->nullableString($attributes['description'] ?? null),

@@ -7,6 +7,10 @@ const COOKIE_KEY = 'admin_locale';
 
 const russianMessages: Record<string, string> = {
     'Website design': 'Дизайн сайта',
+    'Trim badge': 'Значок комплектации',
+    Bags: 'Сумки (багаж)',
+    'Rear camera': 'Камера заднего вида',
+    Hybrid: 'Гибрид',
     'Passport held as deposit': 'Паспорт оставлен в залог',
     'Incident amount, THB (optional)': 'Сумма инцидента, THB (необязательно)',
     'Saved separately. The rental total does not change.':

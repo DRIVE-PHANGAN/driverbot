@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $calculation_settings
  * @property string|null $icon_path Admin-only icon, set through VehicleIconService.
  */
-#[Fillable(['external_code', 'type', 'category_id', 'name', 'inventory_code', 'year', 'brand', 'model', 'engine_cc', 'color', 'abs', 'seats', 'transmission', 'description', 'description_ru', 'description_ua', 'characteristics_text', 'emoji', 'is_active', 'is_visible_for_booking', 'sort_order', 'pricing_profile', 'source_sheet', 'source_row', 'source_import_run_id', 'imported_at'])]
+#[Fillable(['external_code', 'type', 'category_id', 'name', 'inventory_code', 'year', 'brand', 'model', 'trim', 'engine_cc', 'color', 'abs', 'seats', 'bags', 'bluetooth', 'rear_camera', 'hybrid', 'transmission', 'description', 'description_ru', 'description_ua', 'characteristics_text', 'emoji', 'is_active', 'is_visible_for_booking', 'sort_order', 'pricing_profile', 'source_sheet', 'source_row', 'source_import_run_id', 'imported_at'])]
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
@@ -70,6 +70,10 @@ class Vehicle extends Model
         return [
             'type' => VehicleType::class,
             'abs' => 'boolean',
+            'bags' => 'integer',
+            'bluetooth' => 'boolean',
+            'rear_camera' => 'boolean',
+            'hybrid' => 'boolean',
             'engine_cc' => 'integer',
             'seats' => 'integer',
             'is_active' => 'boolean',

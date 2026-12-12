@@ -60,6 +60,7 @@ class PublicCatalogSnapshotTest extends TestCase
         $vehicles = [['id' => 1, 'external_code' => 'synthetic-public-vehicle', 'inventory_code' => 'SYNTHETIC-ONLY', 'type' => 'car', 'category_id' => null,
             'name' => 'Synthetic public vehicle', 'year' => 2026, 'description' => null, 'description_ru' => null, 'description_ua' => null,
             'brand' => null, 'model' => null, 'engine_cc' => null, 'color' => null, 'abs' => null, 'seats' => null, 'transmission' => null,
+            'trim' => null, 'bags' => null, 'bluetooth' => null, 'rear_camera' => null, 'hybrid' => null,
             'sort_order' => 1, 'calculation_settings' => null]];
         $prices = [];
         foreach ([1, 2, 3] as $season) {

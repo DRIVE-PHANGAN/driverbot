@@ -19,6 +19,9 @@
     $catalogCurrency = $vehicle['catalog_price_currency'] ?? $cardQuote['currency'] ?? 'THB';
     $periodDays = $cardQuote['total_days'] ?? (!empty($filters['starts_on']) && !empty($filters['ends_on']) ? (int) \Carbon\CarbonImmutable::parse($filters['starts_on'])->diffInDays(\Carbon\CarbonImmutable::parse($filters['ends_on'])) : null);
 @endphp
+@if(config('website.design') === 'v2' && ($vehicle['type'] ?? '') === 'car')
+@include('website.partials.card-car-v2')
+@else
 <article class="vehicle-card vehicle-card-{{ $vehicle['type'] ?? ($catalog ?? 'vehicle') }} source-catalog-card" data-vehicle-card="{{ $vehicle['id'] }}">
     <div class="catalog-card-face">
     <a class="vehicle-visual" href="{{ $vehicle['url'] }}" aria-label="{{ $vehicle['name'] }}" title="{{ $vehicle['name'] }}">
@@ -72,3 +75,4 @@
     </div>
     </div>
 </article>
+@endif
