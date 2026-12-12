@@ -225,7 +225,11 @@ class VehicleController extends Controller
             });
         } catch (VehicleCatalogException $exception) {
             throw ValidationException::withMessages([
-                str_starts_with($exception->errorCode, 'category_') ? 'category_id' : 'name' => $exception->getMessage(),
+                match (true) {
+                    str_starts_with($exception->errorCode, 'category_') => 'category_id',
+                    $request->has('is_visible_for_booking') => 'is_visible_for_booking',
+                    default => 'name',
+                } => $exception->getMessage(),
             ]);
         }
 

@@ -233,12 +233,15 @@ function submit(): void {
             />
         </section>
 
-        <section class="grid gap-5 px-4 py-6 sm:px-6 lg:grid-cols-2 lg:px-8">
-            <div class="lg:col-span-2">
+        <!-- Short values sit in small blocks, several in a row. -->
+        <section
+            class="grid grid-cols-2 gap-x-4 gap-y-5 px-4 py-6 sm:grid-cols-3 sm:px-6 lg:grid-cols-4 lg:px-8 xl:grid-cols-6"
+        >
+            <div class="col-span-full">
                 <h2 class="font-semibold">{{ t('Catalog details') }}</h2>
             </div>
 
-            <div>
+            <div class="col-span-2 sm:col-span-3 lg:col-span-2">
                 <Label for="vehicle_name">{{ t('Name') }}</Label>
                 <Input
                     id="vehicle_name"
@@ -254,7 +257,7 @@ function submit(): void {
                 <InputError class="mt-1" :message="form.errors.name" />
             </div>
 
-            <div>
+            <div class="col-span-2">
                 <Label for="vehicle_external_code">{{
                     t('Catalog code')
                 }}</Label>
@@ -289,7 +292,7 @@ function submit(): void {
                 <InputError class="mt-1" :message="form.errors.type" />
             </div>
 
-            <div>
+            <div class="col-span-2">
                 <div class="flex items-center justify-between gap-3">
                     <Label for="vehicle_category">{{ t('Category') }}</Label>
                     <Link
@@ -340,7 +343,7 @@ function submit(): void {
                 />
             </div>
 
-            <div class="grid grid-cols-2 gap-4">
+            <div class="contents">
                 <div>
                     <Label for="vehicle_year">{{ t('Year') }}</Label>
                     <Input
@@ -395,10 +398,10 @@ function submit(): void {
         </section>
 
         <section
-            class="grid gap-5 px-4 py-6 sm:px-6 lg:grid-cols-2 lg:px-8"
+            class="grid grid-cols-2 gap-x-4 gap-y-5 px-4 py-6 sm:grid-cols-3 sm:px-6 lg:grid-cols-4 lg:px-8 xl:grid-cols-6"
             aria-labelledby="vehicle-specifications-title"
         >
-            <div class="lg:col-span-2">
+            <div class="col-span-full">
                 <h2 id="vehicle-specifications-title" class="font-semibold">
                     {{ t('Vehicle specifications') }}
                 </h2>

@@ -288,6 +288,7 @@ const russianMessages: Record<string, string> = {
     Brand: 'Марка',
     Colour: 'Цвет',
     'Engine capacity (cc)': 'Объём двигателя (куб. см)',
+    'Engine (cc)': 'Объём (куб. см)',
     'Not specified': 'Не указано',
     Yes: 'Да',
     No: 'Нет',
