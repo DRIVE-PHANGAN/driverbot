@@ -10,6 +10,8 @@ import {
     Plus,
 } from '@lucide/vue';
 import BookingStatusBadge from '@/components/bookings/BookingStatusBadge.vue';
+import DashboardCharts from '@/components/dashboard/DashboardCharts.vue';
+import type { DashboardChartsData } from '@/components/dashboard/DashboardCharts.vue';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate, formatMoney, shortBookingId } from '@/lib/bookings';
@@ -26,6 +28,7 @@ defineProps<{
         active_vehicles: number;
     };
     bookings: BookingListItem[];
+    charts: DashboardChartsData;
 }>();
 
 defineOptions({
@@ -133,6 +136,8 @@ const { t } = useLocale();
                 </span>
             </Link>
         </div>
+
+        <DashboardCharts :charts="charts" />
 
         <section
             class="min-w-0 px-4 py-6 sm:px-6 lg:px-8"

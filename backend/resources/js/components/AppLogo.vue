@@ -1,19 +1,28 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
-import { Bike } from '@lucide/vue';
 
 const name = usePage().props.name;
+// One brand image (583×154): the round emblem on the left, the wordmark on the right.
+const logoSrc = '/website/images/v2/brand-logo@2x.webp';
 </script>
 
 <template>
-    <div
-        class="flex aspect-square size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground"
-    >
-        <Bike class="size-5" />
-    </div>
-    <div class="ml-1 grid flex-1 text-left text-sm">
-        <span class="mb-0.5 truncate leading-tight font-semibold">{{
-            name
-        }}</span>
+    <img
+        :src="logoSrc"
+        alt=""
+        width="40"
+        height="40"
+        class="aspect-square size-10 shrink-0 object-cover object-left group-data-[collapsible=icon]:size-8"
+        data-admin-logo-emblem
+    />
+    <div class="ml-1 flex min-w-0 flex-1 items-center">
+        <img
+            :src="logoSrc"
+            :alt="String(name)"
+            width="109"
+            height="40"
+            class="h-10 w-[109px] object-cover object-right"
+            data-admin-logo-wordmark
+        />
     </div>
 </template>
