@@ -27,6 +27,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate } from '@/lib/bookings';
 import {
@@ -57,6 +58,7 @@ const emit = defineEmits<{
     removed: [id: number];
 }>();
 const { t, locale } = useLocale();
+const { canDeleteRecords } = useAdminCapabilities();
 const activeId = ref<number | null>(props.presets[0]?.id ?? null);
 const selected = computed(() =>
     props.presets.find((p) => p.id === activeId.value),
@@ -1233,6 +1235,7 @@ onMounted(() => {
                                             >{{ t('Copy') }}</Button
                                         >
                                         <Button
+                                            v-if="canDeleteRecords"
                                             variant="outline"
                                             size="sm"
                                             :disabled="
