@@ -109,6 +109,8 @@ const russianMessages: Record<string, string> = {
     'New reservation': 'Новое бронирование',
     'Already issued or completed rental': 'Уже выданная или завершённая аренда',
     'Reason for historical entry': 'Причина внесения прошедшей аренды',
+    'The start date is already in the past, so this is recorded as an already-started rental. Choose Active if the customer still has the vehicle, or Completed if it was returned, then add a reason and tick the confirmation.':
+        'Дата начала уже прошла, поэтому бронь вносится как уже начавшаяся аренда. Выберите «Активна», если байк ещё у клиента, или «Завершена», если его вернули. Затем укажите причину и поставьте галочку подтверждения.',
     'Record what actually happened. This entry does not mark a payment as received or send past reminders.':
         'Укажите фактическое состояние аренды. Эта запись не отмечает получение денег и не отправляет прошедшие напоминания.',
     'I confirm the vehicle was actually returned and this rental is finished.':
