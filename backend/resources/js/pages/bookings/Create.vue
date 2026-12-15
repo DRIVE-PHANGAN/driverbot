@@ -648,6 +648,8 @@ function domainError(key: string): string | undefined {
                                 v-model:status="form.initial_status"
                                 v-model:reason="form.historical_reason"
                                 v-model:confirmed="form.historical_confirmed"
+                                :starts-on="form.starts_on"
+                                :pickup-time="form.pickup_time"
                                 :errors="form.errors"
                             />
                         </div>
