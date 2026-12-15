@@ -12,6 +12,7 @@ use App\Http\Controllers\Bookings\BookingPriceOverrideController;
 use App\Http\Controllers\Bookings\BookingPriceRecalculationController;
 use App\Http\Controllers\Bookings\BookingQuoteController;
 use App\Http\Controllers\Bookings\BookingStatusController;
+use App\Http\Controllers\Bookings\BookingVehicleController;
 use App\Http\Controllers\Bookings\CustomerLookupController;
 use App\Http\Controllers\Customers\CustomerController;
 use App\Http\Controllers\Customers\CustomerDocumentController;
@@ -120,6 +121,8 @@ Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::c
     Route::get('bookings/{booking}/extension-quote', [BookingExtensionController::class, 'quote'])->name('bookings.extension-quote');
     Route::post('bookings/{booking}/extensions', [BookingExtensionController::class, 'store'])->name('bookings.extensions.store');
     Route::patch('bookings/{booking}/dates', [BookingDatesController::class, 'update'])->name('bookings.dates.update');
+    Route::get('bookings/{booking}/vehicle-options', [BookingVehicleController::class, 'options'])->name('bookings.vehicle-options');
+    Route::patch('bookings/{booking}/vehicle', [BookingVehicleController::class, 'update'])->name('bookings.vehicle.update');
     Route::patch('bookings/{booking}/admin-note', [BookingAdminNoteController::class, 'update'])->name('bookings.admin-note.update');
     Route::post('bookings/{booking}/price-recalculations', [BookingPriceRecalculationController::class, 'store'])->name('bookings.price-recalculations.store');
     Route::post('bookings/{booking}/price-overrides', [BookingPriceOverrideController::class, 'store'])->name('bookings.price-overrides.store');

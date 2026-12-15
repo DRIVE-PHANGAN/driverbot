@@ -99,6 +99,21 @@ class GoogleCalendarBookingSyncService
         }
     }
 
+    /** The event title names the vehicle, so both mapped events are refreshed. */
+    public function recordVehicleChange(Booking $booking, ?string $requestId = null): void
+    {
+        if (! $this->state->enabled() || ! $this->state->includesBooking($booking)) {
+            return;
+        }
+        if (in_array($booking->bookingStatus()->value, self::MAPPED_BOOKING_STATUSES, true)
+            && GoogleCalendarEvent::query()->where('booking_id', $booking->id)->count() < count(GoogleCalendarEventType::cases())) {
+            $this->upsertBoth($booking, $requestId);
+
+            return;
+        }
+        $this->upsertMappedEvents($booking, $requestId);
+    }
+
     public function recordBookingContactNameChange(Booking $booking, ?string $requestId = null): void
     {
         if (! $this->state->enabled() || ! $this->state->includesBooking($booking)) {

@@ -184,6 +184,16 @@ export type BookingDetail = BookingListItem & {
     incident_reason: string | null;
     extension_context?: BookingExtensionContext | null;
     extensions?: BookingExtension[];
+    vehicle_changes?: Array<{
+        id: number;
+        from: string;
+        to: string;
+        price_mode: 'keep' | 'new';
+        previous_total: number | null;
+        final_total: number | null;
+        actor_name: string | null;
+        created_at: string | null;
+    }>;
     vehicle_photos?: Array<{ id: number; url: string; alt: string }>;
     completed_at?: string | null;
     completion_history_id?: number | null;
@@ -245,6 +255,7 @@ export type BookingDetail = BookingListItem & {
         boolean
     > & {
         restore_completion?: boolean;
+        change_vehicle?: boolean;
         extend?: boolean;
         offer_link?: boolean;
     };

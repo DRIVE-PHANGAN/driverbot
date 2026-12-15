@@ -7,6 +7,7 @@ use App\Domain\Availability\Services\BookingAvailabilityService;
 use App\Domain\Availability\ValueObjects\RentalInterval;
 use App\Domain\Bookings\Data\BookingActor;
 use App\Domain\Bookings\Data\ChangeBookingDatesData;
+use App\Domain\Bookings\Data\ChangeBookingVehicleData;
 use App\Domain\Bookings\Data\CreateBookingData;
 use App\Domain\Bookings\Enums\BookingSource;
 use App\Domain\Bookings\Enums\BookingStatus;
@@ -470,6 +471,82 @@ class BookingService
             }, 3);
         } catch (QueryException $exception) {
             $this->availability->rethrowAsBookingConflict($exception, (int) $booking->vehicle_id, $data->startsOn, $data->endsOn);
+        }
+    }
+
+    /** Moves a live booking to another vehicle that is free for the same period. */
+    public function changeVehicle(
+        Booking $booking,
+        ChangeBookingVehicleData $data,
+        BookingActor $actor,
+        ?string $requestId = null,
+    ): Booking {
+        $this->assertActor($actor, ActorType::Admin);
+
+        try {
+            return DB::transaction(function () use ($booking, $data, $actor, $requestId): Booking {
+                $oldVehicleId = (int) $booking->vehicle_id;
+                if ($data->vehicleId === $oldVehicleId) {
+                    throw new BookingException('booking_vehicle_unchanged', 'Choose a different vehicle.', 422);
+                }
+                // Same vehicle -> booking lock order as every other mutation; both
+                // vehicles are taken in id order so two swaps cannot deadlock.
+                $vehicles = [];
+                foreach ([min($oldVehicleId, $data->vehicleId), max($oldVehicleId, $data->vehicleId)] as $vehicleId) {
+                    $vehicles[$vehicleId] = $this->availability->lockVehicle($vehicleId);
+                }
+                $locked = Booking::query()->lockForUpdate()->find($booking->id);
+                if (! $locked instanceof Booking) {
+                    throw new BookingException('booking_not_found', 'Booking was not found.', 404);
+                }
+                if ((int) $locked->vehicle_id !== $oldVehicleId) {
+                    throw new BookingException('booking_changed', 'The booking vehicle changed. Refresh before retrying.', 409);
+                }
+                if (! in_array($locked->bookingStatus(), [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true)) {
+                    throw new BookingException('booking_vehicle_locked', 'The vehicle cannot be changed in the current booking status.', 409, [
+                        'status' => $locked->bookingStatus()->value,
+                    ]);
+                }
+
+                $oldVehicle = $vehicles[$oldVehicleId];
+                $newVehicle = $vehicles[$data->vehicleId];
+                if ($newVehicle->archived_at !== null || ! $newVehicle->is_active) {
+                    throw new BookingException('vehicle_not_bookable', 'This vehicle is not in service.', 422);
+                }
+                $dates = $this->bookingDateValues($locked);
+                $this->availability->assertAvailable($newVehicle, $dates['starts_on'], $dates['ends_on'], $locked->id,
+                    $dates['pickup_time'], $dates['return_time']);
+                $quote = $data->acceptNewPrice
+                    ? $this->pricing->quoteForPolicyOverride($newVehicle, $this->period($dates['starts_on'], $dates['ends_on']), (int) $actor->adminId)
+                    : null;
+                $previousPrice = $locked->priceSnapshots()->first();
+
+                // Pickup reminders read the vehicle when they are sent, so they stay scheduled.
+                $locked->forceFill(['vehicle_id' => $newVehicle->id])->save();
+                $locked->setRelation('vehicle', $newVehicle);
+
+                $this->availability->syncBookingOccupancy($locked);
+                if ($quote !== null) {
+                    $this->snapshots->createAutomatic($locked, $quote, $requestId);
+                }
+                $currentPrice = $locked->priceSnapshots()->first();
+                $this->events->recordVehicleChanged($locked, $actor, [
+                    'vehicle_id' => $oldVehicle->id, 'vehicle_name' => (string) $oldVehicle->name,
+                    'final_total' => $previousPrice === null ? null : (int) $previousPrice->final_total,
+                ], [
+                    'vehicle_id' => $newVehicle->id, 'vehicle_name' => (string) $newVehicle->name,
+                    'price_mode' => $data->acceptNewPrice ? 'new' : 'keep',
+                    'final_total' => $currentPrice === null ? null : (int) $currentPrice->final_total,
+                ], $requestId);
+                if ($locked->bookingStatus() !== BookingStatus::Pending) {
+                    $this->closeCompetingRequests($locked, $requestId);
+                }
+
+                return $locked->fresh(['priceSnapshots', 'occupancy', 'vehicle']) ?? $locked;
+            }, 3);
+        } catch (QueryException $exception) {
+            $this->availability->rethrowAsBookingConflict($exception, $data->vehicleId,
+                $this->dateValue($booking, 'starts_on'), $this->dateValue($booking, 'ends_on'));
         }
     }
 
