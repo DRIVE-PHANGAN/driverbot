@@ -1,6 +1,6 @@
 # Finance: tables and rental statistics — plan
 
-Status: research and plan only, nothing built yet. Date: 2026-12-16. Base: `origin/origin` @ `ea2c0c6`.
+Status: research and plan only, nothing built yet. Date: 2026-12-16. Base: `origin/origin` @ `f37f309`.
 Revision 2: after the owner showed his Excel workbook (sheets `2024`, `2025`, `2026`,
 `DRIVE BALANCE`, a few working copies and a partner company sheet,
 `Balance Sheet Total`).
@@ -69,7 +69,7 @@ grid library. Admin CSP (`AddSecurityHeaders`): scripts and `<style>` only with 
 
 | Option | Verdict |
 |---|---|
-| **Own SVG charts in Vue** (bar, line, calendar heat-map) | **Recommended.** No dependency, CSP-safe, theme colours via CSS variables. |
+| **Own SVG charts in Vue** (bar, line, calendar heat-map) | **Recommended.** No dependency, CSP-safe, theme colours via CSS variables. The dashboard already does this since #83 (`components/dashboard/DashboardCharts.vue`, `Domain/Operations/Queries/DashboardCharts.php`) — extract shared chart pieces from there instead of starting from zero. |
 | Chart.js 4 + vue-chartjs | Fallback if we ever need zoom/legends for free. Canvas, CSP-friendly, ~65 KB gz. |
 | ApexCharts | Injects `<style>` → breaks under our CSP. Reject. ECharts: too heavy. |
 | **Own grid component** (sticky first column and header, native `<input>` editing, keyboard Tab/Enter/arrows) | **Recommended.** Largest sheet ≈ 30 rows × 24–26 columns ≈ 800 cells — fine for plain Vue. |
@@ -225,6 +225,9 @@ Above: owner's totals per year and running balance (only groups in the owner's b
 Today's Finance page, now respecting groups.
 
 ### 8.4 Statistics (from bookings only)
+The dashboard (#83) already shows fleet load for the next 30 days, bookings and revenue for 12
+months and booking sources for 90 days. Statistics reuse that query logic and add any period,
+seasons, weekdays, rental length and year-over-year:
 1. Bikes on rent per day (line) with fleet size.
 2. Calendar heat-map of the year.
 3. By season: rentals, days, income, average price/day, average length.
