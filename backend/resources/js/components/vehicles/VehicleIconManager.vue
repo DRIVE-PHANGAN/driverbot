@@ -4,6 +4,7 @@ import { Trash2 } from '@lucide/vue';
 import FileDropZone from '@/components/FileDropZone.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
 
 const props = defineProps<{
@@ -12,6 +13,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useLocale();
+const { canDeleteRecords } = useAdminCapabilities();
 const form = useForm<{ icon: File | null }>({ icon: null });
 
 function upload(files: File[]): void {
@@ -88,7 +90,7 @@ function remove(): void {
                 />
                 <InputError class="mt-1" :message="form.errors.icon" />
             </div>
-            <div v-if="iconUrl" class="flex items-end">
+            <div v-if="iconUrl && canDeleteRecords" class="flex items-end">
                 <Button type="button" variant="outline" @click="remove"
                     ><Trash2 />{{ t('Delete icon') }}</Button
                 >
