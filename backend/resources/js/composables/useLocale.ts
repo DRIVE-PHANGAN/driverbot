@@ -104,6 +104,19 @@ const russianMessages: Record<string, string> = {
     'Partly occupied. Select actual times to check availability.':
         'Часть дня занята. Выберите время, чтобы проверить доступность.',
 
+    'Fleet load': 'Загрузка парка',
+    'Busy vehicles for the next 30 days':
+        'Занятые байки и машины на 30 дней вперёд',
+    average: 'в среднем',
+    'under 60%': 'до 60%',
+    '85% and more': '85% и больше',
+    'Revenue by month': 'Выручка по месяцам',
+    'Approved, active and completed rentals by start month':
+        'Подтверждённые, активные и завершённые аренды по месяцу начала',
+    'this month': 'этот месяц',
+    'Where bookings come from': 'Откуда приходят брони',
+    'Last 90 days': 'За 90 дней',
+    'No bookings yet.': 'Пока нет броней.',
     'Booking entry': 'Внесение брони',
     'Entry type': 'Тип записи',
     'New reservation': 'Новое бронирование',

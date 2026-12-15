@@ -4,15 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Presenters\AdminBookingPresenter;
+use App\Domain\Operations\Queries\DashboardCharts;
 use App\Models\Booking;
 use App\Models\Vehicle;
 use App\Models\VehicleOccupancy;
+use Carbon\CarbonImmutable;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(AdminBookingPresenter $presenter): Response
+    public function __invoke(AdminBookingPresenter $presenter, DashboardCharts $charts): Response
     {
         $today = now((string) config('business.timezone'))->toDateString();
         $recent = Booking::query()
@@ -46,6 +48,7 @@ class DashboardController extends Controller
                 'active_vehicles' => $activeVehicles,
             ],
             'bookings' => $recent,
+            'charts' => $charts->build(CarbonImmutable::parse($today, (string) config('business.timezone'))),
         ]);
     }
 }
