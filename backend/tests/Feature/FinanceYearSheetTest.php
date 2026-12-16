@@ -31,7 +31,7 @@ class FinanceYearSheetTest extends TestCase
 
         $owner = User::factory()->create();
         $owner->forceFill(['can_view_finance' => true])->save();
-        $this->actingAs($owner)->get('/finance/year?year=2027&type=all')
+        $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => time()])->get('/finance/year?year=2027&type=all')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('finance/YearSheet')

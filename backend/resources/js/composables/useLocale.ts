@@ -1179,6 +1179,12 @@ const russianMessages: Record<string, string> = {
     'Current password': 'Текущий пароль',
     'New password': 'Новый пароль',
     'Confirm password': 'Подтвердите пароль',
+    'This is a secure area of the application. Please confirm your password before continuing.':
+        'Это защищённый раздел. Чтобы продолжить, введите пароль ещё раз.',
+    'Confirm with passkey': 'Подтвердить ключом доступа',
+    'Confirming...': 'Подтверждаем...',
+    'Or confirm with password': 'Или введите пароль',
+    Password: 'Пароль',
     'Telegram notifications': 'Уведомления Telegram',
     'Connect your personal Telegram account to receive administrator alerts':
         'Подключите личный аккаунт Telegram для получения уведомлений администратора',
