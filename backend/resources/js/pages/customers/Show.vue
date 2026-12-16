@@ -18,7 +18,6 @@ import FileDropZone from '@/components/FileDropZone.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate, formatMoney, shortBookingId } from '@/lib/bookings';
 import type { CustomerDetail, PaginatedCustomerBookings } from '@/types';
@@ -37,7 +36,6 @@ const documentForm = useForm<{ document: File | null; type: string }>({
     type: 'passport',
 });
 const { t } = useLocale();
-const { canDeleteRecords } = useAdminCapabilities();
 
 function uploadDocument(): void {
     documentForm.post(`/customers/${props.customer.id}/documents`, {
@@ -269,7 +267,6 @@ function fileSize(bytes: number | null): string {
                                         }}</span></a
                                     ></Button
                                 ><Button
-                                    v-if="canDeleteRecords"
                                     type="button"
                                     variant="ghost"
                                     size="icon-sm"

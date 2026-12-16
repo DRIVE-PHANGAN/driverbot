@@ -18,7 +18,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useWebsiteCms } from '@/composables/useWebsiteCms';
 import {
     cloneCms,
@@ -55,7 +54,6 @@ const props = defineProps<{
     actions: CmsActions;
 }>();
 const { ct } = useWebsiteCms();
-const { canDeleteRecords } = useAdminCapabilities();
 const initial = () => {
     const content = cloneCms(props.profile.draft);
     delete content.cover_asset_id;
@@ -418,7 +416,6 @@ function remove() {
                                 ><Button
                                     v-if="
                                         !asset.referenced_by_draft &&
-                                        canDeleteRecords &&
                                         !asset.referenced_by_published &&
                                         form.cover_asset_id !== asset.id
                                     "

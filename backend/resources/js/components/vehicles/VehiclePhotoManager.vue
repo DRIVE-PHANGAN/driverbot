@@ -14,7 +14,6 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
 import type { VehiclePhoto } from '@/types';
 
@@ -30,7 +29,6 @@ const primaryId = ref<number | null>(
         null,
 );
 const { t } = useLocale();
-const { canDeleteRecords } = useAdminCapabilities();
 
 watch(
     () => props.photos,
@@ -263,7 +261,6 @@ function remove(photo: VehiclePhoto): void {
                             ></Button
                         >
                         <Button
-                            v-if="canDeleteRecords"
                             type="button"
                             variant="ghost"
                             size="icon-sm"
