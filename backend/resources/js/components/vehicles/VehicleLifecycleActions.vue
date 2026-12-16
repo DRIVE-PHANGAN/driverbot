@@ -13,7 +13,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
 import type { VehicleListItem } from '@/types';
 
@@ -23,7 +22,6 @@ const props = defineProps<{
     hidePublication?: boolean;
 }>();
 const { t } = useLocale();
-const { canDeleteRecords } = useAdminCapabilities();
 type Action = 'archive' | 'restore' | 'delete' | 'unpublish';
 const action = ref<Action>('archive');
 const open = ref(false);
@@ -79,7 +77,6 @@ function submit(): void {
                     ><ArchiveRestore />{{ t('Restore vehicle') }}</Button
                 >
                 <Button
-                    v-if="canDeleteRecords"
                     type="button"
                     class="transition-colors duration-[350ms] ease-in-out motion-reduce:transition-none"
                     variant="destructive"

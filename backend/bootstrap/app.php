@@ -10,9 +10,7 @@ use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\AuthenticateServiceApiClient;
 use App\Http\Middleware\EnsureAdminIsActive;
-use App\Http\Middleware\EnsureAdminMayDelete;
 use App\Http\Middleware\EnsureAdminSessionVersion;
-use App\Http\Middleware\EnsureAdminTwoFactor;
 use App\Http\Middleware\EnsureCustomerSession;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -27,7 +25,6 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
@@ -72,16 +69,12 @@ return Application::configure(basePath: dirname(__DIR__))
             AuthenticateServiceApiClient::class,
         );
         $middleware->prependToPriorityList(StartSession::class, SelectCustomerSession::class);
-        // Refuse before route-model binding, so a blocked delete never even loads the record.
-        $middleware->prependToPriorityList(SubstituteBindings::class, EnsureAdminMayDelete::class);
 
         $middleware->encryptCookies(except: ['admin_locale', 'appearance', 'sidebar_state']);
 
         $middleware->web(prepend: [SelectCustomerSession::class], append: [
             EnsureCustomerSession::class,
             EnsureAdminSessionVersion::class,
-            EnsureAdminTwoFactor::class,
-            EnsureAdminMayDelete::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

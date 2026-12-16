@@ -31,9 +31,6 @@ export function useAdminCapabilities() {
     const canViewFinance = computed(
         () => page.props.adminCapabilities?.view_finance === true,
     );
-    const canDeleteRecords = computed(
-        () => page.props.adminCapabilities?.delete_records === true,
-    );
 
     return {
         canManage,
@@ -45,6 +42,5 @@ export function useAdminCapabilities() {
         canExtendBookings,
         canViewTimeline,
         canViewFinance,
-        canDeleteRecords,
     };
 }

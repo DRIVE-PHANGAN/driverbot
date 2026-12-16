@@ -29,8 +29,6 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string $role
  * @property bool $is_active
  * @property bool $can_view_finance Granted only by the admin:finance-access command.
- * @property bool $can_delete_records Off only for partner accounts (admin:partner); then every deletion is refused.
- * @property bool $requires_two_factor On for partner accounts (admin:partner); the admin area stays closed until 2FA is confirmed.
  * @property int $session_version
  * @property Carbon|null $last_login_at
  * @property Carbon|null $created_at
@@ -45,7 +43,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
     protected $table = 'admin_users';
 
-    protected $attributes = ['session_version' => 0, 'can_view_finance' => false, 'can_delete_records' => true, 'requires_two_factor' => false];
+    protected $attributes = ['session_version' => 0, 'can_view_finance' => false];
 
     /** @return HasOne<AdminTelegramBinding, $this> */
     public function telegramBinding(): HasOne
@@ -71,8 +69,6 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'is_active' => 'boolean',
             'can_view_finance' => 'boolean',
-            'can_delete_records' => 'boolean',
-            'requires_two_factor' => 'boolean',
             'session_version' => 'integer',
             'last_login_at' => 'datetime',
             /* @chisel-2fa */
