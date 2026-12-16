@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Domain\Administration\Services\AdminPinService;
 use App\Domain\Bookings\Services\BookingStatusMutationGuard;
 use App\Domain\CustomerAuth\Services\CustomerAuthContext;
 use App\Domain\CustomerAuth\Services\OidcTransport;
@@ -89,6 +90,8 @@ class AppServiceProvider extends ServiceProvider
                 $event->user->forceFill(['last_login_at' => now()])->saveQuietly();
                 if (request()->hasSession()) {
                     request()->session()->put('admin_session_version', $event->user->session_version);
+                    // PinLoginController marks its own sessions after this; every other sign-in is a full one.
+                    request()->session()->put(AdminPinService::SESSION_METHOD, 'full');
                     if ($event->user->role === 'booking_reviewer') {
                         // All login mechanisms (password, 2FA and passkey) honor intended.
                         // A saved owner-only destination must not strand the operator.

@@ -3,6 +3,8 @@ import { Form, Head } from '@inertiajs/vue3';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import type { PinSettings } from '@/components/ManagePin.vue';
+import ManagePin from '@/components/ManagePin.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -19,6 +21,7 @@ import ManageTwoFactor from '@/components/ManageTwoFactor.vue';
 
 type Props = {
     passwordRules: string;
+    pin: PinSettings;
 } /* @chisel-passkeys */ & ManagePasskeysProps /* @end-chisel-passkeys */ /* @chisel-2fa */ &
     ManageTwoFactorProps /* @end-chisel-2fa */;
 
@@ -124,6 +127,8 @@ const { t } = useLocale();
         :twoFactorEnabled="twoFactorEnabled"
     />
     <!-- @end-chisel-2fa -->
+
+    <ManagePin :pin="props.pin" />
 
     <!-- @chisel-passkeys -->
     <ManagePasskeys
