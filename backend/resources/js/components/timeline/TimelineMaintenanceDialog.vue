@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
 import type { TimelineBookingSelection, TimelineOccupancy } from '@/types';
 
@@ -23,6 +24,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
 const { t } = useLocale();
+const { canDeleteRecords } = useAdminCapabilities();
 const form = useForm({ vehicle_id: 0, starts_on: '', ends_on: '', label: '' });
 watch(
     () => props.open,
@@ -130,6 +132,7 @@ function submit(): void {
                         >{{ t('Cancel') }}</Button
                     >
                     <Button
+                        v-if="!occupancy || canDeleteRecords"
                         type="submit"
                         :variant="occupancy ? 'destructive' : 'default'"
                         :disabled="form.processing"

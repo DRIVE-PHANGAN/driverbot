@@ -103,8 +103,8 @@ async function mount() {
             },
             reset() {
                 for (const field of fields) {
-form[field] = structuredClone(defaults[field]);
-}
+                    form[field] = structuredClone(defaults[field]);
+                }
             },
             clearErrors() {
                 form.errors = {};
@@ -117,6 +117,9 @@ form[field] = structuredClone(defaults[field]);
         vue,
         '@inertiajs/vue3': { useForm },
         '@/lib/websiteCms': lib,
+        '@/composables/useAdminCapabilities': {
+            useAdminCapabilities: () => ({ canDeleteRecords: vue.ref(true) }),
+        },
         '@/composables/useWebsiteCms': {
             useWebsiteCms: () => ({
                 ct: (value) => value,
@@ -301,8 +304,8 @@ test('the rendered file control is native and upload precedes the explicit cover
     const elements = [];
     const walk = (node) => {
         if (node.type === 1) {
-elements.push(node);
-}
+            elements.push(node);
+        }
 
         node.children?.forEach(walk);
     };

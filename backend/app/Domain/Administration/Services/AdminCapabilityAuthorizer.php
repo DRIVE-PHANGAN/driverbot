@@ -29,6 +29,10 @@ class AdminCapabilityAuthorizer
         if ($capability === 'view_finance') {
             return $admin->role === 'full_admin' && $admin->can_view_finance;
         }
+        // Deleting data also needs the account flag; partner accounts have it switched off.
+        if ($capability === 'delete_records') {
+            return $admin->role === 'full_admin' && $admin->can_delete_records;
+        }
 
         return $admin->role === 'full_admin' || in_array($capability, [
             'review_bookings', 'create_bookings', 'quote_for_admin',

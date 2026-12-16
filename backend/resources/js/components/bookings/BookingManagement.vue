@@ -88,7 +88,7 @@ defineOptions({
 const currentPrice = computed(() => props.booking.price_snapshots[0] ?? null);
 const backHref = computed(() => props.return_to ?? '/bookings');
 const { t } = useLocale();
-const { canOverrideRentalPolicy } = useAdminCapabilities();
+const { canOverrideRentalPolicy, canDeleteRecords } = useAdminCapabilities();
 
 const actionForm = useForm({});
 // Panel order on the booking page is a personal layout preference saved in the
@@ -1373,6 +1373,7 @@ function deleteDocument(id: number): void {
                                     ></Button
                                 >
                                 <Button
+                                    v-if="canDeleteRecords"
                                     type="button"
                                     variant="ghost"
                                     size="icon-sm"
