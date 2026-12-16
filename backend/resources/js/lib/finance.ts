@@ -59,3 +59,44 @@ export function moveInGrid(
         col: clamp(target.col, size.cols),
     };
 }
+
+/** English names of the finance categories; the screens translate them with t(). */
+export const financeCategoryLabels: Record<string, string> = {
+    rental: 'Rental',
+    rental_offline: 'Rental outside the system',
+    sale: 'Sale',
+    deposit_kept: 'Deposit kept',
+    other_income: 'Other income',
+    service: 'Service',
+    oil: 'Oil change',
+    tires: 'Tyres',
+    repair: 'Repair',
+    instalment: 'Instalment',
+    insurance_tax: 'Insurance and tax',
+    rent: 'Rent',
+    salary: 'Salary',
+    ads: 'Advertising',
+    other_expense: 'Other expense',
+    purchase: 'Purchase',
+};
+
+export const financeIncomeCategories = [
+    'rental',
+    'rental_offline',
+    'sale',
+    'deposit_kept',
+    'other_income',
+] as const;
+
+export const financeExpenseCategories = [
+    'service',
+    'oil',
+    'tires',
+    'repair',
+    'instalment',
+    'insurance_tax',
+    'rent',
+    'salary',
+    'ads',
+    'other_expense',
+] as const;

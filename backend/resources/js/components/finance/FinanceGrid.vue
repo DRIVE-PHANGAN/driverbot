@@ -22,6 +22,8 @@ export type FinanceGridRow = {
     sublabel?: string;
     icon?: string | null;
     muted?: boolean;
+    /** Colour of the name cell, like the coloured names in the owner's workbook. */
+    color?: string | null;
 };
 export type FinanceGridTotal = {
     key: string;
@@ -169,7 +171,14 @@ function tone(value: number, kind: FinanceGridTotal['tone']): string {
                     :class="{ 'fin-sheet-muted': row.muted }"
                     :data-finance-grid-row="row.id"
                 >
-                    <th class="fin-sheet-name" scope="row">
+                    <th
+                        class="fin-sheet-name"
+                        scope="row"
+                        :data-colored="row.color ? 'true' : undefined"
+                        :style="
+                            row.color ? { '--fin-row': row.color } : undefined
+                        "
+                    >
                         <img
                             v-if="row.icon"
                             :src="row.icon"
@@ -403,6 +412,11 @@ thead tr:nth-child(3) .fin-sheet-corner {
     background: var(--fin-card);
     padding: 4px 8px;
     text-align: left;
+}
+.fin-sheet-name[data-colored] {
+    box-shadow: inset 6px 0 0 var(--fin-row);
+    background: color-mix(in srgb, var(--fin-row) 22%, var(--fin-card));
+    padding-left: 14px;
 }
 .fin-sheet-name img {
     display: inline-block;

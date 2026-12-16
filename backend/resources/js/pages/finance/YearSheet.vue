@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/sheet';
 import { useLocale } from '@/composables/useLocale';
 import { bookingStatusLabels, formatDate } from '@/lib/bookings';
-import { financeMoney } from '@/lib/finance';
+import { financeCategoryLabels, financeMoney } from '@/lib/finance';
 import type { BookingStatus } from '@/types';
 
 type CellBooking = {
@@ -31,15 +31,18 @@ type CellBooking = {
     share: number;
 };
 type CellRecord = {
-    id: number;
+    id: number | null;
     date: string;
+    category: string;
     description: string;
+    km: number | null;
     cost: number;
 };
 type SheetCell = {
     income: number;
     service: number;
     bookings: CellBooking[];
+    income_entries: CellRecord[];
     records: CellRecord[];
 };
 type SheetRow = {
@@ -48,7 +51,10 @@ type SheetRow = {
     code: string;
     icon_url: string | null;
     type: string;
+    kind: string;
     is_active: boolean;
+    sold_on: string | null;
+    row_color: string | null;
     cells: SheetCell[];
     income: number;
     service: number;
@@ -67,7 +73,8 @@ const props = defineProps<{
             net: number;
         };
     };
-    filters: { year: number; type: string };
+    groups: Array<{ id: number; name: string; in_owner_balance: boolean }>;
+    filters: { year: number; type: string; group: string };
     today: string;
 }>();
 
@@ -82,12 +89,25 @@ defineOptions({
 
 const { t, locale } = useLocale();
 const type = ref(props.filters.type);
+const group = ref(props.filters.group);
+const groupOptions = computed(() => [
+    { value: 'owner', label: t('My balance') },
+    ...props.groups.map((item) => ({
+        value: String(item.id),
+        label: item.name,
+    })),
+    { value: 'all', label: t('All groups') },
+]);
 const money = (value: number): string => financeMoney(value, locale.value);
 
-function show(year: number, nextType = type.value): void {
+function show(
+    year: number,
+    nextType = type.value,
+    nextGroup = group.value,
+): void {
     router.get(
         '/finance/year',
-        { year, type: nextType },
+        { year, type: nextType, group: nextGroup },
         { preserveScroll: true, preserveState: true, replace: true },
     );
 }
@@ -114,11 +134,38 @@ const rows = computed(() =>
     props.sheet.rows.map((row) => ({
         id: row.id,
         label: row.name,
-        sublabel: row.is_active ? undefined : t('retired'),
+        sublabel: rowNote(row),
         icon: row.icon_url,
         muted: !row.is_active,
+        color: row.row_color,
     })),
 );
+function rowNote(row: SheetRow): string | undefined {
+    const parts: string[] = [];
+
+    if (row.code !== '') {
+        parts.push(`№ ${row.code}`);
+    }
+
+    if (row.sold_on !== null) {
+        parts.push(t('sold :date', { date: formatDate(row.sold_on) }));
+    } else if (!row.is_active) {
+        parts.push(t('retired'));
+    }
+
+    return parts.length > 0 ? parts.join(' · ') : undefined;
+}
+
+function recordLabel(record: CellRecord): string {
+    const category = t(
+        financeCategoryLabels[record.category] ?? record.category,
+    );
+
+    return record.description === ''
+        ? category
+        : `${category} · ${record.description}`;
+}
+
 const totals: FinanceGridTotal[] = [
     { key: 'income', label: '+', tone: 'income' },
     { key: 'service', label: '−', tone: 'expense' },
@@ -133,7 +180,9 @@ function value(row: number, group: number, column: number): number {
 function count(row: number, group: number, column: number): number {
     const cell = props.sheet.rows[row].cells[group];
 
-    return column === 0 ? cell.bookings.length : cell.records.length;
+    return column === 0
+        ? cell.bookings.length + cell.income_entries.length
+        : cell.records.length;
 }
 
 function rowTotal(row: number, key: string): number {
@@ -212,6 +261,15 @@ function select(selection: FinanceGridSelection): void {
                     </button>
                 </div>
                 <AdminSelect
+                    v-model="group"
+                    class="w-44"
+                    :aria-label="t('Finance group')"
+                    :options="groupOptions"
+                    @update:model-value="
+                        show(sheet.year, type, String($event ?? 'owner'))
+                    "
+                />
+                <AdminSelect
                     v-model="type"
                     class="w-36"
                     :aria-label="t('Vehicle type')"
@@ -221,7 +279,7 @@ function select(selection: FinanceGridSelection): void {
                         { value: 'all', label: t('All vehicles') },
                     ]"
                     @update:model-value="
-                        show(sheet.year, String($event ?? 'scooter'))
+                        show(sheet.year, String($event ?? 'all'))
                     "
                 />
             </div>
@@ -248,7 +306,7 @@ function select(selection: FinanceGridSelection): void {
         <p class="fin-note">
             {{
                 t(
-                    'Income comes from confirmed bookings, spread over the rental days. Service comes from the service history. Tap a cell to see what it is made of. Typing amounts straight into the cells comes in the next stage.',
+                    'Income comes from confirmed bookings, spread over the rental days, plus typed income. Expenses are the typed amounts and the purchase price in the month of purchase. Tap a cell to see what it is made of. Typing amounts straight into the cells comes in the next stage.',
                 )
             }}
         </p>
@@ -309,16 +367,38 @@ function select(selection: FinanceGridSelection): void {
                                     <strong>{{ money(booking.share) }}</strong>
                                 </li>
                             </ul>
-                            <p v-else>{{ t('No rentals in this month.') }}</p>
+                            <ul v-if="detail.cell.income_entries.length">
+                                <li
+                                    v-for="entry in detail.cell.income_entries"
+                                    :key="`entry-${entry.id}`"
+                                >
+                                    <span>{{ recordLabel(entry) }}</span>
+                                    <small>{{ formatDate(entry.date) }}</small>
+                                    <strong>{{ money(entry.cost) }}</strong>
+                                </li>
+                            </ul>
+                            <p
+                                v-if="
+                                    !detail.cell.bookings.length &&
+                                    !detail.cell.income_entries.length
+                                "
+                            >
+                                {{ t('No rentals in this month.') }}
+                            </p>
                         </template>
                         <template v-else>
                             <ul v-if="detail.cell.records.length">
                                 <li
                                     v-for="record in detail.cell.records"
-                                    :key="record.id"
+                                    :key="`${record.category}-${record.id}`"
                                 >
-                                    <span>{{ record.description }}</span>
-                                    <small>{{ formatDate(record.date) }}</small>
+                                    <span>{{ recordLabel(record) }}</span>
+                                    <small>
+                                        {{ formatDate(record.date) }}
+                                        <template v-if="record.km !== null">
+                                            · {{ record.km }} km
+                                        </template>
+                                    </small>
                                     <strong>{{ money(record.cost) }}</strong>
                                 </li>
                             </ul>
@@ -328,7 +408,7 @@ function select(selection: FinanceGridSelection): void {
                             <p class="fin-cell-hint">
                                 {{
                                     t(
-                                        'Service records are added on the Overview tab, in the vehicle row.',
+                                        'Service records are added on the Overview tab, in the vehicle row. Groups, rows and their colours are set up on the Settings tab.',
                                     )
                                 }}
                             </p>

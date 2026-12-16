@@ -5,12 +5,17 @@ import { reactive, ref } from 'vue';
 import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate } from '@/lib/bookings';
-import { financeMoney, financePlain } from '@/lib/finance';
+import {
+    financeCategoryLabels,
+    financeMoney,
+    financePlain,
+} from '@/lib/finance';
 
 export type ServiceRecord = {
     id: number;
     date: string;
     description: string;
+    category: string;
     cost: number;
 };
 
@@ -140,7 +145,7 @@ function removeService(record: ServiceRecord): void {
         return;
     }
 
-    router.delete(`/finance/service-records/${record.id}`, requestOptions);
+    router.delete(`/finance/entries/${record.id}`, requestOptions);
 }
 </script>
 
@@ -293,7 +298,13 @@ function removeService(record: ServiceRecord): void {
                             :key="record.id"
                         >
                             <time>{{ formatDate(record.date) }}</time>
-                            <span>{{ record.description }}</span>
+                            <span>{{
+                                record.description ||
+                                t(
+                                    financeCategoryLabels[record.category] ??
+                                        record.category,
+                                )
+                            }}</span>
                             <strong class="fin-expense">{{
                                 money(record.cost)
                             }}</strong>

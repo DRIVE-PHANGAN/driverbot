@@ -2,24 +2,37 @@
 
 namespace App\Domain\Finance\Queries;
 
+use App\Domain\Finance\Enums\FinanceAssetKind;
+use App\Domain\Finance\Enums\FinanceDirection;
+use App\Domain\Finance\Support\FinanceScope;
 use App\Domain\Finance\Support\RentalSpread;
 use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Models\Booking;
+use App\Models\FinanceAsset;
+use App\Models\FinanceEntry;
+use App\Models\FinanceGroup;
 use App\Models\PricingSeasonMonth;
 use App\Models\Vehicle;
-use App\Models\VehicleServiceRecord;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
- * One calendar year laid out like the owner's spreadsheet: vehicles down the side,
- * twelve months across, rental income and service cost in every cell.
+ * One calendar year laid out like the owner's spreadsheet: sheet rows down the side,
+ * twelve months across, income and expenses in every cell.
  *
- * Income follows the same rule as the finance overview (see RentalSpread). Every cell is
- * rounded to whole baht first and all totals are sums of the shown cells, so the sheet
- * always adds up on screen.
+ * Income = rentals from bookings (same rule as the overview, see RentalSpread) plus typed
+ * income entries. Expenses = typed expense entries plus the purchase price in the month of
+ * purchase. Every cell is rounded to whole baht first and all totals are sums of the shown
+ * cells, so the sheet always adds up on screen.
  */
 final class FinanceYearSheet
 {
+    /** Group filter: the owner's balance (default), every group, or one group id. */
+    public const GROUP_OWNER = 'owner';
+
+    public const GROUP_ALL = 'all';
+
     /**
      * @return array{
      *     year: int,
@@ -28,8 +41,9 @@ final class FinanceYearSheet
      *     totals: array{months: list<array{income: int, service: int, net: int}>, income: int, service: int, net: int}
      * }
      */
-    public function build(int $year, ?string $type = null): array
+    public function build(int $year, ?string $type = null, string $group = self::GROUP_OWNER, ?FinanceScope $scope = null): array
     {
+        $scope ??= FinanceScope::everything();
         $yearStart = CarbonImmutable::create($year, 1, 1, 0, 0, 0, 'UTC');
         $yearEnd = $yearStart->addYear();
         $monthStarts = [];
@@ -37,18 +51,20 @@ final class FinanceYearSheet
             $monthStarts[$month] = $yearStart->addMonths($month - 1);
         }
 
-        $vehicles = Vehicle::query()
-            ->when($type !== null, fn ($query) => $query->where('type', $type))
-            ->orderBy('sort_order')->orderBy('name')
-            ->get(['id', 'name', 'external_code', 'type', 'is_active', 'archived_at', 'icon_path']);
-        $ids = $vehicles->map(fn (Vehicle $vehicle): int => (int) $vehicle->id)->all();
+        $assets = $this->assets($type, $group, $scope);
+        $assetByVehicle = [];
+        foreach ($assets as $asset) {
+            if ($asset->vehicle_id !== null) {
+                $assetByVehicle[(int) $asset->vehicle_id] = (int) $asset->id;
+            }
+        }
 
-        /** @var array<int, array<int, array{income: float, bookings: list<array<string, mixed>>, service: int, records: list<array<string, mixed>>}>> $cells */
+        /** @var array<int, array<int, array<string, mixed>>> $cells */
         $cells = [];
-        $blank = fn (): array => ['income' => 0.0, 'bookings' => [], 'service' => 0, 'records' => []];
+        $blank = fn (): array => ['income' => 0.0, 'bookings' => [], 'income_entries' => [], 'service' => 0, 'records' => []];
 
         $bookings = Booking::query()
-            ->whereIn('vehicle_id', $ids)
+            ->whereIn('vehicle_id', array_keys($assetByVehicle))
             ->whereIn('status', RentalSpread::revenueStatusValues())
             ->whereDate('starts_on', '<', $yearEnd->toDateString())
             ->whereDate('ends_on', '>=', $yearStart->toDateString())
@@ -57,7 +73,7 @@ final class FinanceYearSheet
             ->get(['id', 'vehicle_id', 'starts_on', 'ends_on', 'status']);
 
         foreach ($bookings as $booking) {
-            $id = (int) $booking->vehicle_id;
+            $id = $assetByVehicle[(int) $booking->vehicle_id];
             [$start, $end] = RentalSpread::range($booking);
             $rentalDays = (int) $start->diffInDays($end);
             $total = RentalSpread::total($booking);
@@ -82,35 +98,62 @@ final class FinanceYearSheet
             }
         }
 
-        $records = VehicleServiceRecord::query()
-            ->whereIn('vehicle_id', $ids)
-            ->whereDate('performed_on', '>=', $yearStart->toDateString())
-            ->whereDate('performed_on', '<', $yearEnd->toDateString())
-            ->orderBy('performed_on')->orderBy('id')
-            ->get(['id', 'vehicle_id', 'performed_on', 'description', 'cost_thb']);
+        $entries = FinanceEntry::query()
+            ->whereIn('finance_asset_id', $assets->modelKeys())
+            ->whereDate('entry_on', '>=', $yearStart->toDateString())
+            ->whereDate('entry_on', '<', $yearEnd->toDateString())
+            ->orderBy('entry_on')->orderBy('id')
+            ->get(['id', 'finance_asset_id', 'entry_on', 'direction', 'category', 'amount_thb', 'odometer_km', 'note']);
 
-        foreach ($records as $record) {
-            $id = (int) $record->vehicle_id;
-            $date = substr((string) $record->getRawOriginal('performed_on'), 0, 10);
+        foreach ($entries as $entry) {
+            $id = (int) $entry->finance_asset_id;
+            $date = substr((string) $entry->getRawOriginal('entry_on'), 0, 10);
             $month = (int) substr($date, 5, 2);
-            $cost = (int) $record->getRawOriginal('cost_thb');
-            $cells[$id][$month] ??= $blank();
-            $cells[$id][$month]['service'] += $cost;
-            $cells[$id][$month]['records'][] = [
-                'id' => (int) $record->id,
+            $amount = (int) $entry->getRawOriginal('amount_thb');
+            $line = [
+                'id' => (int) $entry->id,
                 'date' => $date,
-                'description' => (string) $record->description,
-                'cost' => $cost,
+                'category' => $entry->category->value,
+                'description' => (string) ($entry->note ?? ''),
+                'km' => $entry->odometer_km === null ? null : (int) $entry->odometer_km,
+                'cost' => $amount,
+            ];
+            $cells[$id][$month] ??= $blank();
+            if ($entry->direction === FinanceDirection::Income) {
+                $cells[$id][$month]['income'] += $amount;
+                $cells[$id][$month]['income_entries'][] = $line;
+            } else {
+                $cells[$id][$month]['service'] += $amount;
+                $cells[$id][$month]['records'][] = $line;
+            }
+        }
+
+        foreach ($assets as $asset) {
+            // In the owner's workbook a purchase is an expense of the row in the month it was bought.
+            $bought = $asset->getRawOriginal('purchased_on');
+            $price = $asset->getRawOriginal('purchase_price_thb');
+            if ($bought === null || $price === null || (int) $price === 0 || (int) substr((string) $bought, 0, 4) !== $year) {
+                continue;
+            }
+            $id = (int) $asset->id;
+            $month = (int) substr((string) $bought, 5, 2);
+            $cells[$id][$month] ??= $blank();
+            $cells[$id][$month]['service'] += (int) $price;
+            $cells[$id][$month]['records'][] = [
+                'id' => null,
+                'date' => substr((string) $bought, 0, 10),
+                'category' => 'purchase',
+                'description' => '',
+                'km' => null,
+                'cost' => (int) $price,
             ];
         }
 
         $monthTotals = array_fill(1, 12, ['income' => 0, 'service' => 0, 'net' => 0]);
         $rows = [];
-        foreach ($vehicles as $vehicle) {
-            $id = (int) $vehicle->id;
-            $active = (bool) $vehicle->is_active && $vehicle->archived_at === null;
-            // Retired vehicles stay in the years in which they still earned or cost money.
-            if (! $active && ! isset($cells[$id])) {
+        foreach ($assets as $asset) {
+            $id = (int) $asset->id;
+            if (! $this->belongsToYear($asset, $yearStart, isset($cells[$id]))) {
                 continue;
             }
 
@@ -123,6 +166,7 @@ final class FinanceYearSheet
                     'income' => $cellIncome,
                     'service' => $cell['service'],
                     'bookings' => $cell['bookings'],
+                    'income_entries' => $cell['income_entries'],
                     'records' => $cell['records'],
                 ];
                 $income += $cellIncome;
@@ -131,13 +175,20 @@ final class FinanceYearSheet
                 $monthTotals[$month]['service'] += $cell['service'];
             }
 
+            $vehicle = $asset->vehicle;
             $rows[] = [
                 'id' => $id,
-                'name' => (string) $vehicle->name,
-                'code' => (string) $vehicle->external_code,
-                'icon_url' => app(VehicleIconService::class)->url($vehicle),
-                'type' => (string) $vehicle->getRawOriginal('type'),
-                'is_active' => $active,
+                'vehicle_id' => $vehicle?->id,
+                'name' => $asset->label,
+                // Only the owner's own fleet number, like column B of his workbook.
+                'code' => (string) ($asset->fleet_number ?? ''),
+                'icon_url' => $vehicle === null ? null : app(VehicleIconService::class)->url($vehicle),
+                'type' => $vehicle === null ? $asset->kind->value : (string) $vehicle->getRawOriginal('type'),
+                'kind' => $asset->kind->value,
+                'is_active' => $this->isActive($asset),
+                'sold_on' => $this->date($asset->getRawOriginal('sold_on')),
+                'row_color' => $asset->row_color,
+                'group_id' => $asset->finance_group_id,
                 'cells' => $row,
                 'income' => $income,
                 'service' => $service,
@@ -162,6 +213,70 @@ final class FinanceYearSheet
                 'net' => $income - $service,
             ],
         ];
+    }
+
+    /** @return list<array{id: int, name: string, in_owner_balance: bool}> */
+    public function groups(): array
+    {
+        $groups = [];
+        foreach (FinanceGroup::query()->orderBy('sort_order')->orderBy('id')->get(['id', 'name', 'in_owner_balance']) as $group) {
+            $groups[] = ['id' => $group->id, 'name' => $group->name, 'in_owner_balance' => $group->in_owner_balance];
+        }
+
+        return $groups;
+    }
+
+    /** @return Collection<int, FinanceAsset> */
+    private function assets(?string $type, string $group, FinanceScope $scope)
+    {
+        $query = FinanceAsset::query()
+            ->select('finance_assets.*')
+            ->join('finance_groups', 'finance_groups.id', '=', 'finance_assets.finance_group_id')
+            ->with('vehicle:id,name,external_code,type,is_active,archived_at,icon_path')
+            ->orderBy('finance_groups.sort_order')->orderBy('finance_groups.id')
+            ->orderBy('finance_assets.sort_order')->orderBy('finance_assets.id');
+
+        if ($group === self::GROUP_OWNER) {
+            $query->where('finance_groups.in_owner_balance', true);
+        } elseif ($group !== self::GROUP_ALL) {
+            $query->where('finance_assets.finance_group_id', (int) $group);
+        }
+
+        // Rows without a fleet vehicle (sold bikes, EXTRA) have no type and show only under "all".
+        if ($type !== null) {
+            $query->whereHas('vehicle', fn (Builder $vehicles) => $vehicles->where('type', $type));
+        }
+
+        return $scope->constrain($query)->get();
+    }
+
+    private function isActive(FinanceAsset $asset): bool
+    {
+        $vehicle = $asset->vehicle;
+        if ($vehicle instanceof Vehicle) {
+            return (bool) $vehicle->is_active && $vehicle->archived_at === null && $asset->getRawOriginal('sold_on') === null;
+        }
+
+        return $asset->kind === FinanceAssetKind::General || $asset->getRawOriginal('sold_on') === null;
+    }
+
+    /** Retired and sold rows stay only in the years in which they still earned or cost money. */
+    private function belongsToYear(FinanceAsset $asset, CarbonImmutable $yearStart, bool $hasData): bool
+    {
+        if ($hasData || $asset->kind === FinanceAssetKind::General) {
+            return true;
+        }
+        $sold = $this->date($asset->getRawOriginal('sold_on'));
+        if ($sold !== null) {
+            return $sold >= $yearStart->toDateString();
+        }
+
+        return $this->isActive($asset);
+    }
+
+    private function date(mixed $value): ?string
+    {
+        return $value === null ? null : substr((string) $value, 0, 10);
     }
 
     /** @return list<array{month: int, season: string|null}> */
