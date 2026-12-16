@@ -46,7 +46,7 @@ class WebsiteDesignV2Test extends TestCase
                 ->assertSee('data-design="v2"', false)
                 ->assertSee('v2-hero', false)
                 ->assertSee('data-v2-rides', false)
-                ->assertSee(trans('website_v2.h1a', [], $locale));
+                ->assertSeeText(trans('website_v2.h1a', [], $locale));
 
             $terms = $this->get('/'.$locale.'/policies/terms')->assertOk()
                 ->assertSee('v2-terms-doc', false)

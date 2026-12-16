@@ -2,6 +2,8 @@
 @php
     $v = fn ($key, $replace = []) => __('website_v2.'.$key, $replace, $locale);
     $arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+    // Each slogan word is its own <i>, so the "living hero" animation can bring it in word by word.
+    $heroWords = fn ($text) => collect(preg_split('/\s+/u', trim($text)))->map(fn ($word) => '<i class="v2-w">'.e($word).'</i>')->implode(' ');
     $check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
     $stats = [
         ['st1', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9 15l2 2 4-4"/>'],
@@ -15,7 +17,7 @@
         <picture><source media="(max-width:760px)" srcset="/website/images/v2/hero-island-mobile.webp"><img class="v2-hero-img" src="/website/images/v2/hero-island.webp" alt="{{ $v('hero_alt') }}" width="1843" height="1000" fetchpriority="high"></picture>
         <div class="v2-wrap">
             <p class="v2-kicker">{{ $v('kicker') }}</p>
-            <h1 class="v2-h1"><span class="v2-h1-plain">{{ $v('h1a') }}</span> <span>{{ $v('h1b') }}</span></h1>
+            <h1 class="v2-h1"><span class="v2-h1-plain">{!! $heroWords($v('h1a')) !!}</span> <span>{!! $heroWords($v('h1b')) !!}</span></h1>
             <p class="v2-lead">{{ $v('lead') }}</p>
             <div class="v2-btns">
                 <a class="v2-btn v2-btn--glass" href="{{ $navigation['scooters'] }}">{{ $v('cta_scooters') }}</a>
@@ -50,7 +52,7 @@
         </ul>
     </div></section>
 
-    <section class="v2-section v2-rides" data-v2-rides><div class="v2-wrap">
+    <section class="v2-section v2-rides" id="rides" data-v2-rides><div class="v2-wrap">
         <div class="v2-rides-head">
             <p class="v2-kicker">{{ $v('rides_k') }}</p>
             <h2 class="v2-h2">{{ $v('rides_h') }}</h2>
@@ -76,12 +78,14 @@
                     <clipPath id="v2-rp-clip-scooters"><rect x="0" y="512" width="1300" height="788"/></clipPath>
                 </defs>
                 <image href="/website/images/v2/rides-circle.webp" width="1300" height="1300"/>
-                <image class="v2-rp-dim" href="/website/images/v2/rides-circle.webp" width="1300" height="1300" filter="url(#v2-rp-dark)"/>
-                <g class="v2-rp-hi" data-for="cars"><image href="/website/images/v2/mask-cars.webp" width="1300" height="1300" filter="url(#v2-rp-glow)"/></g>
-                <g class="v2-rp-hi" data-for="scooters" clip-path="url(#v2-rp-clip-scooters)"><image href="/website/images/v2/mask-scooters.webp" width="1300" height="1300" filter="url(#v2-rp-glow)"/></g>
                 <a class="v2-rp-hot" data-zone="cars" href="{{ $navigation['cars'] }}" aria-label="{{ $v('nav_cars') }}"><polygon points="65,581 78,565 120,548 170,535 195,515 222,483 260,478 350,478 435,484 478,495 495,518 558,518 641,516 718,520 776,530 785,548 795,580 803,597 843,612 846,650 842,690 800,672 740,666 700,660 645,660 625,695 603,725 603,760 605,815 560,832 450,805 300,812 247,792 247,769 251,711 250,690 197,683 88,680 71,667 63,620"/></a>
                 <a class="v2-rp-hot" data-zone="scooters" href="{{ $navigation['scooters'] }}" aria-label="{{ $v('nav_scooters') }}"><polygon points="645,660 700,660 740,666 800,672 842,690 846,650 843,612 803,597 790,560 783,530 800,524 815,535 840,585 858,575 868,538 892,532 925,540 942,550 965,556 970,580 990,594 1040,596 1095,590 1105,560 1108,528 1125,520 1152,528 1160,555 1175,595 1200,615 1222,650 1245,688 1246,735 1235,765 1200,782 1160,776 1140,752 1100,740 1045,745 1040,790 1049,842 1040,885 1010,920 976,930 935,915 905,880 880,885 860,870 810,839 791,829 746,826 700,855 690,880 666,890 640,878 622,850 620,815 603,760 603,725 625,695"/></a>
             </svg>
+            {{-- The darkened picture and the lit vehicles are separate layers above it, so the browser draws
+                 them once at full quality and only fades them in on hover (no blurry frame while fading). --}}
+            <svg class="v2-rp-layer v2-rp-dim" viewBox="0 0 1300 1300" aria-hidden="true" focusable="false"><image href="/website/images/v2/rides-circle.webp" width="1300" height="1300" filter="url(#v2-rp-dark)"/></svg>
+            <svg class="v2-rp-layer v2-rp-hi" data-for="cars" viewBox="0 0 1300 1300" aria-hidden="true" focusable="false"><image href="/website/images/v2/mask-cars.webp" width="1300" height="1300" filter="url(#v2-rp-glow)"/></svg>
+            <svg class="v2-rp-layer v2-rp-hi" data-for="scooters" viewBox="0 0 1300 1300" aria-hidden="true" focusable="false"><g clip-path="url(#v2-rp-clip-scooters)"><image href="/website/images/v2/mask-scooters.webp" width="1300" height="1300" filter="url(#v2-rp-glow)"/></g></svg>
             <a class="v2-rp-tag v2-btn v2-btn--glass v2-rp-tag--cars" data-zone="cars" data-tag="cars" href="{{ $navigation['cars'] }}"><span>{{ $v('cta_cars') }}</span>{!! $arrow !!}</a>
             <a class="v2-rp-tag v2-btn v2-btn--glass v2-rp-tag--scooters" data-zone="scooters" data-tag="scooters" href="{{ $navigation['scooters'] }}"><span>{{ $v('cta_scooters') }}</span>{!! $arrow !!}</a>
         </div>

@@ -300,6 +300,74 @@ function resetCards(): void {
     apply(theme);
 }
 
+// Page animations: an on/off switch each and, where it makes sense, a strength slider.
+const animRows: {
+    key: 'animReveal' | 'animTilt' | 'animHero' | 'animMobileBar';
+    label: [string, string];
+    hint: [string, string];
+    strength?: 'animRevealStrength' | 'animTiltStrength' | 'animHeroStrength';
+    strengthLabel?: [string, string];
+    color?: 'animTiltColor';
+    colorLabel?: [string, string];
+}[] = [
+    {
+        key: 'animReveal',
+        label: ['Reveal on scroll', 'Появление при прокрутке'],
+        hint: [
+            'Cards and sections fade in and slide up one after another, once, as they come into view.',
+            'Карточки и разделы плавно выезжают снизу один за другим — один раз, когда попадают на экран.',
+        ],
+        strength: 'animRevealStrength',
+        strengthLabel: ['Slide distance', 'Расстояние выезда'],
+    },
+    {
+        key: 'animTilt',
+        label: [
+            '3D tilt and glow on vehicle cards',
+            '3D-наклон и свечение карточек',
+        ],
+        hint: [
+            'On a computer with a mouse the card leans towards the pointer and lights up. Phones keep the card still.',
+            'На компьютере с мышью карточка наклоняется к курсору и подсвечивается. На телефоне карточка не двигается.',
+        ],
+        strength: 'animTiltStrength',
+        strengthLabel: ['Tilt and glow strength', 'Сила наклона и свечения'],
+        color: 'animTiltColor',
+        colorLabel: ['Glow colour', 'Цвет свечения'],
+    },
+    {
+        key: 'animHero',
+        label: ['Living main picture', 'Живая главная картинка'],
+        hint: [
+            'Home page: the photo zooms in very slowly, the slogan appears word by word and the first button pulses softly.',
+            'Главная страница: фото очень медленно приближается, слоган появляется по словам, первая кнопка мягко пульсирует.',
+        ],
+        strength: 'animHeroStrength',
+        strengthLabel: ['Photo zoom', 'Приближение фото'],
+    },
+    {
+        key: 'animMobileBar',
+        label: ['Booking bar on phones', 'Нижняя панель на телефоне'],
+        hint: [
+            'A bar fixed at the bottom of the phone screen: Book · Telegram · WhatsApp (links from the contact settings).',
+            'Панель внизу экрана телефона: Забронировать · Telegram · WhatsApp (ссылки из настроек контактов).',
+        ],
+    },
+];
+const animKeys = (Object.keys(DEFAULT_THEME) as (keyof WebsiteTheme)[]).filter(
+    (key) => key.startsWith('anim'),
+);
+
+function resetAnimations(): void {
+    const theme = { ...form.theme };
+
+    for (const key of animKeys) {
+        (theme as Record<string, unknown>)[key] = DEFAULT_THEME[key];
+    }
+
+    apply(theme);
+}
+
 function clearEffects(): void {
     const theme = { ...form.theme };
 
@@ -1177,6 +1245,92 @@ const chip =
                     @click="clearEffects"
                 >
                     {{ tr('Remove all effects', 'Убрать все эффекты') }}
+                </Button>
+            </fieldset>
+
+            <fieldset class="space-y-3" data-animations>
+                <legend class="text-sm font-semibold">
+                    {{ tr('Animations', 'Анимации') }}
+                </legend>
+                <p class="text-xs text-muted-foreground">
+                    {{
+                        tr(
+                            'Visitors who switched off animations in their phone or computer settings see no movement.',
+                            'Посетители, которые выключили анимации в настройках телефона или компьютера, движения не увидят.',
+                        )
+                    }}
+                </p>
+                <div
+                    v-for="row in animRows"
+                    :key="row.key"
+                    class="space-y-2 rounded-lg border p-3"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <label
+                            :for="`website-${row.key}`"
+                            class="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-sm font-medium"
+                        >
+                            <input
+                                :id="`website-${row.key}`"
+                                type="checkbox"
+                                class="size-5 shrink-0 accent-orange-500"
+                                :checked="form.theme[row.key] === 'on'"
+                                @change="
+                                    form.theme[row.key] = (
+                                        $event.target as HTMLInputElement
+                                    ).checked
+                                        ? 'on'
+                                        : 'off'
+                                "
+                            />
+                            {{ tr(...row.label) }}
+                        </label>
+                        <input
+                            v-if="row.color"
+                            type="color"
+                            class="h-11 w-14 cursor-pointer rounded-md border bg-transparent p-1"
+                            :aria-label="tr(...row.colorLabel!)"
+                            :value="form.theme[row.color].toLowerCase()"
+                            @input="
+                                setColor(
+                                    row.color,
+                                    ($event.target as HTMLInputElement).value,
+                                )
+                            "
+                        />
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        {{ tr(...row.hint) }}
+                    </p>
+                    <template v-if="row.strength">
+                        <Label :for="`website-${row.strength}`" class="text-sm"
+                            >{{ tr(...row.strengthLabel!) }}:
+                            {{ form.theme[row.strength] }}%</Label
+                        >
+                        <input
+                            :id="`website-${row.strength}`"
+                            v-model.number="form.theme[row.strength]"
+                            type="range"
+                            class="w-full accent-orange-500 disabled:opacity-40"
+                            :min="RANGES[row.strength][0]"
+                            :max="RANGES[row.strength][1]"
+                            :disabled="form.theme[row.key] !== 'on'"
+                            step="1"
+                        />
+                    </template>
+                </div>
+                <InputError
+                    v-for="key in animKeys"
+                    :key="`error-${key}`"
+                    :message="form.errors[`theme.${key}` as never]"
+                />
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="min-h-11 w-full"
+                    @click="resetAnimations"
+                >
+                    {{ tr('Animations as designed', 'Анимации как в дизайне') }}
                 </Button>
             </fieldset>
 
