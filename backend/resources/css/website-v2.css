@@ -2192,6 +2192,51 @@ a.v2-tc-card:hover .v2-tc-go svg {
 }
 
 /* find us */
+.v2-tc-news {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    max-width: 760px;
+    margin: 18px 0 0;
+    padding: 14px 18px;
+    border-radius: calc(var(--tp-radius) * 0.9);
+    background: color-mix(in srgb, var(--tp-orange) 12%, var(--tp-card));
+    border: 1px solid color-mix(in srgb, var(--tp-orange) 45%, transparent);
+    line-height: 1.5;
+}
+.v2-tc-news b {
+    color: #fff;
+}
+.v2-tc-news-tag {
+    flex: none;
+    margin-top: 1px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--tp-orange);
+    color: #111;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.v2-tc-alt {
+    display: grid;
+    gap: 8px;
+    padding-top: 16px;
+    border-top: 1px solid var(--tp-line);
+}
+.v2-tc-alt .v2-tp-sub {
+    margin: 0;
+}
+.v2-tc-alt-addr {
+    margin: 0;
+    font-weight: 700;
+}
+.v2-tc-alt-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
 .v2-tc-find {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
