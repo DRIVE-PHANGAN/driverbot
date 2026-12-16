@@ -1124,6 +1124,32 @@ const russianMessages: Record<string, string> = {
     'Vehicle available': 'Техника свободна',
     'Dates occupied': 'Даты заняты',
     'Save dates': 'Сохранить даты',
+    'Change vehicle': 'Сменить технику',
+    'Only vehicles free for the same dates are shown. Dates stay unchanged.':
+        'Показана только техника, свободная на те же даты. Даты не меняются.',
+    'Current vehicle': 'Сейчас в брони',
+    'Looking for free vehicles…': 'Ищем свободную технику…',
+    'The list of free vehicles could not be loaded.':
+        'Не удалось загрузить список свободной техники.',
+    'No other vehicle is free for these dates.':
+        'На эти даты нет другой свободной техники.',
+    'Free vehicles': 'Свободная техника',
+    'No price for these dates': 'Нет цены на эти даты',
+    'Price after the change': 'Цена после замены',
+    'Keep the current price': 'Оставить текущую цену',
+    'The client pays the same amount as agreed before.':
+        'Клиент платит ту же сумму, что и договаривались.',
+    'Use the new vehicle price': 'Взять цену новой техники',
+    'A new automatic price is calculated for the new vehicle and the same dates.':
+        'Цена будет рассчитана заново по тарифам новой техники на те же даты.',
+    'Vehicle changes': 'Замены техники',
+    'New price accepted': 'Принята новая цена',
+    'Price kept': 'Цена сохранена',
+    'Booking vehicle changed.': 'Техника в брони изменена.',
+    'Choose a different vehicle.': 'Выберите другую технику.',
+    'This vehicle is not in service.': 'Эта техника не в работе.',
+    'The vehicle cannot be changed in the current booking status.':
+        'В текущем статусе брони технику сменить нельзя.',
     'Set final price': 'Установить итоговую цену',
     'The automatic calculation remains in history.':
         'Автоматический расчёт останется в истории.',

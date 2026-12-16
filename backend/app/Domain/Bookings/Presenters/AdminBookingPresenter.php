@@ -8,6 +8,7 @@ use App\Domain\Bookings\Services\BookingExtensionService;
 use App\Domain\Customers\Enums\ContactType;
 use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Domain\Vehicles\Services\VehiclePhotoService;
+use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\BookingExtension;
 use App\Models\BookingPriceSnapshot;
@@ -51,7 +52,7 @@ class AdminBookingPresenter
                 'to_status' => $history->getRawOriginal('to_status'),
                 'created_at' => $this->dateTime($history->created_at),
             ])->values()->all(),
-            'actions' => array_fill_keys(['approve', 'offer_link', 'reject', 'activate', 'cancel', 'no_show', 'change_dates', 'edit_note',
+            'actions' => array_fill_keys(['approve', 'offer_link', 'reject', 'activate', 'cancel', 'no_show', 'change_dates', 'change_vehicle', 'edit_note',
                 'recalculate_price', 'override_price', 'extend', 'restore_completion'], false)
                 + ['complete' => $booking->bookingStatus() === BookingStatus::Active
                     && app(AdminCapabilityAuthorizer::class)->allows($this->authenticatedAdminId(), 'complete_rentals')],
@@ -254,10 +255,30 @@ class AdminBookingPresenter
                 'download_url' => route('documents.download', $document),
                 'created_at' => $this->dateTime($document->created_at),
             ])->values()->all(),
+            'vehicle_changes' => $this->vehicleChanges($booking),
             'actions' => $this->actions($booking),
             'extension_context' => app(BookingExtensionService::class)->context($booking),
             'extensions' => $booking->extensions->map(fn (BookingExtension $extension): array => $this->extension($extension))->all(),
         ];
+    }
+
+    /** @return list<array{id: int, from: string, to: string, price_mode: string, previous_total: int|null, final_total: int|null, actor_name: string|null, created_at: string|null}> */
+    private function vehicleChanges(Booking $booking): array
+    {
+        $logs = AuditLog::query()->where('subject_type', Booking::class)->where('subject_id', (string) $booking->public_id)
+            ->where('action', 'booking.vehicle_changed')->orderByDesc('id')->limit(50)->get();
+        $admins = User::query()->whereIn('id', $logs->pluck('actor_admin_id')->filter()->unique())->pluck('name', 'id');
+
+        return array_values($logs->map(fn (AuditLog $log): array => [
+            'id' => (int) $log->id,
+            'from' => (string) ($log->old_values['vehicle_name'] ?? ''),
+            'to' => (string) ($log->new_values['vehicle_name'] ?? ''),
+            'price_mode' => (string) ($log->new_values['price_mode'] ?? 'keep'),
+            'previous_total' => is_numeric($log->old_values['final_total'] ?? null) ? (int) $log->old_values['final_total'] : null,
+            'final_total' => is_numeric($log->new_values['final_total'] ?? null) ? (int) $log->new_values['final_total'] : null,
+            'actor_name' => $log->actor_admin_id === null ? null : $this->nullableString($admins->get($log->actor_admin_id)),
+            'created_at' => $this->dateTime($log->created_at),
+        ])->all());
     }
 
     /** @return array<string, bool> */
@@ -281,6 +302,7 @@ class AdminBookingPresenter
             'cancel' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
             'no_show' => $status === BookingStatus::Approved && ! now($this->timezone())->isBefore($this->startsAt($booking)),
             'change_dates' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
+            'change_vehicle' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
             'edit_note' => true,
             'recalculate_price' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
             'override_price' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),

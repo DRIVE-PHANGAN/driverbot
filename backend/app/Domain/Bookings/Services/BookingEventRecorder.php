@@ -108,6 +108,33 @@ class BookingEventRecorder
         $this->calendarSync->recordDateChanges($booking, $oldValues, $newValues, $requestId);
     }
 
+    /**
+     * Internal swap: audit plus calendar refresh. Customer messages are not sent
+     * for it yet, so the bot wording can be agreed separately.
+     *
+     * @param  array<string, mixed>  $oldValues
+     * @param  array<string, mixed>  $newValues
+     */
+    public function recordVehicleChanged(
+        Booking $booking,
+        BookingActor $actor,
+        array $oldValues,
+        array $newValues,
+        ?string $requestId = null,
+    ): void {
+        AuditLog::query()->create([
+            ...$this->auditActor($actor),
+            'subject_type' => Booking::class,
+            'subject_id' => (string) $booking->public_id,
+            'action' => 'booking.vehicle_changed',
+            'old_values' => $oldValues,
+            'new_values' => $newValues,
+            'request_id' => $requestId,
+            'created_at' => now(),
+        ]);
+        $this->calendarSync->recordVehicleChange($booking, $requestId);
+    }
+
     public function recordPriceChanged(Booking $booking, BookingPriceSnapshot $snapshot): void
     {
         $this->outbox->enqueueCustomer(

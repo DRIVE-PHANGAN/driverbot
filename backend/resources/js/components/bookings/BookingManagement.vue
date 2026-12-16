@@ -28,6 +28,7 @@ import AdminSelect from '@/components/AdminSelect.vue';
 import FileDropZone from '@/components/FileDropZone.vue';
 import RentalPolicyOverride from '@/components/bookings/RentalPolicyOverride.vue';
 import BookingVehiclePhotos from '@/components/bookings/BookingVehiclePhotos.vue';
+import BookingVehicleChange from '@/components/bookings/BookingVehicleChange.vue';
 import BookingContacts from '@/components/bookings/BookingContacts.vue';
 import BookingOfferLink from '@/components/bookings/BookingOfferLink.vue';
 import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
@@ -439,6 +440,19 @@ function markNoShow(): void {
     );
 }
 
+function vehicleChangeSummary(
+    change: NonNullable<BookingDetail['vehicle_changes']>[number],
+): string {
+    const price =
+        change.price_mode === 'new' ? t('New price accepted') : t('Price kept');
+    const total =
+        change.final_total === null
+            ? ''
+            : `: ${formatMoney(change.final_total)}`;
+
+    return [change.actor_name, `${price}${total}`].filter(Boolean).join(' · ');
+}
+
 function withReturnTo(path: string): string {
     if (!props.return_to) {
         return path;
@@ -571,6 +585,15 @@ function deleteDocument(id: number): void {
                     >
                         <CalendarRange />{{ t('Dates') }}
                     </Button>
+                    <BookingVehicleChange
+                        v-if="booking.actions.change_vehicle"
+                        :booking="booking"
+                        :submit-url="
+                            withReturnTo(
+                                `/bookings/${booking.public_id}/vehicle`,
+                            )
+                        "
+                    />
                     <Button
                         v-if="booking.actions.recalculate_price"
                         variant="outline"
@@ -1100,6 +1123,39 @@ function deleteDocument(id: number): void {
                             </div>
                         </li>
                     </ol>
+                    <div
+                        v-if="booking.vehicle_changes?.length"
+                        class="mt-6"
+                        data-vehicle-changes
+                    >
+                        <h3 class="mb-3 text-sm font-semibold">
+                            {{ t('Vehicle changes') }}
+                        </h3>
+                        <ol class="space-y-3">
+                            <li
+                                v-for="change in booking.vehicle_changes"
+                                :key="change.id"
+                                class="border-b pb-3 text-sm last:border-b-0"
+                            >
+                                <div
+                                    class="flex flex-wrap items-center justify-between gap-2"
+                                >
+                                    <p class="font-medium">
+                                        {{ change.from }} → {{ change.to }}
+                                    </p>
+                                    <time
+                                        class="text-xs text-muted-foreground"
+                                        >{{
+                                            formatDateTime(change.created_at)
+                                        }}</time
+                                    >
+                                </div>
+                                <p class="mt-1 text-muted-foreground">
+                                    {{ vehicleChangeSummary(change) }}
+                                </p>
+                            </li>
+                        </ol>
+                    </div>
                 </section>
             </main>
 
