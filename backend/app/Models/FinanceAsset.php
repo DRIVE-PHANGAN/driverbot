@@ -51,4 +51,10 @@ class FinanceAsset extends Model
     {
         return $this->hasMany(FinanceEntry::class);
     }
+
+    /** @return HasMany<FinanceRecurring, $this> */
+    public function recurring(): HasMany
+    {
+        return $this->hasMany(FinanceRecurring::class);
+    }
 }

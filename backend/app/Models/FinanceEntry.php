@@ -20,9 +20,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $odometer_km
  * @property string|null $note
  * @property string $source
+ * @property int|null $recurring_id
  * @property int|null $created_by_admin_id
  */
-#[Fillable(['finance_asset_id', 'entry_on', 'direction', 'category', 'amount_thb', 'odometer_km', 'note', 'source', 'created_by_admin_id'])]
+#[Fillable(['finance_asset_id', 'entry_on', 'direction', 'category', 'amount_thb', 'odometer_km', 'note', 'source', 'recurring_id', 'created_by_admin_id'])]
 class FinanceEntry extends Model
 {
     /** @return array<string, string> */
@@ -33,6 +34,7 @@ class FinanceEntry extends Model
             'category' => FinanceCategory::class,
             'amount_thb' => 'integer',
             'finance_asset_id' => 'integer',
+            'recurring_id' => 'integer',
         ];
     }
 

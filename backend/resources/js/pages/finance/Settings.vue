@@ -4,6 +4,11 @@ import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import FinanceLayout from '@/components/finance/FinanceLayout.vue';
 import { useLocale } from '@/composables/useLocale';
+import {
+    financeCategoryLabels,
+    financeExpenseCategories,
+    financeIncomeCategories,
+} from '@/lib/finance';
 
 type Group = {
     id: number;
@@ -31,6 +36,26 @@ type Row = {
     sold_on: string | null;
     sold_price_thb: number | null;
     entries: number;
+    plans: number;
+};
+type Plan = {
+    id: number;
+    row_id: number;
+    category: string;
+    amount_thb: number;
+    day_of_month: number;
+    starts_on: string;
+    ends_on: string | null;
+    note: string | null;
+};
+type PlanForm = {
+    finance_asset_id: string;
+    category: string;
+    amount_thb: string;
+    day_of_month: string;
+    starts_on: string;
+    ends_on: string;
+    note: string;
 };
 type GroupForm = {
     name: string;
@@ -49,7 +74,11 @@ type RowForm = {
     sold_price_thb: string;
 };
 
-const props = defineProps<{ groups: Group[]; rows: Row[] }>();
+const props = defineProps<{
+    groups: Group[];
+    rows: Row[];
+    recurring: Plan[];
+}>();
 
 defineOptions({
     layout: {
@@ -207,10 +236,109 @@ function addRow(): void {
     );
 }
 
+// ---- Monthly payments (instalments and other repeats)
+const planForms = reactive<Record<number, PlanForm>>({});
+const today = new Date().toLocaleDateString('en-CA');
+const blankPlan = (): PlanForm => ({
+    finance_asset_id: String(props.rows[0]?.id ?? ''),
+    category: 'instalment',
+    amount_thb: '',
+    day_of_month: '1',
+    starts_on: today,
+    ends_on: '',
+    note: '',
+});
+const newPlan = reactive<PlanForm>(blankPlan());
+const categoryOptions = computed(() => [
+    {
+        label: t('Expenses'),
+        items: financeExpenseCategories.map((value) => ({
+            value,
+            label: t(financeCategoryLabels[value]),
+        })),
+    },
+    {
+        label: t('Income'),
+        items: financeIncomeCategories.map((value) => ({
+            value,
+            label: t(financeCategoryLabels[value]),
+        })),
+    },
+]);
+
+function planForm(plan: Plan): PlanForm {
+    return {
+        finance_asset_id: String(plan.row_id),
+        category: plan.category,
+        amount_thb: String(plan.amount_thb),
+        day_of_month: String(plan.day_of_month),
+        starts_on: plan.starts_on,
+        ends_on: plan.ends_on ?? '',
+        note: plan.note ?? '',
+    };
+}
+
+function planPayload(form: PlanForm): {
+    finance_asset_id: number;
+    category: string;
+    amount_thb: number;
+    day_of_month: number;
+    starts_on: string;
+    ends_on: string | null;
+    note: string | null;
+} {
+    return {
+        finance_asset_id: Number(form.finance_asset_id),
+        category: form.category,
+        amount_thb: Number(form.amount_thb),
+        day_of_month: Number(form.day_of_month),
+        starts_on: form.starts_on,
+        ends_on: form.ends_on || null,
+        note: form.note.trim() || null,
+    };
+}
+
+function savePlan(plan: Plan): void {
+    router.put(
+        `/finance/recurring/${plan.id}`,
+        planPayload(planForms[plan.id]),
+        options,
+    );
+}
+
+function addPlan(): void {
+    router.post('/finance/recurring', planPayload(newPlan), {
+        ...options,
+        onSuccess: () => Object.assign(newPlan, blankPlan()),
+    });
+}
+
+function removePlan(plan: Plan): void {
+    if (
+        window.confirm(
+            t('Stop this monthly payment? Amounts already added stay.'),
+        )
+    ) {
+        router.delete(`/finance/recurring/${plan.id}`, options);
+    }
+}
+
 // Keep the forms in step with what the server sends back after every save.
 watch(
-    () => [props.groups, props.rows] as const,
+    () => [props.groups, props.rows, props.recurring] as const,
     () => {
+        for (const plan of props.recurring) {
+            planForms[plan.id] = planForm(plan);
+        }
+
+        if (
+            !props.rows.some(
+                (row) => String(row.id) === newPlan.finance_asset_id,
+            )
+        ) {
+            newPlan.finance_asset_id = String(props.rows[0]?.id ?? '');
+        }
+
         for (const group of props.groups) {
             groupForms[group.id] = groupForm(group);
         }
@@ -504,7 +632,11 @@ const sections = computed(() =>
                             <Save />{{ t('Save') }}
                         </button>
                         <button
-                            v-if="!row.vehicle && row.entries === 0"
+                            v-if="
+                                !row.vehicle &&
+                                row.entries === 0 &&
+                                row.plans === 0
+                            "
                             type="button"
                             class="fin-button"
                             :disabled="busy"
@@ -562,10 +694,206 @@ const sections = computed(() =>
             </form>
         </section>
 
+        <section class="fin-card" data-finance-recurring>
+            <h2>
+                {{ t('Monthly payments') }}
+                <small>{{
+                    t(
+                        'Instalments and other amounts that repeat every month. On its day the payment is added to the row by itself. Earlier months are not filled in: type them or import them.',
+                    )
+                }}</small>
+            </h2>
+
+            <div class="fin-settings-list">
+                <p v-if="!recurring.length" class="fin-note">
+                    {{ t('No monthly payments yet.') }}
+                </p>
+                <form
+                    v-for="plan in recurring"
+                    :key="plan.id"
+                    class="fin-form fin-settings-item"
+                    :data-finance-plan="plan.id"
+                    @submit.prevent="savePlan(plan)"
+                >
+                    <template v-if="planForms[plan.id]">
+                        <label class="fin-grow">
+                            {{ t('Row') }}
+                            <select
+                                v-model="planForms[plan.id].finance_asset_id"
+                            >
+                                <option
+                                    v-for="row in rows"
+                                    :key="row.id"
+                                    :value="String(row.id)"
+                                >
+                                    {{ row.label }}
+                                </option>
+                            </select>
+                        </label>
+                        <label>
+                            {{ t('Category') }}
+                            <select v-model="planForms[plan.id].category">
+                                <optgroup
+                                    v-for="option in categoryOptions"
+                                    :key="option.label"
+                                    :label="option.label"
+                                >
+                                    <option
+                                        v-for="item in option.items"
+                                        :key="item.value"
+                                        :value="item.value"
+                                    >
+                                        {{ item.label }}
+                                    </option>
+                                </optgroup>
+                            </select>
+                        </label>
+                        <label>
+                            {{ t('Amount, THB') }}
+                            <input
+                                v-model="planForms[plan.id].amount_thb"
+                                type="number"
+                                min="1"
+                                required
+                                class="fin-mid"
+                            />
+                        </label>
+                        <label>
+                            {{ t('Day of month') }}
+                            <input
+                                v-model="planForms[plan.id].day_of_month"
+                                type="number"
+                                min="1"
+                                max="31"
+                                required
+                                class="fin-short"
+                            />
+                        </label>
+                        <label>
+                            {{ t('From') }}
+                            <input
+                                v-model="planForms[plan.id].starts_on"
+                                type="date"
+                                required
+                            />
+                        </label>
+                        <label>
+                            {{ t('Until (optional)') }}
+                            <input
+                                v-model="planForms[plan.id].ends_on"
+                                type="date"
+                            />
+                        </label>
+                        <label class="fin-grow">
+                            {{ t('Note') }}
+                            <input
+                                v-model="planForms[plan.id].note"
+                                maxlength="500"
+                            />
+                        </label>
+                        <button
+                            type="submit"
+                            class="fin-button"
+                            :disabled="busy"
+                        >
+                            <Save />{{ t('Save') }}
+                        </button>
+                        <button
+                            type="button"
+                            class="fin-button"
+                            :disabled="busy"
+                            :aria-label="t('Remove')"
+                            @click="removePlan(plan)"
+                        >
+                            <Trash2 />
+                        </button>
+                    </template>
+                </form>
+
+                <form
+                    v-if="rows.length"
+                    class="fin-form fin-settings-item fin-settings-new"
+                    data-finance-plan-new
+                    @submit.prevent="addPlan"
+                >
+                    <label class="fin-grow">
+                        {{ t('Row') }}
+                        <select v-model="newPlan.finance_asset_id">
+                            <option
+                                v-for="row in rows"
+                                :key="row.id"
+                                :value="String(row.id)"
+                            >
+                                {{ row.label }}
+                            </option>
+                        </select>
+                    </label>
+                    <label>
+                        {{ t('Category') }}
+                        <select v-model="newPlan.category">
+                            <optgroup
+                                v-for="option in categoryOptions"
+                                :key="option.label"
+                                :label="option.label"
+                            >
+                                <option
+                                    v-for="item in option.items"
+                                    :key="item.value"
+                                    :value="item.value"
+                                >
+                                    {{ item.label }}
+                                </option>
+                            </optgroup>
+                        </select>
+                    </label>
+                    <label>
+                        {{ t('Amount, THB') }}
+                        <input
+                            v-model="newPlan.amount_thb"
+                            type="number"
+                            min="1"
+                            required
+                            class="fin-mid"
+                        />
+                    </label>
+                    <label>
+                        {{ t('Day of month') }}
+                        <input
+                            v-model="newPlan.day_of_month"
+                            type="number"
+                            min="1"
+                            max="31"
+                            required
+                            class="fin-short"
+                        />
+                    </label>
+                    <label>
+                        {{ t('From') }}
+                        <input
+                            v-model="newPlan.starts_on"
+                            type="date"
+                            required
+                        />
+                    </label>
+                    <label>
+                        {{ t('Until (optional)') }}
+                        <input v-model="newPlan.ends_on" type="date" />
+                    </label>
+                    <label class="fin-grow">
+                        {{ t('Note') }}
+                        <input v-model="newPlan.note" maxlength="500" />
+                    </label>
+                    <button type="submit" class="fin-button" :disabled="busy">
+                        <Plus />{{ t('Add monthly payment') }}
+                    </button>
+                </form>
+            </div>
+        </section>
+
         <p class="fin-note">
             {{
                 t(
-                    'Every change here is written to the audit log with your name. Typing amounts into the cells and importing the Excel history come in the next stages.',
+                    'Every change here is written to the audit log with your name. Importing the Excel history comes in the next stage.',
                 )
             }}
         </p>

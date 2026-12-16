@@ -62,3 +62,9 @@ Schedule::command('customer-auth:prune')
 
 Schedule::command('customer-auth:dispatch-mail')->everyMinute()->withoutOverlapping()->onOneServer()
     ->when(fn (): bool => app(CustomerEmailAuth::class)->enabled());
+
+Schedule::command('finance:post-recurring')
+    ->dailyAt('00:15')
+    ->timezone(config('business.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer();

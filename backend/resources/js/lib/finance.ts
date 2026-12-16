@@ -100,3 +100,17 @@ export const financeExpenseCategories = [
     'ads',
     'other_expense',
 ] as const;
+
+/**
+ * A whole positive amount typed into a cell, or null when it is not one. Thousands separators
+ * ("12 500", "12,500", "12.500") are accepted; zero and anything else are ignored.
+ */
+export function parseTypedAmount(text: string): number | null {
+    const digits = text.trim().replace(/[\s,._]/g, '');
+
+    if (!/^\d{1,9}$/.test(digits) || Number(digits) === 0) {
+        return null;
+    }
+
+    return Number(digits);
+}

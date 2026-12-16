@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
 import { useLocale } from '@/composables/useLocale';
-import { financeCell, financePlain, moveInGrid } from '@/lib/finance';
+import {
+    financeCell,
+    financePlain,
+    moveInGrid,
+    parseTypedAmount,
+} from '@/lib/finance';
 import type { GridPosition } from '@/lib/finance';
 
 /** A group of columns under one coloured header, e.g. a month or a year. */
@@ -34,6 +39,8 @@ export type FinanceGridSelection = {
     row: number;
     group: number;
     column: number;
+    /** Digits typed on a cell that cannot be edited in place, to start the "Add" form with. */
+    typed?: string;
 };
 
 const props = defineProps<{
@@ -45,6 +52,10 @@ const props = defineProps<{
     value: (row: number, group: number, column: number) => number;
     /** How many entries make up a cell; more than one shows a small badge. */
     count?: (row: number, group: number, column: number) => number;
+    /** Whether a number typed on the cell can be saved right in the cell. */
+    editable?: (row: number, group: number, column: number) => boolean;
+    /** Whether the cell has a note; shows a small corner mark like an Excel comment. */
+    marked?: (row: number, group: number, column: number) => boolean;
     totals: FinanceGridTotal[];
     rowTotal: (row: number, total: string) => number;
     footer: {
@@ -55,7 +66,10 @@ const props = defineProps<{
     };
 }>();
 
-const emit = defineEmits<{ select: [selection: FinanceGridSelection] }>();
+const emit = defineEmits<{
+    select: [selection: FinanceGridSelection];
+    edit: [selection: FinanceGridSelection, amount: number];
+}>();
 
 const { t, locale } = useLocale();
 const table = ref<HTMLTableElement | null>(null);
@@ -77,8 +91,106 @@ function choose(row: number, col: number): void {
     emit('select', { row, ...split(col) });
 }
 
-// Arrow keys walk the cells like a spreadsheet; Enter and Space open the cell.
+// ---- Typing a number into a cell, like a spreadsheet
+const editing = ref<(GridPosition & { text: string }) | null>(null);
+
+async function focusCell(position: GridPosition): Promise<void> {
+    active.value = position;
+    await nextTick();
+    table.value
+        ?.querySelector<HTMLButtonElement>(
+            `[data-cell="${position.row}-${position.col}"]`,
+        )
+        ?.focus();
+}
+
+async function startEditing(
+    row: number,
+    col: number,
+    text: string,
+): Promise<void> {
+    editing.value = { row, col, text };
+    await nextTick();
+    const input =
+        table.value?.querySelector<HTMLInputElement>('[data-cell-input]');
+    input?.focus();
+    input?.setSelectionRange(text.length, text.length);
+}
+
+/** Saves the typed number (if it is one) and leaves the cell; the edit ends only once. */
+function finishEditing(save: boolean): GridPosition | null {
+    const current = editing.value;
+
+    if (current === null) {
+        return null;
+    }
+
+    editing.value = null;
+    const amount = save ? parseTypedAmount(current.text) : null;
+
+    if (amount !== null) {
+        emit('edit', { row: current.row, ...split(current.col) }, amount);
+    }
+
+    return { row: current.row, col: current.col };
+}
+
+async function onEditKeydown(event: KeyboardEvent): Promise<void> {
+    event.stopPropagation();
+    const size = { rows: props.rows.length, cols: colCount.value };
+
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        const from = finishEditing(false);
+
+        if (from) {
+            await focusCell(from);
+        }
+
+        return;
+    }
+
+    if (event.key === 'Enter' || event.key === 'Tab') {
+        event.preventDefault();
+        const from = finishEditing(true);
+
+        if (from) {
+            const key =
+                event.key === 'Enter'
+                    ? 'ArrowDown'
+                    : event.shiftKey
+                      ? 'ArrowLeft'
+                      : 'ArrowRight';
+            await focusCell(moveInGrid(key, from, size) ?? from);
+        }
+    }
+}
+
+// Arrow keys walk the cells like a spreadsheet; Enter and Space open the cell; a digit starts
+// typing an amount into the cell (or opens the cell with that amount when it holds several).
 async function onKeydown(event: KeyboardEvent): Promise<void> {
+    if (
+        /^[0-9]$/.test(event.key) &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+    ) {
+        const { row, col } = active.value;
+        const { group, column } = split(col);
+
+        if (row < props.rows.length) {
+            event.preventDefault();
+
+            if (props.editable?.(row, group, column)) {
+                await startEditing(row, col, event.key);
+            } else {
+                emit('select', { row, group, column, typed: event.key });
+            }
+        }
+
+        return;
+    }
+
     const next = moveInGrid(event.key, active.value, {
         rows: props.rows.length,
         cols: colCount.value,
@@ -198,7 +310,22 @@ function tone(value: number, kind: FinanceGridTotal['tone']): string {
                             :key="column.key"
                             class="fin-sheet-cell"
                         >
+                            <input
+                                v-if="
+                                    editing &&
+                                    editing.row === r &&
+                                    editing.col === g * columns.length + c
+                                "
+                                v-model="editing.text"
+                                data-cell-input
+                                inputmode="numeric"
+                                autocomplete="off"
+                                :aria-label="`${row.label}, ${group.label}, ${column.label}`"
+                                @keydown="onEditKeydown"
+                                @blur="finishEditing(true)"
+                            />
                             <button
+                                v-else
                                 type="button"
                                 :data-cell="`${r}-${g * columns.length + c}`"
                                 :tabindex="
@@ -208,6 +335,11 @@ function tone(value: number, kind: FinanceGridTotal['tone']): string {
                                         : -1
                                 "
                                 :aria-label="`${row.label}, ${group.label}, ${column.label}: ${plain(value(r, g, c))}`"
+                                :data-note="
+                                    marked && marked(r, g, c)
+                                        ? 'true'
+                                        : undefined
+                                "
                                 @focus="onFocus(r, g * columns.length + c)"
                                 @click="choose(r, g * columns.length + c)"
                             >
@@ -466,6 +598,28 @@ thead tr:nth-child(3) .fin-sheet-corner {
 .fin-sheet-cell button:focus-visible {
     outline: 2px solid var(--fin-accent);
     outline-offset: -2px;
+}
+/* A note on an entry: a small red corner, like a comment in Excel. */
+.fin-sheet-cell button[data-note]::after {
+    position: absolute;
+    top: 0;
+    right: 0;
+    border-top: 7px solid #ef4444;
+    border-left: 7px solid transparent;
+    content: '';
+}
+.fin-sheet-cell input {
+    display: block;
+    width: 100%;
+    min-height: 34px;
+    border: 0;
+    outline: 2px solid var(--fin-accent);
+    outline-offset: -2px;
+    background: var(--fin-card);
+    padding: 4px 8px;
+    color: var(--fin-text);
+    font: inherit;
+    text-align: right;
 }
 .fin-sheet-count {
     position: absolute;
