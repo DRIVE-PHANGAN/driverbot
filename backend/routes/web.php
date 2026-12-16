@@ -18,6 +18,7 @@ use App\Http\Controllers\Customers\CustomerController;
 use App\Http\Controllers\Customers\CustomerDocumentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Finance\FinanceDashboardController;
+use App\Http\Controllers\Finance\FinanceYearSheetController;
 use App\Http\Controllers\Finance\VehicleFinanceController;
 use App\Http\Controllers\PricingPresets\PricingPresetController;
 use App\Http\Controllers\PricingPresets\PricingSeasonCalendarController;
@@ -48,6 +49,7 @@ Route::get('/', function (Request $request) {
 Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('finance', FinanceDashboardController::class)->name('finance.index');
+    Route::get('finance/year', FinanceYearSheetController::class)->name('finance.year');
     Route::put('finance/vehicles/{vehicle}/purchase', [VehicleFinanceController::class, 'updatePurchase'])->name('finance.vehicles.purchase');
     Route::post('finance/vehicles/{vehicle}/service-records', [VehicleFinanceController::class, 'storeServiceRecord'])->name('finance.service-records.store');
     Route::delete('finance/service-records/{record}', [VehicleFinanceController::class, 'destroyServiceRecord'])->name('finance.service-records.destroy');
