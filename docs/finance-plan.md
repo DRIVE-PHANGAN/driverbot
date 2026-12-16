@@ -257,28 +257,98 @@ income this year. Click → the bike's entries and km log.
 - All new routes under `finance.*` → `view_finance` (full_admin + flag). `booking_reviewer` gets
   403 and no menu item; tests assert 403 on every new route and no money keys in any Inertia
   prop a reviewer receives.
-- Partner groups are still visible only to finance users. A separate partner login is out of
-  scope (can be a later step: export of a partner's sheet).
+- The whole finance area asks for the password (or a passkey) again and stays open for 15
+  minutes (`RequireFinancePassword`, added in stage 1, PR #88). This also applies to admins
+  with shared access (9.1).
+- Partner groups are visible only to finance users and to admins the owner shares them with
+  (9.1).
 - Operator statistics without money: **not in this plan by default** (safest). Can be added
   later as a money-free page under `view_timeline`.
 - The operator does not type km (km only with service).
 
+### 9.1 Sharing finance with other admins (owner request, 2026-12-16)
+
+Owner: he creates groups of bikes and opens their finance statistics to other admins, either a
+whole group or single bikes. Example: a partner admin sees only the partner's bikes.
+
+**Two kinds of finance users**
+- **Finance owner**: `full_admin` + `can_view_finance` (today's flag). Sees everything,
+  edits, imports, manages groups and grants. Unchanged.
+- **Shared viewer**: any other active admin with at least one active grant. **View only.**
+  Sees only the rows granted to them. No editing, import, settings, groups or grants (403 on
+  every write route, buttons hidden). **Nothing is visible by default**: no grant means no
+  Finance menu item and 403, as today.
+
+**`finance_grants`**
+
+| Column | Type | Notes |
+|---|---|---|
+| id | bigint | |
+| admin_user_id | FK admin_users | Who receives access. |
+| finance_group_id | nullable FK finance_groups | Grant for a whole group; bikes added to the group later are included, bikes moved out are no longer included. |
+| finance_asset_id | nullable FK finance_assets | Grant for one bike (row). Exactly one of the two is set (CHECK). |
+| can_see_money | bool, default false | `false` = only counts (rentals, rental days, utilisation, seasons, km/oil); every money field is left out on the server. `true` = income, costs, net of the granted rows. |
+| granted_by_admin_id | FK admin_users | |
+| revoked_at, revoked_by_admin_id | nullable | Revoking keeps the row for history; nothing is deleted. |
+| timestamps | | |
+
+Unique active grant per (admin, group) and per (admin, asset). The flag `can_see_money` on two
+grants that cover the same bike: the stronger one wins (money visible if any grant allows it).
+
+**Server enforcement (not just hiding buttons)**
+- One resolver, `FinanceScope::for($admin)`: `all` for the finance owner, else the list of
+  visible asset ids, each with its money flag.
+- Every finance query (year sheet, balance, statistics, cell details, exports) takes the scope:
+  rows outside it are never loaded; totals are sums of the visible rows only; with
+  `can_see_money = false` the payload has no money keys at all (tests check the JSON keys).
+- Owner balance, "count in my balance", owner share % and appraised value are owner-only and
+  never part of a shared view.
+- `booking_reviewer` (operator) can receive only money-free grants; the owner screen does not
+  offer the money switch for them, and the server refuses it.
+- Partner admins (`can_delete_records = false`, `requires_two_factor = true`, PR #82, re-landed
+  as #89) work with grants like any other admin; the forced 2FA plus the finance password make
+  them a good fit for this.
+
+**Audit**
+- Every grant, change of `can_see_money` and revoke writes `audit_logs`: who did it, for whom,
+  which group or bike, money yes/no, time.
+- Finance → Settings → **Access** lists active grants per admin and the history (granted by,
+  revoked by, dates).
+- Optional later: log when a shared viewer opens a finance screen (who looked at what).
+
+**Screens for the owner**
+- Settings → Access: pick an admin → tick groups and/or single bikes → "money visible"
+  switch → save. A "preview as this admin" button shows exactly what they will see.
+- Group settings show "shared with: N admins".
+
+**Screens for a shared viewer**
+- Finance menu item appears. Tabs: Year sheet, Balance, Statistics (as built), read-only,
+  only granted rows, a banner "Shared with you by …, view only".
+
 ## 10. Build stages (each a separate PR; test first, release only with the owner's OK)
 
-1. **Groundwork:** Finance tabs; split `Index.vue`; shared grid component (sticky column/header,
-   keyboard, cell side sheet); SVG chart components; tests.
+1. **Groundwork** — *in PR #88*: Finance tabs, split `Index.vue`, shared grid, read-only
+   Year sheet from bookings and service records, finance password (15 min). Chart components
+   moved to stage 10, where they are first used.
 2. **Groups, rows, entries:** `finance_groups`, `finance_assets`, `finance_entries`,
    `finance_recurring`; data migration from `vehicle_finance_profiles` and
    `vehicle_service_records`; CRUD under `finance.*`; audit log; reviewer 403 tests.
+   The queries already take a `FinanceScope` (always "all" for now), so stage 6 does not
+   have to rewrite them.
 3. **Year sheet** (8.1) with editing and group switch.
 4. **Excel import** (section 7) → the owner loads 2022–2026 and checks totals against the
    workbook.
 5. **Balance sheet** (8.2) with appraised value and running balance.
-6. **Automatic income** from bookings + "from month" switch + typed-vs-bookings check view.
-7. **Themes and design settings** (8.6).
-8. **Km and oil** (8.5): km from service/oil entries, "oil due" badge.
-9. **Statistics** (8.4).
-10. **Export** of Year sheet / Balance to `.xlsx` (PhpSpreadsheet), with colours.
+6. **Sharing with other admins** (9.1): `finance_grants`, Settings → Access, read-only
+   shared views of the Year sheet and Balance, money on/off, audit, preview as admin.
+7. **Automatic income** from bookings + "from month" switch + typed-vs-bookings check view
+   (before January 2027).
+8. **Themes and design settings** (8.6).
+9. **Km and oil** (8.5): km from service/oil entries, "oil due" badge.
+10. **Statistics** (8.4), built on `FinanceScope` from the start, so shared viewers see
+    statistics of their granted bikes only (money-free when the grant says so).
+11. **Export** of Year sheet / Balance to `.xlsx` (PhpSpreadsheet), with colours; shared
+    viewers export only what they can see.
 
 ## 11. Decisions still open
 
