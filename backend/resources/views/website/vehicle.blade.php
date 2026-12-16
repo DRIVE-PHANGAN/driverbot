@@ -27,6 +27,7 @@
 @endphp
 @section('source-page', 'vehicle')
 @section('no-contact', '1')
+@section('v2-book-url', '#vehicle-booking')
 @section('content')
 <div class="information-page vehicle-detail-page" data-vehicle-id="{{ $vehicle['id'] }}">
 <div class="information-container vehicle-source-content">

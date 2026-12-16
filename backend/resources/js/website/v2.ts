@@ -359,6 +359,7 @@ function setupThemePreview(): void {
         for (const name of root.getAttributeNames()) {
             if (
                 name.startsWith('data-fx-') ||
+                name.startsWith('data-anim-') ||
                 name === 'data-panel-fx' ||
                 name === 'data-card-hover'
             ) {
@@ -545,12 +546,231 @@ function setupPreviewPicker(origin: string): void {
     );
 }
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+/** Vehicle cards of the catalogue (cars and scooters). */
+const CARD_SELECTOR =
+    '.car-card-v2, body.design-v2 .vehicle-grid-scooters .source-catalog-card';
+
+/** Parts of the page that slide in when first scrolled into view. */
+const REVEAL_SELECTOR = [
+    CARD_SELECTOR,
+    '.v2-about-card',
+    '.v2-stats-k',
+    '.v2-stats > li',
+    '.v2-rides-head',
+    '.v2-ride',
+    '.v2-reviews-band',
+    '.v2-tp-item',
+    '.v2-tp-cta-card',
+    '.v2-tc-card',
+    '.v2-tc-builder',
+    '.v2-tc-place',
+    '.information-section',
+    '.v2-ftr-cta .v2-cta-text',
+].join(',');
+
+/**
+ * Scroll reveal ("Animations" in the admin "Website design" panel). Everything stays visible
+ * until this runs: only then is .v2-reveal put on <html>, which lets website-v2.css hide the
+ * parts that are not seen yet. Each part slides in once; parts seen together come one by one.
+ * The CSS does nothing while data-anim-reveal is off, so the preview can switch it live.
+ */
+function setupScrollReveal(): void {
+    if (reducedMotion.matches || !('IntersectionObserver' in window)) {
+        return;
+    }
+
+    const parts = [
+        ...document.querySelectorAll<HTMLElement>(REVEAL_SELECTOR),
+    ].filter(
+        (part) =>
+            !part.parentElement?.closest(REVEAL_SELECTOR) &&
+            !part.closest('.v2-hero'),
+    );
+
+    if (parts.length === 0) {
+        return;
+    }
+
+    const show = (part: HTMLElement, delay: number) => {
+        part.style.setProperty('--v2-reveal-delay', `${delay}s`);
+        part.classList.add('v2-in');
+        // Once in place the part gets its own transitions (hover, tilt) back.
+        window.setTimeout(
+            () => {
+                part.removeAttribute('data-v2-reveal');
+                part.classList.remove('v2-in');
+                part.style.removeProperty('--v2-reveal-delay');
+            },
+            (delay + 1) * 1000,
+        );
+    };
+    const observer = new IntersectionObserver(
+        (entries) => {
+            const seen = entries
+                .filter((entry) => {
+                    // Parts already scrolled past (a restored scroll position) just appear.
+                    if (
+                        !entry.isIntersecting &&
+                        entry.boundingClientRect.bottom < 0
+                    ) {
+                        observer.unobserve(entry.target);
+                        show(entry.target as HTMLElement, 0);
+                    }
+
+                    return entry.isIntersecting;
+                })
+                .sort(
+                    (a, b) =>
+                        a.boundingClientRect.top - b.boundingClientRect.top ||
+                        a.boundingClientRect.left - b.boundingClientRect.left,
+                );
+            seen.forEach((entry, index) => {
+                observer.unobserve(entry.target);
+                show(entry.target as HTMLElement, Math.min(index, 6) * 0.08);
+            });
+        },
+        { rootMargin: '0px 0px -8% 0px' },
+    );
+
+    for (const part of parts) {
+        part.setAttribute('data-v2-reveal', '');
+        observer.observe(part);
+    }
+
+    document.documentElement.classList.add('v2-reveal');
+}
+
+/**
+ * 3D tilt with a coloured glow on vehicle cards, only with a real mouse (no tilt on touch
+ * screens) and only while data-anim-tilt is on. The card follows the pointer a little.
+ */
+function setupCardTilt(): void {
+    const mouse = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const root = document.documentElement;
+    let card: HTMLElement | null = null;
+    let frame = 0;
+    let pointer = { x: 0, y: 0 };
+
+    const release = () => {
+        window.cancelAnimationFrame(frame);
+        frame = 0;
+
+        if (card) {
+            card.classList.remove('v2-tilt');
+
+            for (const name of ['--v2-rx', '--v2-ry', '--v2-gx', '--v2-gy']) {
+                card.style.removeProperty(name);
+            }
+        }
+
+        card = null;
+    };
+    const update = () => {
+        frame = 0;
+
+        if (!card) {
+            return;
+        }
+
+        const box = card.getBoundingClientRect();
+        const x = Math.min(1, Math.max(0, (pointer.x - box.left) / box.width));
+        const y = Math.min(1, Math.max(0, (pointer.y - box.top) / box.height));
+        const limit =
+            parseFloat(
+                getComputedStyle(root).getPropertyValue('--tp-tilt-deg'),
+            ) || 0;
+        card.style.setProperty(
+            '--v2-ry',
+            `${((x - 0.5) * 2 * limit).toFixed(2)}deg`,
+        );
+        card.style.setProperty(
+            '--v2-rx',
+            `${((0.5 - y) * 2 * limit).toFixed(2)}deg`,
+        );
+        card.style.setProperty('--v2-gx', `${(x * 100).toFixed(1)}%`);
+        card.style.setProperty('--v2-gy', `${(y * 100).toFixed(1)}%`);
+    };
+
+    document.addEventListener(
+        'pointermove',
+        (event) => {
+            const target =
+                event.pointerType === 'mouse' &&
+                mouse.matches &&
+                !reducedMotion.matches &&
+                root.hasAttribute('data-anim-tilt') &&
+                event.target instanceof Element
+                    ? event.target.closest<HTMLElement>(CARD_SELECTOR)
+                    : null;
+
+            if (target !== card) {
+                release();
+                card = target;
+                card?.classList.add('v2-tilt');
+            }
+
+            if (card) {
+                pointer = { x: event.clientX, y: event.clientY };
+                frame ||= window.requestAnimationFrame(update);
+            }
+        },
+        { passive: true },
+    );
+    document.documentElement.addEventListener('pointerleave', release);
+    window.addEventListener('blur', release);
+}
+
+/**
+ * Phone booking bar: on a vehicle page "Book" opens the booking box of that page, and the bar
+ * steps aside while a form field is being filled in so it never covers the keyboard area.
+ */
+function setupMobileBar(): void {
+    const bar = document.querySelector<HTMLElement>('[data-v2-mbar]');
+
+    if (!bar) {
+        return;
+    }
+
+    bar.querySelector<HTMLAnchorElement>(
+        '[data-v2-mbar-book]',
+    )?.addEventListener('click', (event) => {
+        const hash = (event.currentTarget as HTMLAnchorElement).hash;
+        const target = hash ? document.getElementById(hash.slice(1)) : null;
+
+        if (target instanceof HTMLDetailsElement) {
+            target.open = true;
+        }
+    });
+
+    const typing = (element: EventTarget | null) =>
+        element instanceof HTMLTextAreaElement ||
+        element instanceof HTMLSelectElement ||
+        (element instanceof HTMLInputElement &&
+            !['checkbox', 'radio', 'button', 'submit', 'reset'].includes(
+                element.type,
+            ));
+    document.addEventListener('focusin', (event) =>
+        document.documentElement.classList.toggle(
+            'v2-typing',
+            typing(event.target),
+        ),
+    );
+    document.addEventListener('focusout', () =>
+        document.documentElement.classList.remove('v2-typing'),
+    );
+}
+
 if (document.body.dataset.design === 'v2') {
     setupThemePreview();
     setupLanguages();
     setupMobileMenu();
     setupRidePicker();
     setupContacts();
+    setupScrollReveal();
+    setupCardTilt();
+    setupMobileBar();
     fitHeroTitle();
     fitFooter();
     window.addEventListener('resize', () => {

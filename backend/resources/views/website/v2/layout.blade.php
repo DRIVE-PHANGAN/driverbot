@@ -31,6 +31,10 @@
     $themeAttributes = \App\Domain\Website\WebsiteTheme::htmlAttributes($theme);
     $previewOrigin = \App\Domain\Website\WebsiteThemePreview::requested(request()) ? \App\Domain\Website\WebsiteThemePreview::adminOrigin() : null;
     $footerImage = View::hasSection('v2-footer-image') ? trim(View::getSection('v2-footer-image')) : 'footer-road';
+    // Phone booking bar: a vehicle page books on the page itself, other pages lead to the ride choice on the home page.
+    $barBookUrl = View::hasSection('v2-book-url') ? trim(View::getSection('v2-book-url')) : $navigation['home'].'#rides';
+    $barTelegram = $website['contacts']['telegram'] ?? null;
+    $barWhatsapp = $website['contacts']['whatsapp'] ?? null;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $locale }}"{!! $themeAttributes !!}>
@@ -39,6 +43,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="{{ $theme['bg'] }}">
     @include('website.partials.head-meta')
+    {{-- Fetch the fonts straight away, so headings appear in their own font rather than changing after load. --}}
+    <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+    @if ($theme['display'] === 'Anton')
+        <link rel="preload" href="/website/fonts/Anton-Regular.woff2" as="font" type="font/woff2" crossorigin>
+    @endif
     @vite(['resources/css/website.css', 'resources/css/website-v2.css', 'resources/js/website/app.ts', 'resources/js/website/v2.ts'])
     @if ($themeFonts)
         <link rel="stylesheet" href="{{ $themeFonts }}">
@@ -117,5 +126,15 @@
             </div>
         </div></div>
     </footer>
+    {{-- Shown only on phones and only when "Phone booking bar" is on in the admin "Website design" panel. --}}
+    <nav class="v2-scope v2-mbar" aria-label="{{ $v('bar_label') }}" data-v2-mbar>
+        <a class="v2-mbar-book" href="{{ $barBookUrl }}" data-v2-mbar-book><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>{{ $v('bar_book') }}</span></a>
+        @if ($barTelegram)
+            <a class="v2-mbar-chat" href="{{ $barTelegram }}" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg><span>Telegram</span></a>
+        @endif
+        @if ($barWhatsapp)
+            <a class="v2-mbar-chat" href="{{ $barWhatsapp }}" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5z"/></svg><span>WhatsApp</span></a>
+        @endif
+    </nav>
 </body>
 </html>
