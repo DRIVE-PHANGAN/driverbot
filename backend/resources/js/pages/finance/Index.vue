@@ -6,7 +6,6 @@ import AdminDateInput from '@/components/AdminDateInput.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import ColorSchemeManager from '@/components/ColorSchemeManager.vue';
 import { Button } from '@/components/ui/button';
-import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate } from '@/lib/bookings';
 import {
@@ -85,7 +84,6 @@ defineOptions({
 });
 
 const { t, locale } = useLocale();
-const { canDeleteRecords } = useAdminCapabilities();
 const filters = reactive({ ...props.filters });
 
 function apply(): void {
@@ -792,7 +790,6 @@ watch(palette, (value) => saveDisplayPreference(PALETTE_KEY, value), {
                                         money(record.cost)
                                     }}</strong>
                                     <button
-                                        v-if="canDeleteRecords"
                                         type="button"
                                         :title="t('Delete')"
                                         :disabled="saving"

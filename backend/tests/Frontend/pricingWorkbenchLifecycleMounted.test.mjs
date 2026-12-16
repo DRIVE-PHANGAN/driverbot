@@ -102,9 +102,6 @@ async function mount(transport) {
         '@/composables/useLocale': {
             useLocale: () => ({ t: (v) => v, locale: vue.ref('en') }),
         },
-        '@/composables/useAdminCapabilities': {
-            useAdminCapabilities: () => ({ canDeleteRecords: vue.ref(true) }),
-        },
         // Personal colours and section order are not part of this lifecycle test.
         '@/lib/displayPreferences': {
             readDisplayPreference: () => null,

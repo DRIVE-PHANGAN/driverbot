@@ -15,7 +15,6 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
 import {
     BODY_FONTS,
@@ -61,7 +60,6 @@ defineOptions({
 });
 
 const { locale } = useLocale();
-const { canDeleteRecords } = useAdminCapabilities();
 const tr = (english: string, russian: string) =>
     locale.value === 'ru' ? russian : english;
 
@@ -725,7 +723,6 @@ const chip =
                             <span class="truncate">{{ preset.name }}</span>
                         </button>
                         <Button
-                            v-if="canDeleteRecords"
                             type="button"
                             variant="outline"
                             class="min-h-11"
