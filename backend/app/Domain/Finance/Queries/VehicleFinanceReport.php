@@ -4,6 +4,7 @@ namespace App\Domain\Finance\Queries;
 
 use App\Domain\Availability\Enums\OccupancyType;
 use App\Domain\Bookings\Enums\BookingStatus;
+use App\Domain\Finance\Support\RentalSpread;
 use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Models\Booking;
 use App\Models\BookingPriceSnapshot;
@@ -24,7 +25,7 @@ use Carbon\CarbonImmutable;
 final class VehicleFinanceReport
 {
     /** Bookings that represent agreed money: upcoming, running and finished rentals. */
-    private const REVENUE_STATUSES = [BookingStatus::Approved, BookingStatus::Active, BookingStatus::Completed];
+    private const REVENUE_STATUSES = RentalSpread::REVENUE_STATUSES;
 
     /**
      * @return array{
@@ -310,15 +311,12 @@ final class VehicleFinanceReport
 
     private function day(mixed $value): CarbonImmutable
     {
-        return CarbonImmutable::parse(substr((string) $value, 0, 10), 'UTC')->startOfDay();
+        return RentalSpread::day($value);
     }
 
     /** Whole days shared by two half-open day ranges. */
     private function overlap(CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $from, CarbonImmutable $to): int
     {
-        $left = $start->greaterThan($from) ? $start : $from;
-        $right = $end->lessThan($to) ? $end : $to;
-
-        return $right->greaterThan($left) ? (int) $left->diffInDays($right) : 0;
+        return RentalSpread::overlap($start, $end, $from, $to);
     }
 }
