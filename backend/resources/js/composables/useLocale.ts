@@ -1347,7 +1347,6 @@ const russianMessages: Record<string, string> = {
     'Count in my balance': 'Считать в мой баланс',
     'My share, %': 'Моя доля, %',
     'Rows: :count': 'Строк: :count',
-    Remove: 'Удалить',
     'New group': 'Новая группа',
     'For example: partner bikes': 'Например: байки партнёра',
     'Add group': 'Добавить группу',
