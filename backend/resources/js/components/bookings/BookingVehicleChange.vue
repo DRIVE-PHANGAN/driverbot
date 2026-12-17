@@ -26,7 +26,16 @@ type VehicleOption = {
     quote: { final_total: number; currency: string; total_days: number } | null;
 };
 
-const props = defineProps<{ booking: BookingDetail; submitUrl: string }>();
+const props = withDefaults(
+    defineProps<{
+        booking: BookingDetail;
+        submitUrl: string;
+        /** change: swap the vehicle in this booking; reoffer: a closed request gets a new request with another vehicle. */
+        mode?: 'change' | 'reoffer';
+    }>(),
+    { mode: 'change' },
+);
+const reoffer = computed(() => props.mode === 'reoffer');
 const { t } = useLocale();
 
 const open = ref(false);
@@ -94,10 +103,16 @@ async function loadOptions(): Promise<void> {
 }
 
 function save(): void {
-    form.patch(props.submitUrl, {
+    const options = {
         preserveScroll: true,
         onSuccess: () => (open.value = false),
-    });
+    };
+
+    if (reoffer.value) {
+        form.post(props.submitUrl, options);
+    } else {
+        form.patch(props.submitUrl, options);
+    }
 }
 
 function signedMoney(value: number, currency: string): string {
@@ -106,19 +121,33 @@ function signedMoney(value: number, currency: string): string {
 </script>
 
 <template>
-    <Button variant="outline" data-change-vehicle-action @click="open = true">
+    <Button v-if="reoffer" data-reoffer-action @click="open = true">
+        <Bike />{{ t('Offer another vehicle') }}
+    </Button>
+    <Button
+        v-else
+        variant="outline"
+        data-change-vehicle-action
+        @click="open = true"
+    >
         <Bike />{{ t('Vehicle') }}
     </Button>
 
     <Dialog v-model:open="open">
         <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
             <DialogHeader>
-                <DialogTitle>{{ t('Change vehicle') }}</DialogTitle>
+                <DialogTitle>{{
+                    reoffer ? t('Offer another vehicle') : t('Change vehicle')
+                }}</DialogTitle>
                 <DialogDescription>
                     {{
-                        t(
-                            'Only vehicles free for the same dates are shown. Dates stay unchanged.',
-                        )
+                        reoffer
+                            ? t(
+                                  'A new request is created for the same client, dates and delivery with the chosen vehicle. This closed request stays in history. Then send the client a link to confirm the new request.',
+                              )
+                            : t(
+                                  'Only vehicles free for the same dates are shown. Dates stay unchanged.',
+                              )
                     }}
                 </DialogDescription>
             </DialogHeader>
@@ -126,7 +155,11 @@ function signedMoney(value: number, currency: string): string {
             <form class="space-y-5" @submit.prevent="save">
                 <div class="rounded-md border bg-muted/30 p-3 text-sm">
                     <p class="text-muted-foreground">
-                        {{ t('Current vehicle') }}
+                        {{
+                            reoffer
+                                ? t('Vehicle in the closed request')
+                                : t('Current vehicle')
+                        }}
                     </p>
                     <p class="font-medium">
                         {{ booking.vehicle.name
@@ -231,7 +264,11 @@ function signedMoney(value: number, currency: string): string {
 
                 <fieldset v-if="selected" class="space-y-2">
                     <legend class="mb-2 text-sm font-medium">
-                        {{ t('Price after the change') }}
+                        {{
+                            reoffer
+                                ? t('Price in the new request')
+                                : t('Price after the change')
+                        }}
                     </legend>
                     <label
                         class="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm"
@@ -336,7 +373,11 @@ function signedMoney(value: number, currency: string): string {
                         type="submit"
                         :disabled="!canSave"
                         data-save-vehicle-change
-                        ><Save />{{ t('Change vehicle') }}</Button
+                        ><Save />{{
+                            reoffer
+                                ? t('Create new request')
+                                : t('Change vehicle')
+                        }}</Button
                     >
                 </DialogFooter>
             </form>

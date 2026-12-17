@@ -51,6 +51,9 @@ function form(defaults) {
         patch(url) {
             this.patched = url;
         },
+        post(url) {
+            this.posted = url;
+        },
     });
 }
 
@@ -154,5 +157,14 @@ test('vehicle change dialog loads free vehicles and guards the new-price choice'
 
     state.save();
     assert.equal(state.form.patched, '/bookings/fixture-public-id/vehicle');
+    assert.equal(state.form.posted, undefined);
+
+    // A closed request is offered again with a POST that creates a new request.
+    props.mode = 'reoffer';
+    props.submitUrl = '/bookings/fixture-public-id/reoffer';
+    await idle();
+    assert.equal(state.reoffer, true);
+    state.save();
+    assert.equal(state.form.posted, '/bookings/fixture-public-id/reoffer');
     scope.stop();
 });

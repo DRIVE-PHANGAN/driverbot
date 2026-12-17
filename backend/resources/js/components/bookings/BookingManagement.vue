@@ -523,6 +523,41 @@ function deleteDocument(id: number): void {
                             {{ booking.customer.name }} ·
                             {{ booking.vehicle.name }}
                         </p>
+                        <p
+                            v-if="booking.reoffers?.replaces"
+                            class="mt-1 text-xs text-muted-foreground"
+                            data-reoffer-replaces
+                        >
+                            {{ t('Offered instead of the closed request') }}
+                            <Link
+                                :href="`/bookings/${booking.reoffers.replaces.public_id}`"
+                                class="font-mono underline underline-offset-2"
+                                >#{{
+                                    shortBookingId(
+                                        booking.reoffers.replaces.public_id,
+                                    )
+                                }}</Link
+                            >
+                            · {{ booking.reoffers.replaces.vehicle_name }}
+                        </p>
+                        <p
+                            v-for="offer in booking.reoffers?.offered ?? []"
+                            :key="offer.public_id"
+                            class="mt-1 text-xs text-muted-foreground"
+                            data-reoffer-offered
+                        >
+                            {{ t('New request offered') }}
+                            <Link
+                                :href="`/bookings/${offer.public_id}`"
+                                class="font-mono underline underline-offset-2"
+                                >#{{ shortBookingId(offer.public_id) }}</Link
+                            >
+                            · {{ offer.vehicle_name }}
+                            <template v-if="offer.created_at">
+                                ·
+                                {{ formatDateTime(offer.created_at) }}</template
+                            >
+                        </p>
                     </div>
                 </div>
 
@@ -556,6 +591,12 @@ function deleteDocument(id: number): void {
                     <BookingOfferLink
                         v-if="booking.actions.offer_link"
                         :booking="booking"
+                    />
+                    <BookingVehicleChange
+                        v-if="booking.actions.reoffer"
+                        mode="reoffer"
+                        :booking="booking"
+                        :submit-url="`/bookings/${booking.public_id}/reoffer`"
                     />
                     <Button
                         v-if="booking.actions.activate"

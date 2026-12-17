@@ -194,6 +194,15 @@ export type BookingDetail = BookingListItem & {
         actor_name: string | null;
         created_at: string | null;
     }>;
+    reoffers?: {
+        offered: Array<{
+            public_id: string;
+            vehicle_name: string;
+            actor_name: string | null;
+            created_at: string | null;
+        }>;
+        replaces: { public_id: string; vehicle_name: string } | null;
+    };
     vehicle_photos?: Array<{ id: number; url: string; alt: string }>;
     completed_at?: string | null;
     completion_history_id?: number | null;
@@ -256,6 +265,7 @@ export type BookingDetail = BookingListItem & {
     > & {
         restore_completion?: boolean;
         change_vehicle?: boolean;
+        reoffer?: boolean;
         extend?: boolean;
         offer_link?: boolean;
     };
