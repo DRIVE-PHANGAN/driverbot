@@ -82,7 +82,19 @@ const months = computed(() =>
     })),
 );
 
-const currentMonth = computed(() => props.charts.months.at(-1));
+// About how much a month brought, short enough to sit above its bar: "~45k", "~45 тыс.".
+function approx(value: number): string {
+    if (value <= 0) {
+        return '';
+    }
+
+    const format = new Intl.NumberFormat(
+        getActiveLocale() === 'ru' ? 'ru-RU' : 'en-US',
+        { notation: 'compact', maximumFractionDigits: 0 },
+    );
+
+    return `~${format.format(value)}`;
+}
 
 const totalSources = computed(() =>
     props.charts.sources.reduce((sum, source) => sum + source.count, 0),
@@ -164,20 +176,11 @@ function sourceLabel(source: string): string {
                     <p class="text-sm text-muted-foreground">
                         {{
                             t(
-                                'Approved, active and completed rentals by start month',
+                                'About how much each month brought, by the start of the rental (THB)',
                             )
                         }}
                     </p>
                 </div>
-                <p v-if="currentMonth" class="text-right">
-                    <span class="text-xl font-semibold tabular-nums">{{
-                        formatMoney(currentMonth.revenue, charts.currency)
-                    }}</span>
-                    <span class="block text-xs text-muted-foreground">
-                        {{ t('this month') }} · {{ currentMonth.bookings }}
-                        {{ t('bookings') }}
-                    </span>
-                </p>
             </header>
             <div class="flex h-32 items-end gap-1.5" role="list">
                 <div
@@ -189,7 +192,7 @@ function sourceLabel(source: string): string {
                 >
                     <span
                         class="text-[10px] text-muted-foreground tabular-nums"
-                        >{{ month.bookings || '' }}</span
+                        >{{ approx(month.revenue) }}</span
                     >
                     <div
                         class="w-full rounded-t-sm bg-primary/80 transition-opacity group-hover:opacity-70"

@@ -3,26 +3,26 @@ import { usePage } from '@inertiajs/vue3';
 
 const name = usePage().props.name;
 // One brand image (583×154): the round emblem on the left, the wordmark on the right.
-const logoSrc = '/website/images/v2/brand-logo@2x.webp';
+const logoSrc = '/website/images/v2/brand-logo-2x.webp';
 </script>
 
 <template>
+    <!-- Folded sidebar: the round emblem only. -->
     <img
         :src="logoSrc"
         alt=""
-        width="40"
-        height="40"
-        class="aspect-square size-10 shrink-0 object-cover object-left group-data-[collapsible=icon]:size-8"
+        width="32"
+        height="32"
+        class="hidden aspect-square size-8 shrink-0 object-cover object-left group-data-[collapsible=icon]:block"
         data-admin-logo-emblem
     />
-    <div class="ml-1 flex min-w-0 flex-1 items-center">
-        <img
-            :src="logoSrc"
-            :alt="String(name)"
-            width="109"
-            height="40"
-            class="h-10 w-[109px] object-cover object-right"
-            data-admin-logo-wordmark
-        />
-    </div>
+    <!-- Open sidebar: the whole logo, large; the menu starts below it. -->
+    <img
+        :src="logoSrc"
+        :alt="String(name)"
+        width="583"
+        height="154"
+        class="block h-auto w-full max-w-[220px] object-contain object-left group-data-[collapsible=icon]:hidden"
+        data-admin-logo-wordmark
+    />
 </template>

@@ -44,6 +44,16 @@ export type WebsiteTheme = {
     panelShadow: number;
     h2Ratio: number;
     footerSize: number;
+    animReveal: string;
+    animRevealStrength: number;
+    animTilt: string;
+    animTiltStrength: number;
+    animTiltColor: string;
+    animHero: string;
+    animHeroStrength: number;
+    animMobileBar: string;
+    headerOpacity: number;
+    headerBlur: number;
 };
 
 export type WebsiteThemeColor =
@@ -63,6 +73,7 @@ export const FX_COLORS = [
     'fxBevelColor',
     'fxPlateColor',
     'cardBorderColor',
+    'animTiltColor',
 ] as const;
 
 export const FX_CHOICES = {
@@ -72,6 +83,10 @@ export const FX_CHOICES = {
     cardBorder: ['auto', 'accent', 'line', 'custom', 'none'],
     cardTitleFx: ['off', 'on'],
     cardHover: ['none', 'bright', 'shine'],
+    animReveal: ['off', 'on'],
+    animTilt: ['off', 'on'],
+    animHero: ['off', 'on'],
+    animMobileBar: ['off', 'on'],
 } as const;
 
 type NumberKey =
@@ -94,7 +109,12 @@ type NumberKey =
     | 'cardBevel'
     | 'panelShadow'
     | 'h2Ratio'
-    | 'footerSize';
+    | 'footerSize'
+    | 'animRevealStrength'
+    | 'animTiltStrength'
+    | 'animHeroStrength'
+    | 'headerOpacity'
+    | 'headerBlur';
 
 export const RANGES: Record<NumberKey, readonly [number, number]> = {
     radius: [0, 48],
@@ -117,6 +137,11 @@ export const RANGES: Record<NumberKey, readonly [number, number]> = {
     panelShadow: [0, 150],
     h2Ratio: [30, 100],
     footerSize: [70, 200],
+    animRevealStrength: [0, 100],
+    animTiltStrength: [0, 100],
+    animHeroStrength: [0, 100],
+    headerOpacity: [0, 100],
+    headerBlur: [0, 30],
 };
 
 export const THEME_COLORS: Record<WebsiteThemeColor, string> = {
@@ -215,6 +240,16 @@ export const DEFAULT_THEME: WebsiteTheme = {
     panelShadow: 35,
     h2Ratio: 64,
     footerSize: 100,
+    animReveal: 'on',
+    animRevealStrength: 50,
+    animTilt: 'on',
+    animTiltStrength: 50,
+    animTiltColor: '#FF8A00',
+    animHero: 'on',
+    animHeroStrength: 50,
+    animMobileBar: 'on',
+    headerOpacity: 85,
+    headerBlur: 16,
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -412,6 +447,38 @@ export function themeEffects(theme: WebsiteTheme): {
         variables['--tp-fx-spacing'] = `${theme.fxSpacing / 100}em`;
     }
 
+    // Page animations; mirrors WebsiteTheme::effects().
+    if (theme.animReveal === 'on') {
+        attributes['data-anim-reveal'] = '';
+        variables['--tp-reveal-shift'] =
+            `${8 + Math.round(theme.animRevealStrength * 0.4)}px`;
+    }
+
+    if (theme.animTilt === 'on') {
+        const tilt = theme.animTiltStrength;
+        attributes['data-anim-tilt'] = '';
+        variables['--tp-tilt-deg'] = `${Math.round(tilt * 1.2) / 10}deg`;
+        variables['--tp-tilt-glow'] = rgba(
+            theme.animTiltColor,
+            20 + Math.round(tilt * 0.6),
+        );
+        variables['--tp-tilt-glow-soft'] = rgba(
+            theme.animTiltColor,
+            Math.round(tilt * 0.35),
+        );
+    }
+
+    if (theme.animHero === 'on') {
+        attributes['data-anim-hero'] = '';
+        variables['--tp-hero-zoom'] = String(
+            (100 + Math.round(theme.animHeroStrength * 0.2)) / 100,
+        );
+    }
+
+    if (theme.animMobileBar === 'on') {
+        attributes['data-anim-mbar'] = '';
+    }
+
     return { attributes, variables };
 }
 
@@ -445,6 +512,9 @@ export function themeCards(theme: WebsiteTheme): Record<string, string> {
         '--tp-card-img-fill': String(
             (100 + 2 * Math.abs(theme.cardImageX)) / 100,
         ),
+        // Sticky top bar: how much of the page colour covers it, and the blur behind it.
+        '--tp-hdr-alpha': `${theme.headerOpacity}%`,
+        '--tp-hdr-blur': `${theme.headerBlur}px`,
     };
 }
 
@@ -477,7 +547,7 @@ export function themeFontsUrl(theme: WebsiteTheme): string | null {
 
     return families.size === 0
         ? null
-        : `https://fonts.bunny.net/css?family=${[...families].join('|')}&display=swap`;
+        : `https://fonts.bunny.net/css?family=${[...families].join('|')}&display=block`;
 }
 
 export const PREVIEW_MESSAGE = 'drive-phangan:website-theme';
