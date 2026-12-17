@@ -111,8 +111,8 @@ const russianMessages: Record<string, string> = {
     'under 60%': 'до 60%',
     '85% and more': '85% и больше',
     'Revenue by month': 'Выручка по месяцам',
-    'Approved, active and completed rentals by start month':
-        'Подтверждённые, активные и завершённые аренды по месяцу начала',
+    'About how much each month brought, by the start of the rental (THB)':
+        'Примерно сколько принёс каждый месяц, по дате начала аренды (THB)',
     'this month': 'этот месяц',
     'Where bookings come from': 'Откуда приходят брони',
     'Last 90 days': 'За 90 дней',
@@ -1215,6 +1215,12 @@ const russianMessages: Record<string, string> = {
     'Current password': 'Текущий пароль',
     'New password': 'Новый пароль',
     'Confirm password': 'Подтвердите пароль',
+    'This is a secure area of the application. Please confirm your password before continuing.':
+        'Это защищённый раздел. Чтобы продолжить, введите пароль ещё раз.',
+    'Confirm with passkey': 'Подтвердить ключом доступа',
+    'Confirming...': 'Подтверждаем...',
+    'Or confirm with password': 'Или введите пароль',
+    Password: 'Пароль',
     'Telegram notifications': 'Уведомления Telegram',
     'Connect your personal Telegram account to receive administrator alerts':
         'Подключите личный аккаунт Telegram для получения уведомлений администратора',
@@ -1299,6 +1305,24 @@ const russianMessages: Record<string, string> = {
     Finance: 'Финансы',
     'Private owner area': 'Личный раздел владельца',
     'Fleet finance': 'Финансы по технике',
+    Overview: 'Обзор',
+    'Year sheet': 'Лист года',
+    'Previous year': 'Предыдущий год',
+    'Next year': 'Следующий год',
+    income: 'доход',
+    service: 'сервис',
+    retired: 'выведен из парка',
+    'Net for the month': 'Чистыми за месяц',
+    'Entries in this cell': 'Записей в этой клетке',
+    'Days in this month: :count': 'Дней в этом месяце: :count',
+    'booking total :total': 'вся бронь :total',
+    'No rentals in this month.': 'В этом месяце аренд нет.',
+    'No service records in this month.':
+        'В этом месяце записей об обслуживании нет.',
+    'Service records are added on the Overview tab, in the vehicle row.':
+        'Записи об обслуживании добавляются на вкладке «Обзор», в строке байка.',
+    'Income comes from confirmed bookings, spread over the rental days. Service comes from the service history. Tap a cell to see what it is made of. Typing amounts straight into the cells comes in the next stage.':
+        'Доход берётся из подтверждённых броней и делится по дням аренды. Сервис берётся из истории обслуживания. Нажмите на клетку, чтобы увидеть, из чего она сложилась. Вписывать суммы прямо в клетки можно будет на следующем этапе.',
     Summary: 'Сводка',
     'Fleet payback': 'Окупаемость парка',
     'Expenses to income': 'Расходы к доходу',

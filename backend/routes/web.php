@@ -18,6 +18,7 @@ use App\Http\Controllers\Customers\CustomerController;
 use App\Http\Controllers\Customers\CustomerDocumentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Finance\FinanceDashboardController;
+use App\Http\Controllers\Finance\FinanceYearSheetController;
 use App\Http\Controllers\Finance\VehicleFinanceController;
 use App\Http\Controllers\PricingPresets\PricingPresetController;
 use App\Http\Controllers\PricingPresets\PricingSeasonCalendarController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\Vehicles\VehiclePhotoController;
 use App\Http\Controllers\Vehicles\VehiclePricingController;
 use App\Http\Controllers\Vehicles\VehiclePricingPresetController;
 use App\Http\Middleware\RequireAdminCapability;
+use App\Http\Middleware\RequireFinancePassword;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -47,10 +49,14 @@ Route::get('/', function (Request $request) {
 
 Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::class])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
-    Route::get('finance', FinanceDashboardController::class)->name('finance.index');
-    Route::put('finance/vehicles/{vehicle}/purchase', [VehicleFinanceController::class, 'updatePurchase'])->name('finance.vehicles.purchase');
-    Route::post('finance/vehicles/{vehicle}/service-records', [VehicleFinanceController::class, 'storeServiceRecord'])->name('finance.service-records.store');
-    Route::delete('finance/service-records/{record}', [VehicleFinanceController::class, 'destroyServiceRecord'])->name('finance.service-records.destroy');
+    // Finance checks the view_finance right first (RequireAdminCapability), then asks for the password again.
+    Route::middleware(RequireFinancePassword::class)->group(function (): void {
+        Route::get('finance', FinanceDashboardController::class)->name('finance.index');
+        Route::get('finance/year', FinanceYearSheetController::class)->name('finance.year');
+        Route::put('finance/vehicles/{vehicle}/purchase', [VehicleFinanceController::class, 'updatePurchase'])->name('finance.vehicles.purchase');
+        Route::post('finance/vehicles/{vehicle}/service-records', [VehicleFinanceController::class, 'storeServiceRecord'])->name('finance.service-records.store');
+        Route::delete('finance/service-records/{record}', [VehicleFinanceController::class, 'destroyServiceRecord'])->name('finance.service-records.destroy');
+    });
     Route::put('display-preferences/{key}', [DisplayPreferenceController::class, 'update'])->name('display-preferences.update');
     Route::get('timeline', TimelineController::class)->name('timeline.index');
     Route::post('timeline/maintenance', [TimelineMaintenanceController::class, 'store'])->name('timeline.maintenance.store');

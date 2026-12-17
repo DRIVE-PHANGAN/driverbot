@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Domain\Website\WebsiteDesignPreview;
+use App\Domain\Website\WebsiteImages;
 use App\Domain\Website\WebsiteTheme;
 use App\Domain\Website\WebsiteThemePreview;
 use App\Http\Controllers\Controller;
@@ -16,7 +17,7 @@ use Inertia\Response;
 
 class WebsiteDesignController extends Controller
 {
-    public function edit(WebsiteTheme $themes): Response
+    public function edit(WebsiteTheme $themes, WebsiteImages $images): Response
     {
         $locales = config('website.locales');
         $locale = is_array($locales) && $locales !== [] ? (string) $locales[0] : 'en';
@@ -54,6 +55,7 @@ class WebsiteDesignController extends Controller
             'designEnabled' => config('website.design') === 'v2',
             'hiddenPreviewUrl' => $hiddenPreviewUrl ?? WebsiteDesignPreview::link($locale),
             'hiddenPreviewHours' => WebsiteDesignPreview::HOURS,
+            'images' => $images->configuration(),
         ]);
     }
 

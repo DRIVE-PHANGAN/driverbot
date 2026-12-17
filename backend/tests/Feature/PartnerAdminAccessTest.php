@@ -65,6 +65,9 @@ class PartnerAdminAccessTest extends TestCase
             if ($route->getName() === 'admin.website.media.destroy') {
                 $uri = 'website/media/00000000-0000-4000-8000-000000000000';
             }
+            if ($route->getName() === 'website-design.images.destroy') {
+                $uri = 'settings/website-design/images/hero';
+            }
             $status = $this->actingAs($partner)->delete('/'.ltrim((string) $uri, '/'))->status();
             $this->assertSame(403, $status, "{$name} answered {$status}");
             $checked++;

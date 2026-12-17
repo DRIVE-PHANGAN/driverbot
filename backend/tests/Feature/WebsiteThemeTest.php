@@ -63,14 +63,14 @@ class WebsiteThemeTest extends TestCase
         $this->get('/en')->assertOk()
             ->assertSee('--tp-orange:#FF5E3A', false)
             ->assertSee("--tp-font-display:'Oswald'", false)
-            ->assertSee('https://fonts.bunny.net/css?family=oswald:700|rubik:400,500,600,700,800&amp;display=swap', false)
+            ->assertSee('https://fonts.bunny.net/css?family=oswald:700|rubik:400,500,600,700,800&amp;display=block', false)
             ->assertSee('<meta name="theme-color" content="#140B0D">', false);
     }
 
     public function test_heading_effects_are_printed_only_when_switched_on(): void
     {
         $this->get('/en')->assertOk()
-            ->assertSee('<html lang="en" data-fx-scope="h1" data-card-hover="bright">', false)
+            ->assertSee('<html lang="en" data-fx-scope="h1" data-card-hover="bright" data-anim-reveal data-anim-tilt data-anim-hero data-anim-mbar>', false)
             ->assertDontSee('--tp-fx-', false);
 
         $effects = [...WebsiteTheme::DEFAULTS, 'fxScope' => 'all', 'fxStroke' => 2, 'fxStrokeColor' => '#112233',
@@ -80,7 +80,7 @@ class WebsiteThemeTest extends TestCase
         auth()->logout();
 
         $this->get('/en')->assertOk()
-            ->assertSee('<html lang="en" data-fx-scope="all" data-fx-stroke data-fx-shadow data-fx-plate="glass" data-card-hover="bright" data-fx-spacing>', false)
+            ->assertSee('<html lang="en" data-fx-scope="all" data-fx-stroke data-fx-shadow data-fx-plate="glass" data-card-hover="bright" data-fx-spacing data-anim-reveal data-anim-tilt data-anim-hero data-anim-mbar>', false)
             ->assertSee('--tp-fx-stroke:2px #112233', false)
             ->assertSee('--tp-fx-shadow:-1px -1px 0 rgba(255,255,255,0.35),0 1px 0 #7A2E00,0 2px 0 #7A2E00,0 2px 14px rgba(0,0,0,0.65)', false)
             ->assertSee('--tp-fx-plate:rgba(10,14,24,0.6)', false)
@@ -127,6 +127,30 @@ class WebsiteThemeTest extends TestCase
             ->assertSessionHasErrors(['theme.cardHover', 'theme.cardHoverStrength']);
     }
 
+    public function test_page_animations_are_switched_and_tuned_from_the_panel(): void
+    {
+        config(['website.contacts' => ['whatsapp' => 'https://wa.me/66000000000']]);
+
+        // On by default: reveal, tilt with an orange glow, living hero, phone booking bar.
+        $this->get('/en')->assertOk()
+            ->assertSee('--tp-reveal-shift:28px;--tp-tilt-deg:6deg;--tp-tilt-glow:rgba(255,138,0,0.5);--tp-tilt-glow-soft:rgba(255,138,0,0.18);--tp-hero-zoom:1.1', false)
+            ->assertSee('<i class="v2-w">Trusted</i> <i class="v2-w">by</i>', false)
+            ->assertSee('data-v2-mbar', false)
+            ->assertSee('href="http://localhost/en#rides" data-v2-mbar-book', false)
+            ->assertSee('href="https://wa.me/66000000000" rel="noopener noreferrer"><svg', false);
+
+        $off = [...WebsiteTheme::DEFAULTS, 'animReveal' => 'off', 'animTilt' => 'off', 'animHero' => 'off', 'animMobileBar' => 'off'];
+        $this->assertStringNotContainsString('data-anim-', WebsiteTheme::htmlAttributes($off));
+        $this->assertStringNotContainsString('--tp-tilt-', WebsiteTheme::css($off));
+
+        $strong = [...WebsiteTheme::DEFAULTS, 'animRevealStrength' => 100, 'animTiltStrength' => 100, 'animTiltColor' => '#00ff88', 'animHeroStrength' => 0];
+        $this->assertStringContainsString('--tp-reveal-shift:48px;--tp-tilt-deg:12deg;--tp-tilt-glow:rgba(0,255,136,0.8);--tp-tilt-glow-soft:rgba(0,255,136,0.35);--tp-hero-zoom:1', WebsiteTheme::css($strong));
+
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...WebsiteTheme::DEFAULTS,
+            'animReveal' => 'yes', 'animTiltStrength' => 101, 'animTiltColor' => 'orange', 'animHeroStrength' => -1, 'animMobileBar' => 'maybe',
+        ], 'revision' => 0])->assertSessionHasErrors(['theme.animReveal', 'theme.animTiltStrength', 'theme.animTiltColor', 'theme.animHeroStrength', 'theme.animMobileBar']);
+    }
+
     public function test_vehicle_card_look_is_adjustable_and_defaults_to_the_original(): void
     {
         $this->get('/en')->assertOk()
@@ -160,6 +184,24 @@ class WebsiteThemeTest extends TestCase
         $old = array_diff_key(WebsiteTheme::DEFAULTS, array_flip(['cardBorder', 'cardBorderColor', 'cardStripOpacity', 'cardStripBlur', 'cardBoxOpacity', 'cardChipOpacity',
             'cardImageSize', 'cardImageHeight', 'cardTitleSize', 'cardTitleFx']));
         $this->assertStringNotContainsString('data-fx-cards', WebsiteTheme::htmlAttributes($old));
+        $this->assertSame(WebsiteTheme::cards(WebsiteTheme::DEFAULTS), WebsiteTheme::cards($old));
+    }
+
+    public function test_top_bar_opacity_and_blur_follow_the_theme(): void
+    {
+        // The designed default is a nearly solid bar, so page text no longer shows through it.
+        $this->get('/en')->assertOk()->assertSee('--tp-hdr-alpha:85%;--tp-hdr-blur:16px', false);
+
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...WebsiteTheme::DEFAULTS,
+            'headerOpacity' => 40, 'headerBlur' => 4], 'revision' => 0])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->get('/en')->assertOk()->assertSee('--tp-hdr-alpha:40%;--tp-hdr-blur:4px', false);
+
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...WebsiteTheme::DEFAULTS,
+            'headerOpacity' => 101, 'headerBlur' => '10px;}'], 'revision' => 1])->assertSessionHasErrors(['theme.headerOpacity', 'theme.headerBlur']);
+
+        // A theme saved before this setting existed gets the default bar.
+        $old = array_diff_key(WebsiteTheme::DEFAULTS, array_flip(['headerOpacity', 'headerBlur']));
         $this->assertSame(WebsiteTheme::cards(WebsiteTheme::DEFAULTS), WebsiteTheme::cards($old));
     }
 

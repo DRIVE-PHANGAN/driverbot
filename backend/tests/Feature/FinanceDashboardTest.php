@@ -56,7 +56,7 @@ class FinanceDashboardTest extends TestCase
 
         $this->artisan('admin:finance-access', ['email' => $owner->email])->assertSuccessful();
         $this->assertTrue($owner->fresh()->can_view_finance);
-        $this->actingAs($owner->fresh())->get('/finance')
+        $this->actingAs($owner->fresh())->withSession(['auth.password_confirmed_at' => time()])->get('/finance')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('finance/Index')
@@ -134,7 +134,7 @@ class FinanceDashboardTest extends TestCase
             'performed_on' => '2027-01-12', 'description' => 'Oil', 'cost_thb' => 1,
         ])->assertForbidden();
 
-        $this->actingAs($owner)->put("/finance/vehicles/{$scooter->id}/purchase", [
+        $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => time()])->put("/finance/vehicles/{$scooter->id}/purchase", [
             'purchase_price_thb' => 40000, 'purchased_on' => '2027-01-05',
         ])->assertRedirect();
         $this->post("/finance/vehicles/{$scooter->id}/service-records", [
@@ -169,7 +169,7 @@ class FinanceDashboardTest extends TestCase
 
         $recordId = $row['service_records'][0]['id'];
         $this->actingAs($other)->delete("/finance/service-records/{$recordId}")->assertForbidden();
-        $this->actingAs($owner)->delete("/finance/service-records/{$recordId}")->assertRedirect();
+        $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => time()])->delete("/finance/service-records/{$recordId}")->assertRedirect();
         $this->assertDatabaseMissing('vehicle_service_records', ['id' => $recordId]);
     }
 

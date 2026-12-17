@@ -10,15 +10,15 @@
         <p class="v2-tc-val">@KohPhanganDrive</p>
         <span class="v2-tc-foot"><span class="v2-tc-go">Открыть чат <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
       </a></li>
-      <li><a class="v2-tc-card" href="https://wa.me/66971819946" rel="noopener noreferrer">
+      <li><div class="v2-tc-card">
         <span class="v2-tc-top"><span class="v2-tp-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.5A8.4 8.4 0 1 1 21 11.5z"/></svg></span><span><b>WhatsApp</b><small>Сообщения и фото</small></span></span>
-        <p class="v2-tc-val">+66 97 181 9946</p>
-        <span class="v2-tc-foot"><span class="v2-tc-go">Открыть чат <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
-      </a></li>
+        <p class="v2-tc-val v2-tc-val--sm">+66 97 181 9946<br>+66 99 357 9612</p>
+        <span class="v2-tc-foot"><a class="v2-tc-mini" href="https://wa.me/66971819946" rel="noopener noreferrer">Чат · 9946</a><a class="v2-tc-mini" href="https://wa.me/66993579612" rel="noopener noreferrer">Чат · 9612</a></span>
+      </div></li>
       <li><div class="v2-tc-card">
         <span class="v2-tc-top"><span class="v2-tp-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></span><span><b>Позвонить</b><small>В рабочие часы</small></span></span>
-        <p class="v2-tc-val">+66 97 181 9946</p>
-        <span class="v2-tc-foot"><a class="v2-tc-mini" href="tel:+66971819946">Позвонить</a><button type="button" class="v2-tc-mini" data-copy="+66971819946" data-done="Скопировано"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Скопировать номер</button></span>
+        <p class="v2-tc-val v2-tc-val--sm">+66 97 181 9946<br>+66 99 357 9612</p>
+        <span class="v2-tc-foot"><a class="v2-tc-mini" href="tel:+66971819946">Позвонить · 9946</a><a class="v2-tc-mini" href="tel:+66993579612">Позвонить · 9612</a></span>
       </div></li>
       <li><div class="v2-tc-card">
         <span class="v2-tc-top"><span class="v2-tp-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><span><b>Часы работы</b><small>Время Пангана (GMT+7)</small></span></span>
@@ -27,7 +27,7 @@
       </div></li>
       <li><a class="v2-tc-card" href="#find-us-ru">
         <span class="v2-tc-top"><span class="v2-tp-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span><span><b>Наш офис</b><small>Выдача бесплатно</small></span></span>
-        <p class="v2-tc-val v2-tc-val--sm">Бантай, Панган</p>
+        <p class="v2-tc-val v2-tc-val--sm">Бантай, главная дорога</p>
         <span class="v2-tc-foot"><span class="v2-tc-go">Как нас найти <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
       </a></li>
       <li><div class="v2-tc-card">
@@ -36,8 +36,51 @@
       </div></li>
     </ul>
   </div></section>
+  <section class="v2-tp-band" id="find-us-ru"><div class="v2-tp-wrap">
+    <p class="v2-tp-kicker">Как нас найти</p>
+    <h2 class="v2-tp-h2">Наш главный офис на Бантае</h2>
+    <p class="v2-tc-news"><span class="v2-tc-news-tag">Новое</span><span><b>Мы открыли новый офис на главной дороге Бантая.</b> Теперь это наш основной офис: удобно подъехать и легко найти.</span></p>
+    <div class="v2-tc-find">
+      <div class="v2-tc-place">
+        <a class="v2-tc-map" href="https://www.google.com/maps/place/DRIVE+PHANGAN+-+Baan+Tai/@9.7010743,100.0317646,17z/data=!4m6!3m5!1s0x3054fd1b329acb59:0xd3cf6fc296b532bf!8m2!3d9.7010743!4d100.0317646" rel="noopener noreferrer" aria-label="Открыть наш офис в Google Картах"><span class="v2-tc-pin"><i></i></span><span class="v2-tc-map-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>Открыть в Google Картах</span></a>
+        <p class="v2-tc-addr">60/1 Moo 2, Ban Tai, Koh Phangan,<br>Surat Thani 84280</p>
+        <div class="v2-tp-btns">
+          <a class="v2-tp-btn v2-tp-btn--ghost" href="https://www.google.com/maps/dir/?api=1&amp;destination=9.7010743,100.0317646" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 19-9-9 19-2-8-8-2z"/></svg>Проложить маршрут</a>
+          <button type="button" class="v2-tp-btn v2-tp-btn--ghost" data-copy="60/1 Moo 2, Ban Tai, Koh Phangan, Surat Thani 84280" data-done="Адрес скопирован"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Скопировать адрес</button>
+        </div>
+        <div class="v2-tc-alt v2-tc-person">
+          <p class="v2-tp-sub">Ваш контакт на Бантае</p>
+          <p class="v2-tc-alt-addr">+66 99 357 9612</p>
+          <span class="v2-tc-alt-links"><a class="v2-tc-mini" href="tel:+66993579612">Позвонить</a><a class="v2-tc-mini" href="https://wa.me/66993579612" rel="noopener noreferrer">WhatsApp</a><a class="v2-tc-mini" href="https://t.me/+66993579612" rel="noopener noreferrer">Telegram</a><button type="button" class="v2-tc-mini" data-copy="+66993579612" data-done="Скопировано">Скопировать номер</button></span>
+        </div>
+        <div class="v2-tc-alt">
+          <p class="v2-tp-sub">Прежний офис тоже работает</p>
+          <p class="v2-tc-alt-addr">30/160 Moo 2, Ban Tai, Koh Phangan</p>
+          <span class="v2-tc-alt-links"><a class="v2-tc-mini" href="https://www.google.com/maps/place/DRIVE+PHANGAN/@9.702293,100.0309125,17z" rel="noopener noreferrer">Google Карты</a><a class="v2-tc-mini" href="https://www.google.com/maps/dir/?api=1&amp;destination=9.702293,100.0309125" rel="noopener noreferrer">Маршрут</a></span>
+        </div>
+      </div>
+      <div class="v2-tc-side">
+        <div>
+          <p class="v2-tp-sub">Часы работы</p>
+          <ul class="v2-tp-rows" data-hours>
+            <li data-days="1-6"><span>Понедельник – суббота</span><span class="v2-tp-chip">10:00–18:00</span></li>
+            <li data-days="0"><span>Воскресенье</span><span class="v2-tp-chip">Выходной</span></li>
+          </ul>
+        </div>
+        <div>
+          <p class="v2-tp-sub">Получение и доставка</p>
+          <ul class="v2-tp-rows">
+            <li>Наши офисы на Бантае<span class="v2-tp-chip v2-tp-chip--free">Бесплатно</span></li>
+            <li>Доставка по Бантаю<span class="v2-tp-chip v2-tp-chip--free">Бесплатно</span></li>
+            <li><span>Пирс Тонгсала</span><span class="v2-tp-chips"><span class="v2-tp-chip">в одну сторону · 200 ฿</span><span class="v2-tp-chip">в обе стороны · 300 ฿</span></span></li>
+            <li><span>По острову<small class="v2-tp-hint">Зависит от расстояния</small></span><span class="v2-tp-chip">в одну сторону · 100–400 ฿</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div></section>
 
-  <section class="v2-tp-band"><div class="v2-tp-wrap v2-tp-band-grid">
+  <section class="v2-tp-hero" data-v2-compact><div class="v2-tp-wrap v2-tp-band-grid">
     <div class="v2-tp-band-head">
       <p class="v2-tp-kicker">Напишите нам</p>
       <h2 class="v2-tp-h2">Ответ с первого сообщения</h2>
@@ -60,7 +103,7 @@
     </div>
   </div></section>
 
-  <section class="v2-tp-hero" data-v2-compact><div class="v2-tp-wrap v2-tp-band-grid">
+  <section class="v2-tp-band"><div class="v2-tp-wrap v2-tp-band-grid">
     <div class="v2-tp-band-head">
       <p class="v2-tp-kicker">Уже катаетесь с нами?</p>
       <h2 class="v2-tp-h2">Помощь в дороге</h2>
@@ -118,36 +161,4 @@
     </div>
   </div></section>
 
-  <section class="v2-tp-band" id="find-us-ru"><div class="v2-tp-wrap">
-    <p class="v2-tp-kicker">Как нас найти</p>
-    <h2 class="v2-tp-h2">Наш офис на Бантае</h2>
-    <div class="v2-tc-find">
-      <div class="v2-tc-place">
-        <a class="v2-tc-map" href="https://www.google.com/maps/place/DRIVE+PHANGAN/@9.702293,100.0309125,17z" rel="noopener noreferrer" aria-label="Открыть наш офис в Google Картах"><span class="v2-tc-pin"><i></i></span><span class="v2-tc-map-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>Открыть в Google Картах</span></a>
-        <p class="v2-tc-addr">30/16 Ban Tai, Koh Phangan,<br>Surat Thani 84280</p>
-        <div class="v2-tp-btns">
-          <a class="v2-tp-btn v2-tp-btn--ghost" href="https://www.google.com/maps/dir/?api=1&amp;destination=9.702293,100.0309125" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 19-9-9 19-2-8-8-2z"/></svg>Проложить маршрут</a>
-          <button type="button" class="v2-tp-btn v2-tp-btn--ghost" data-copy="30/16 Ban Tai, Koh Phangan, Surat Thani 84280" data-done="Адрес скопирован"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Скопировать адрес</button>
-        </div>
-      </div>
-      <div class="v2-tc-side">
-        <div>
-          <p class="v2-tp-sub">Часы работы</p>
-          <ul class="v2-tp-rows" data-hours>
-            <li data-days="1-6"><span>Понедельник – суббота</span><span class="v2-tp-chip">10:00–18:00</span></li>
-            <li data-days="0"><span>Воскресенье</span><span class="v2-tp-chip">Выходной</span></li>
-          </ul>
-        </div>
-        <div>
-          <p class="v2-tp-sub">Получение и доставка</p>
-          <ul class="v2-tp-rows">
-            <li>Наш офис на Бантае<span class="v2-tp-chip v2-tp-chip--free">Бесплатно</span></li>
-            <li>Доставка по Бантаю<span class="v2-tp-chip v2-tp-chip--free">Бесплатно</span></li>
-            <li><span>Пирс Тонгсала</span><span class="v2-tp-chips"><span class="v2-tp-chip">в одну сторону · 200 ฿</span><span class="v2-tp-chip">в обе стороны · 300 ฿</span></span></li>
-            <li><span>По острову<small class="v2-tp-hint">Зависит от расстояния</small></span><span class="v2-tp-chip">в одну сторону · 100–400 ฿</span></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </div></section>
 </div>

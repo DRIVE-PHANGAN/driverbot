@@ -44,7 +44,7 @@ class WebsiteTheme
     public const H1 = [32, 140];
 
     /** Heading effect colours (not page colours, so they get no --tp-* variable of their own). */
-    public const FX_COLORS = ['fxStrokeColor', 'fxShadowColor', 'fxBevelColor', 'fxPlateColor', 'cardBorderColor'];
+    public const FX_COLORS = ['fxStrokeColor', 'fxShadowColor', 'fxBevelColor', 'fxPlateColor', 'cardBorderColor', 'animTiltColor'];
 
     /** @var array<string, list<string>> heading effect / vehicle card choice => allowed values */
     public const FX_CHOICES = [
@@ -54,6 +54,11 @@ class WebsiteTheme
         'cardBorder' => ['auto', 'accent', 'line', 'custom', 'none'],
         'cardTitleFx' => ['off', 'on'],
         'cardHover' => ['none', 'bright', 'shine'],
+        // Page animations: scroll reveal, card tilt, living hero, phone booking bar.
+        'animReveal' => ['off', 'on'],
+        'animTilt' => ['off', 'on'],
+        'animHero' => ['off', 'on'],
+        'animMobileBar' => ['off', 'on'],
     ];
 
     /** @var array<string, array{int, int}> whole-number settings => [min, max] */
@@ -64,6 +69,8 @@ class WebsiteTheme
         'cardStripOpacity' => [0, 100], 'cardStripBlur' => [0, 30], 'cardBoxOpacity' => [0, 100], 'cardChipOpacity' => [0, 100],
         'cardImageSize' => [50, 200], 'cardImageHeight' => [50, 200], 'cardTitleSize' => [50, 250], 'cardImageX' => [-40, 40], 'cardHoverStrength' => [0, 100],
         'cardBevel' => [0, 20], 'panelShadow' => [0, 150], 'h2Ratio' => [30, 100], 'footerSize' => [70, 200],
+        'animRevealStrength' => [0, 100], 'animTiltStrength' => [0, 100], 'animHeroStrength' => [0, 100],
+        'headerOpacity' => [0, 100], 'headerBlur' => [0, 30],
     ];
 
     public const DEFAULTS = [
@@ -80,6 +87,9 @@ class WebsiteTheme
         'cardStripOpacity' => 45, 'cardStripBlur' => 8, 'cardBoxOpacity' => 35, 'cardChipOpacity' => 8,
         'cardTitleFx' => 'off', 'cardImageSize' => 100, 'cardImageHeight' => 100, 'cardTitleSize' => 100, 'cardImageX' => 0, 'cardHover' => 'bright', 'cardHoverStrength' => 50,
         'cardBevel' => 0, 'panelShadow' => 35, 'h2Ratio' => 64, 'footerSize' => 100,
+        'animReveal' => 'on', 'animRevealStrength' => 50, 'animTilt' => 'on', 'animTiltStrength' => 50, 'animTiltColor' => '#FF8A00',
+        'animHero' => 'on', 'animHeroStrength' => 50, 'animMobileBar' => 'on',
+        'headerOpacity' => 85, 'headerBlur' => 16,
     ];
 
     /** Built-in starting points shown in the admin panel. */
@@ -355,6 +365,27 @@ class WebsiteTheme
             $variables['--tp-fx-spacing'] = ($spacing / 100).'em';
         }
 
+        // Page animations (website-v2.css, resources/js/website/v2.ts). Visitors who ask for
+        // reduced motion get none of the movement, whatever is chosen here.
+        if ($theme['animReveal'] === 'on') {
+            $attributes['data-anim-reveal'] = '';
+            $variables['--tp-reveal-shift'] = (8 + (int) round((int) $theme['animRevealStrength'] * 0.4)).'px';
+        }
+        if ($theme['animTilt'] === 'on') {
+            $tilt = (int) $theme['animTiltStrength'];
+            $attributes['data-anim-tilt'] = '';
+            $variables['--tp-tilt-deg'] = (round($tilt * 1.2) / 10).'deg';
+            $variables['--tp-tilt-glow'] = self::rgba((string) $theme['animTiltColor'], 20 + (int) round($tilt * 0.6));
+            $variables['--tp-tilt-glow-soft'] = self::rgba((string) $theme['animTiltColor'], (int) round($tilt * 0.35));
+        }
+        if ($theme['animHero'] === 'on') {
+            $attributes['data-anim-hero'] = '';
+            $variables['--tp-hero-zoom'] = (string) ((100 + (int) round((int) $theme['animHeroStrength'] * 0.2)) / 100);
+        }
+        if ($theme['animMobileBar'] === 'on') {
+            $attributes['data-anim-mbar'] = '';
+        }
+
         return ['attributes' => $attributes, 'variables' => $variables];
     }
 
@@ -388,6 +419,9 @@ class WebsiteTheme
             '--tp-card-title-scale' => (string) ((int) $theme['cardTitleSize'] / 100),
             '--tp-card-img-x' => (int) $theme['cardImageX'].'%',
             '--tp-card-img-fill' => (string) ((100 + 2 * abs((int) $theme['cardImageX'])) / 100),
+            // Sticky top bar: how much of the page colour covers it, and the blur behind it.
+            '--tp-hdr-alpha' => (int) $theme['headerOpacity'].'%',
+            '--tp-hdr-blur' => (int) $theme['headerBlur'].'px',
         ];
     }
 
@@ -414,7 +448,8 @@ class WebsiteTheme
     }
 
     /**
-     * Bunny Fonts stylesheet for fonts the page does not already load, or null.
+     * Bunny Fonts stylesheet for fonts the page does not already load, or null. display=block: the
+     * text waits a moment for the chosen font instead of showing a fallback that then changes.
      *
      * @param  array<string, string|int>  $theme
      */
@@ -431,7 +466,7 @@ class WebsiteTheme
             $families[] = self::slug($body).':400,500,600,700,800';
         }
 
-        return $families === [] ? null : 'https://fonts.bunny.net/css?family='.implode('|', array_unique($families)).'&display=swap';
+        return $families === [] ? null : 'https://fonts.bunny.net/css?family='.implode('|', array_unique($families)).'&display=block';
     }
 
     private static function slug(string $font): string
