@@ -3,7 +3,7 @@ import { usePage } from '@inertiajs/vue3';
 
 const name = usePage().props.name;
 // One brand image (583×154): the round emblem on the left, the wordmark on the right.
-const logoSrc = '/website/images/v2/brand-logo@2x.webp';
+const logoSrc = '/website/images/v2/brand-logo-2x.webp';
 </script>
 
 <template>

@@ -1947,8 +1947,9 @@ body.design-v2 {
         transform 0.25s ease,
         border-color 0.25s ease;
 }
-a.v2-tc-card:hover,
-a.v2-tc-card:focus-visible {
+.v2-tc-card:hover,
+.v2-tc-card:focus-visible,
+.v2-tc-card:focus-within {
     transform: translateY(-4px);
     border-color: color-mix(in srgb, var(--tp-orange) 50%, transparent);
     outline: none;
@@ -2029,7 +2030,8 @@ a.v2-tc-card:hover .v2-tc-go svg {
     cursor: pointer;
 }
 .v2-tc-mini:hover {
-    background: color-mix(in srgb, var(--tp-text) 12%, transparent);
+    background: color-mix(in srgb, var(--tp-orange) 22%, transparent);
+    color: var(--tp-orange);
 }
 .v2-tc-mini:focus-visible {
     outline: 2px solid var(--tp-orange);
