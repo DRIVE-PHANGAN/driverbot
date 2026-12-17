@@ -211,7 +211,7 @@ class TelegramNotificationRenderer
             'customer' => $this->preview(app(BookingContactPresenter::class)->name($booking), 120),
             'phone' => $this->preview(app(BookingContactPresenter::class)->value($booking, ContactType::Phone) ?? '-', 120),
             'telegram' => $this->preview(app(BookingContactPresenter::class)->value($booking, ContactType::TelegramUsername) ?? '-', 120),
-            'vehicle' => $this->preview((string) $booking->vehicle->name, 160),
+            'vehicle' => $this->preview(is_string($payload['vehicles'] ?? null) && $payload['vehicles'] !== '' ? $payload['vehicles'] : (string) $booking->vehicle->name, 400),
             'period' => $this->period($booking),
             'days' => $snapshot instanceof BookingPriceSnapshot ? (string) $snapshot->total_days : '-',
             'old_period' => $this->periodValues($oldDates),

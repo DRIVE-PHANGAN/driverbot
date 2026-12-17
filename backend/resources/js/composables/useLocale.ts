@@ -1206,6 +1206,34 @@ const russianMessages: Record<string, string> = {
     'New request offered': 'Предложена новая заявка',
     'Another vehicle can be offered only for a request closed as unavailable or expired.':
         'Другую технику можно предложить только для заявки, закрытой как недоступная или истёкшая.',
+    'Add bike': 'Добавить байк',
+    'Add a bike to this booking': 'Добавить байк в бронирование',
+    'The same customer, dates and delivery. Each bike gets its own price; the customer confirms all bikes with one link.':
+        'Тот же клиент, даты и доставка. У каждого байка своя цена; клиент подтверждает все байки одной ссылкой.',
+    'Bike added to the booking.': 'Байк добавлен в бронирование.',
+    'Bikes in this booking': 'Байков в бронировании',
+    'Approve all bikes': 'Подтвердить все байки',
+    'All bikes in the booking approved.':
+        'Все байки бронирования подтверждены.',
+    'This booking': 'Эта бронь',
+    'Total for all bikes': 'Итого за все байки',
+    'The bikes have different dates. Align them before sending one link to the customer.':
+        'У байков разные даты. Выровняйте их, прежде чем отправлять клиенту одну ссылку.',
+    'The link covers all bikes in this booking.':
+        'Ссылка охватывает все байки этого бронирования.',
+    'This bike is already in the booking.':
+        'Этот байк уже есть в бронировании.',
+    'A bike can be added only to an open pending request.':
+        'Добавить байк можно только в открытую ожидающую заявку.',
+    'Every bike in the booking must still be a pending request.':
+        'Все байки бронирования должны быть в статусе ожидающей заявки.',
+    'All bikes in the booking must have the same dates and times.':
+        'У всех байков бронирования должны совпадать даты и время.',
+    'A link can be sent only when every bike is an open pending request.':
+        'Ссылку можно отправить, только когда все байки — открытые ожидающие заявки.',
+    'The booking changed. Refresh before retrying.':
+        'Бронирование изменилось. Обновите страницу и попробуйте снова.',
+    'This booking has only one bike.': 'В этом бронировании только один байк.',
     'Choose a different vehicle.': 'Выберите другую технику.',
     'This vehicle is not in service.': 'Эта техника не в работе.',
     'The vehicle cannot be changed in the current booking status.':
