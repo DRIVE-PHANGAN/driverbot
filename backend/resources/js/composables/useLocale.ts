@@ -111,8 +111,8 @@ const russianMessages: Record<string, string> = {
     'under 60%': 'до 60%',
     '85% and more': '85% и больше',
     'Revenue by month': 'Выручка по месяцам',
-    'Approved, active and completed rentals by start month':
-        'Подтверждённые, активные и завершённые аренды по месяцу начала',
+    'About how much each month brought, by the start of the rental (THB)':
+        'Примерно сколько принёс каждый месяц, по дате начала аренды (THB)',
     'this month': 'этот месяц',
     'Where bookings come from': 'Откуда приходят брони',
     'Last 90 days': 'За 90 дней',

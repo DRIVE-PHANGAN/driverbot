@@ -119,7 +119,11 @@ const websiteNav = computed<NavItem[]>(() => [
         <SidebarHeader>
             <SidebarMenu>
                 <SidebarMenuItem>
-                    <SidebarMenuButton size="lg" as-child>
+                    <SidebarMenuButton
+                        size="lg"
+                        class="h-auto py-2 group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:py-0"
+                        as-child
+                    >
                         <Link :href="homeHref">
                             <AppLogo />
                         </Link>
