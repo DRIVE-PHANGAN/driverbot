@@ -168,9 +168,9 @@ class FinanceDashboardTest extends TestCase
         $this->assertContains($report['months'][0]['season'], ['high', 'middle', 'low']);
 
         $recordId = $row['service_records'][0]['id'];
-        $this->actingAs($other)->delete("/finance/service-records/{$recordId}")->assertForbidden();
-        $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => time()])->delete("/finance/service-records/{$recordId}")->assertRedirect();
-        $this->assertDatabaseMissing('vehicle_service_records', ['id' => $recordId]);
+        $this->actingAs($other)->delete("/finance/entries/{$recordId}")->assertForbidden();
+        $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => time()])->delete("/finance/entries/{$recordId}")->assertRedirect();
+        $this->assertDatabaseMissing('finance_entries', ['id' => $recordId]);
     }
 
     private function booking(Vehicle $vehicle, string $from, string $to, int $total, BookingStatus $status, array $extra = []): Booking

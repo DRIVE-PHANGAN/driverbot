@@ -5,11 +5,14 @@ namespace Tests\Feature;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Services\BookingStatusMutationGuard;
 use App\Domain\Finance\Queries\FinanceYearSheet;
+use App\Domain\Finance\Services\FinanceLedger;
 use App\Domain\Vehicles\Enums\VehicleType;
 use App\Models\Booking;
+use App\Models\FinanceAsset;
+use App\Models\FinanceEntry;
+use App\Models\FinanceGroup;
 use App\Models\User;
 use App\Models\Vehicle;
-use App\Models\VehicleServiceRecord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
@@ -57,12 +60,13 @@ class FinanceYearSheetTest extends TestCase
         $this->booking($scooter, '2026-12-30', '2027-01-02', 3000, BookingStatus::Completed);
         $this->booking($scooter, '2027-03-01', '2027-03-05', 9999, BookingStatus::Cancelled);
         $this->booking($car, '2027-01-05', '2027-01-06', 7000, BookingStatus::Completed);
-        VehicleServiceRecord::query()->create(['vehicle_id' => $scooter->id, 'performed_on' => '2027-02-03', 'description' => 'Oil', 'cost_thb' => 450]);
-        VehicleServiceRecord::query()->create(['vehicle_id' => $scooter->id, 'performed_on' => '2027-02-20', 'description' => 'Tyre', 'cost_thb' => 1300]);
-        VehicleServiceRecord::query()->create(['vehicle_id' => $scooter->id, 'performed_on' => '2026-12-31', 'description' => 'Last year', 'cost_thb' => 999]);
-        VehicleServiceRecord::query()->create(['vehicle_id' => $retired->id, 'performed_on' => '2027-05-01', 'description' => 'Sold check', 'cost_thb' => 200]);
+        $this->expense($scooter, '2027-02-03', 'Oil', 450);
+        $this->expense($scooter, '2027-02-20', 'Tyre', 1300);
+        $this->expense($scooter, '2026-12-31', 'Last year', 999);
+        $this->expense($retired, '2027-05-01', 'Sold check', 200);
 
-        $sheet = app(FinanceYearSheet::class)->build(2027, 'scooter');
+        app(FinanceLedger::class)->ensureVehicleRows();
+        $sheet = app(FinanceYearSheet::class)->build(2027, 'scooter', FinanceYearSheet::GROUP_ALL);
 
         $this->assertSame(['Scoopy', 'Idle', 'Old'], array_column($sheet['rows'], 'name'));
         [$row, $idleRow, $retiredRow] = $sheet['rows'];
@@ -113,5 +117,50 @@ class FinanceYearSheetTest extends TestCase
         ]);
 
         return $booking;
+    }
+
+    public function test_groups_keep_partner_rows_out_of_the_owner_sheet(): void
+    {
+        $mine = Vehicle::factory()->create(['name' => 'Mine', 'sort_order' => 1]);
+        $partners = Vehicle::factory()->create(['name' => 'Partners', 'sort_order' => 2]);
+        $this->booking($mine, '2027-03-01', '2027-03-03', 2000, BookingStatus::Completed);
+        $this->booking($partners, '2027-03-01', '2027-03-03', 5000, BookingStatus::Completed);
+        app(FinanceLedger::class)->ensureVehicleRows();
+
+        $partnerGroup = FinanceGroup::query()->create(['name' => 'Partner', 'in_owner_balance' => false, 'owner_share_percent' => 0, 'sort_order' => 10]);
+        FinanceAsset::query()->where('vehicle_id', $partners->id)->update(['finance_group_id' => $partnerGroup->id]);
+        $extra = FinanceAsset::query()->create(['finance_group_id' => FinanceGroup::query()->min('id'), 'kind' => 'general', 'label' => 'EXTRA', 'sort_order' => 999]);
+        FinanceEntry::query()->create(['finance_asset_id' => $extra->id, 'entry_on' => '2027-03-15', 'direction' => 'expense', 'category' => 'ads', 'amount_thb' => 300]);
+        FinanceEntry::query()->create(['finance_asset_id' => $extra->id, 'entry_on' => '2027-03-20', 'direction' => 'income', 'category' => 'rental_offline', 'amount_thb' => 700, 'note' => 'Cash']);
+        // A sold bike that is no longer in the fleet, bought this year.
+        $sold = FinanceAsset::query()->create(['finance_group_id' => FinanceGroup::query()->min('id'), 'kind' => 'vehicle', 'label' => 'GPX SOLD', 'purchase_price_thb' => 30000, 'purchased_on' => '2027-02-10', 'sold_on' => '2027-09-01', 'sort_order' => 500]);
+
+        $owner = app(FinanceYearSheet::class)->build(2027);
+        $this->assertSame(['Mine', 'GPX SOLD', 'EXTRA'], array_column($owner['rows'], 'name'));
+        $this->assertSame(2700, $owner['totals']['income']);
+        $this->assertSame(30300, $owner['totals']['service']);
+        $this->assertSame('purchase', $owner['rows'][1]['cells'][1]['records'][0]['category']);
+        $this->assertFalse($owner['rows'][1]['is_active']);
+        $this->assertSame('Cash', $owner['rows'][2]['cells'][2]['income_entries'][0]['description']);
+
+        $partner = app(FinanceYearSheet::class)->build(2027, null, (string) $partnerGroup->id);
+        $this->assertSame(['Partners'], array_column($partner['rows'], 'name'));
+        $this->assertSame(5000, $partner['totals']['income']);
+
+        $everything = app(FinanceYearSheet::class)->build(2027, null, FinanceYearSheet::GROUP_ALL);
+        $this->assertSame(7700, $everything['totals']['income']);
+        // Rows without a fleet vehicle have no type, so a type filter leaves them out.
+        $this->assertSame(['Mine'], array_column(app(FinanceYearSheet::class)->build(2027, 'scooter')['rows'], 'name'));
+        // The sold bike is gone from the years after it was sold.
+        $this->assertNotContains('GPX SOLD', array_column(app(FinanceYearSheet::class)->build(2028)['rows'], 'name'));
+    }
+
+    private function expense(Vehicle $vehicle, string $date, string $note, int $amount): void
+    {
+        app(FinanceLedger::class)->ensureVehicleRows();
+        FinanceEntry::query()->create([
+            'finance_asset_id' => FinanceAsset::query()->where('vehicle_id', $vehicle->id)->value('id'),
+            'entry_on' => $date, 'direction' => 'expense', 'category' => 'service', 'amount_thb' => $amount, 'note' => $note,
+        ]);
     }
 }

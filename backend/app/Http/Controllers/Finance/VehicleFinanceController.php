@@ -2,16 +2,22 @@
 
 namespace App\Http\Controllers\Finance;
 
+use App\Domain\Finance\Enums\FinanceCategory;
+use App\Domain\Finance\Services\FinanceLedger;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Models\Vehicle;
-use App\Models\VehicleFinanceProfile;
-use App\Models\VehicleServiceRecord;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
-/** Owner-entered money facts per vehicle; every route here requires the view_finance capability. */
+/**
+ * The overview's quick forms per fleet vehicle. They write to the vehicle's finance row;
+ * every route here requires the view_finance capability.
+ */
 class VehicleFinanceController extends Controller
 {
+    public function __construct(private readonly FinanceLedger $ledger) {}
+
     public function updatePurchase(Request $request, Vehicle $vehicle): RedirectResponse
     {
         $data = $request->validate([
@@ -19,12 +25,11 @@ class VehicleFinanceController extends Controller
             'purchased_on' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
-        VehicleFinanceProfile::query()->updateOrCreate(
-            ['vehicle_id' => $vehicle->id],
-            [
-                'purchase_price_thb' => $data['purchase_price_thb'] ?? null,
-                'purchased_on' => $data['purchased_on'] ?? null,
-            ],
+        $this->ledger->setPurchase(
+            $this->admin($request),
+            $this->ledger->assetForVehicle($vehicle),
+            isset($data['purchase_price_thb']) ? (int) $data['purchase_price_thb'] : null,
+            $data['purchased_on'] ?? null,
         );
 
         return back();
@@ -38,19 +43,21 @@ class VehicleFinanceController extends Controller
             'cost_thb' => ['required', 'integer', 'min:0', 'max:100000000'],
         ]);
 
-        VehicleServiceRecord::query()->create([
-            ...$data,
-            'vehicle_id' => $vehicle->id,
-            'created_by_admin_id' => $request->user()?->id,
+        $this->ledger->addEntry($this->admin($request), $this->ledger->assetForVehicle($vehicle), [
+            'entry_on' => (string) $data['performed_on'],
+            'category' => FinanceCategory::Service->value,
+            'amount_thb' => (int) $data['cost_thb'],
+            'note' => trim((string) $data['description']),
         ]);
 
         return back();
     }
 
-    public function destroyServiceRecord(VehicleServiceRecord $record): RedirectResponse
+    private function admin(Request $request): User
     {
-        $record->delete();
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
 
-        return back();
+        return $user;
     }
 }

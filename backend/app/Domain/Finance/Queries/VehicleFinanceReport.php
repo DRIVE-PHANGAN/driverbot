@@ -4,15 +4,16 @@ namespace App\Domain\Finance\Queries;
 
 use App\Domain\Availability\Enums\OccupancyType;
 use App\Domain\Bookings\Enums\BookingStatus;
+use App\Domain\Finance\Enums\FinanceDirection;
 use App\Domain\Finance\Support\RentalSpread;
 use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Models\Booking;
 use App\Models\BookingPriceSnapshot;
+use App\Models\FinanceAsset;
+use App\Models\FinanceEntry;
 use App\Models\PricingSeasonMonth;
 use App\Models\Vehicle;
-use App\Models\VehicleFinanceProfile;
 use App\Models\VehicleOccupancy;
-use App\Models\VehicleServiceRecord;
 use Carbon\CarbonImmutable;
 
 /**
@@ -203,17 +204,20 @@ final class VehicleFinanceReport
      *     earned: array<int, float>,
      *     service: array<int, int>,
      *     serviceAll: array<int, int>,
-     *     records: array<int, list<array{id:int,date:string,description:string,cost:int}>>
+     *     records: array<int, list<array{id:int,date:string,description:string,category:string,cost:int}>>
      * }
      */
     private function ledger(array $ids, CarbonImmutable $from, CarbonImmutable $endExclusive): array
     {
         $purchase = $purchasedOn = $boughtInPeriod = $earned = $service = $serviceAll = $records = [];
 
-        foreach (VehicleFinanceProfile::query()->whereIn('vehicle_id', $ids)->get() as $profile) {
-            $id = (int) $profile->vehicle_id;
-            $price = $profile->getRawOriginal('purchase_price_thb');
-            $date = $profile->getRawOriginal('purchased_on');
+        $assets = FinanceAsset::query()->whereIn('vehicle_id', $ids)->get(['id', 'vehicle_id', 'purchase_price_thb', 'purchased_on']);
+        $vehicleByAsset = [];
+        foreach ($assets as $asset) {
+            $id = (int) $asset->vehicle_id;
+            $vehicleByAsset[(int) $asset->id] = $id;
+            $price = $asset->getRawOriginal('purchase_price_thb');
+            $date = $asset->getRawOriginal('purchased_on');
             $purchase[$id] = $price === null ? null : (int) $price;
             $purchasedOn[$id] = $date === null ? null : substr((string) $date, 0, 10);
             $day = $purchasedOn[$id] === null ? null : $this->day($purchasedOn[$id]);
@@ -233,14 +237,16 @@ final class VehicleFinanceReport
                 + ($snapshot instanceof BookingPriceSnapshot ? (float) $snapshot->getAttribute('final_total') : 0.0);
         }
 
-        $history = VehicleServiceRecord::query()
-            ->whereIn('vehicle_id', $ids)
-            ->orderByDesc('performed_on')->orderByDesc('id')
-            ->get();
+        // Every typed expense of a fleet row counts here; typed income waits for the sheets of stage 3.
+        $history = FinanceEntry::query()
+            ->whereIn('finance_asset_id', array_keys($vehicleByAsset))
+            ->where('direction', FinanceDirection::Expense->value)
+            ->orderByDesc('entry_on')->orderByDesc('id')
+            ->get(['id', 'finance_asset_id', 'entry_on', 'category', 'amount_thb', 'note']);
         foreach ($history as $record) {
-            $id = (int) $record->vehicle_id;
-            $cost = (int) $record->getRawOriginal('cost_thb');
-            $date = substr((string) $record->getRawOriginal('performed_on'), 0, 10);
+            $id = $vehicleByAsset[(int) $record->finance_asset_id];
+            $cost = (int) $record->getRawOriginal('amount_thb');
+            $date = substr((string) $record->getRawOriginal('entry_on'), 0, 10);
             $day = $this->day($date);
             $serviceAll[$id] = ($serviceAll[$id] ?? 0) + $cost;
             if ($day->greaterThanOrEqualTo($from) && $day->lessThan($endExclusive)) {
@@ -249,7 +255,8 @@ final class VehicleFinanceReport
             $records[$id][] = [
                 'id' => (int) $record->id,
                 'date' => $date,
-                'description' => (string) $record->description,
+                'description' => (string) ($record->note ?? ''),
+                'category' => $record->category->value,
                 'cost' => $cost,
             ];
         }

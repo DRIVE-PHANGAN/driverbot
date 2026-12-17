@@ -17,6 +17,11 @@ const page = usePage();
 const tabs = [
     { href: '/finance', label: 'Overview', match: /^\/finance(?:\?|$)/ },
     { href: '/finance/year', label: 'Year sheet', match: /^\/finance\/year/ },
+    {
+        href: '/finance/settings',
+        label: 'Settings',
+        match: /^\/finance\/settings/,
+    },
 ] as const;
 const currentUrl = computed(() => page.url);
 
