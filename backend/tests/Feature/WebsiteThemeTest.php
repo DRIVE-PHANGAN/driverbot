@@ -187,6 +187,24 @@ class WebsiteThemeTest extends TestCase
         $this->assertSame(WebsiteTheme::cards(WebsiteTheme::DEFAULTS), WebsiteTheme::cards($old));
     }
 
+    public function test_top_bar_opacity_and_blur_follow_the_theme(): void
+    {
+        // The designed default is a nearly solid bar, so page text no longer shows through it.
+        $this->get('/en')->assertOk()->assertSee('--tp-hdr-alpha:85%;--tp-hdr-blur:16px', false);
+
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...WebsiteTheme::DEFAULTS,
+            'headerOpacity' => 40, 'headerBlur' => 4], 'revision' => 0])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->get('/en')->assertOk()->assertSee('--tp-hdr-alpha:40%;--tp-hdr-blur:4px', false);
+
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...WebsiteTheme::DEFAULTS,
+            'headerOpacity' => 101, 'headerBlur' => '10px;}'], 'revision' => 1])->assertSessionHasErrors(['theme.headerOpacity', 'theme.headerBlur']);
+
+        // A theme saved before this setting existed gets the default bar.
+        $old = array_diff_key(WebsiteTheme::DEFAULTS, array_flip(['headerOpacity', 'headerBlur']));
+        $this->assertSame(WebsiteTheme::cards(WebsiteTheme::DEFAULTS), WebsiteTheme::cards($old));
+    }
+
     public function test_stale_revision_and_bad_values_are_rejected(): void
     {
         $this->actingAs($this->owner);

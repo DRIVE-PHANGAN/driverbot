@@ -105,6 +105,8 @@ test('vehicle card settings match the server output and default to the original 
         '--tp-card-title-scale': '1',
         '--tp-card-img-x': '0%',
         '--tp-card-img-fill': '1',
+        '--tp-hdr-alpha': '85%',
+        '--tp-hdr-blur': '16px',
     });
 
     const custom = normalizeTheme({
@@ -119,6 +121,8 @@ test('vehicle card settings match the server output and default to the original 
         cardTitleSize: 90,
         cardImageX: -12,
         cardTitleFx: 'on',
+        headerOpacity: 100,
+        headerBlur: 0,
     });
 
     assert.deepEqual(themeCards(custom), {
@@ -133,6 +137,8 @@ test('vehicle card settings match the server output and default to the original 
         '--tp-card-title-scale': '0.9',
         '--tp-card-img-x': '-12%',
         '--tp-card-img-fill': '1.24',
+        '--tp-hdr-alpha': '100%',
+        '--tp-hdr-blur': '0px',
     });
     // Bevel and shadow match WebsiteTheme::effects() on the server (see WebsiteThemeTest).
     const panels = themeEffects(

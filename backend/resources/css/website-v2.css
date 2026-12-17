@@ -226,9 +226,14 @@ body.design-v2::before {
     position: sticky;
     top: env(safe-area-inset-top, 0px);
     z-index: 50;
-    background: color-mix(in srgb, var(--tp-bg) 30%, transparent);
-    backdrop-filter: blur(16px) saturate(140%);
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    /* Admin "Website design" → top bar: opacity and blur (WebsiteTheme::cards). */
+    background: color-mix(
+        in srgb,
+        var(--tp-bg) var(--tp-hdr-alpha, 85%),
+        transparent
+    );
+    backdrop-filter: blur(var(--tp-hdr-blur, 16px)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--tp-hdr-blur, 16px)) saturate(140%);
     border-bottom: 1px solid color-mix(in srgb, var(--tp-text) 12%, transparent);
 }
 .v2-hdr .v2-wrap {

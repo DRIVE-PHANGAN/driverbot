@@ -547,6 +547,10 @@ const pickSettings: Record<string, { label: [string, string]; ids: string[] }> =
                 'website-color-card',
             ],
         },
+        header: {
+            label: ['Top bar', 'Верхняя панель'],
+            ids: ['website-headerOpacity', 'website-headerBlur'],
+        },
         footer: {
             label: ['Footer', 'Подвал'],
             ids: ['website-footerSize'],
@@ -999,6 +1003,44 @@ const chip =
                         :min="RANGES.footerSize[0]"
                         :max="RANGES.footerSize[1]"
                         step="5"
+                    />
+                </div>
+                <div class="space-y-1">
+                    <Label for="website-headerOpacity"
+                        >{{
+                            tr(
+                                'Top bar background (0% = see-through, 100% = solid)',
+                                'Фон верхней панели (0% — прозрачная, 100% — сплошная)',
+                            )
+                        }}: {{ form.theme.headerOpacity }}%</Label
+                    >
+                    <input
+                        id="website-headerOpacity"
+                        v-model.number="form.theme.headerOpacity"
+                        type="range"
+                        class="w-full accent-orange-500"
+                        :min="RANGES.headerOpacity[0]"
+                        :max="RANGES.headerOpacity[1]"
+                        step="5"
+                    />
+                </div>
+                <div class="space-y-1">
+                    <Label for="website-headerBlur"
+                        >{{
+                            tr(
+                                'Top bar blur (frosted glass)',
+                                'Размытие под верхней панелью (матовое стекло)',
+                            )
+                        }}: {{ form.theme.headerBlur }}px</Label
+                    >
+                    <input
+                        id="website-headerBlur"
+                        v-model.number="form.theme.headerBlur"
+                        type="range"
+                        class="w-full accent-orange-500"
+                        :min="RANGES.headerBlur[0]"
+                        :max="RANGES.headerBlur[1]"
+                        step="1"
                     />
                 </div>
             </fieldset>

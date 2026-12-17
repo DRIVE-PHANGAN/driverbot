@@ -52,6 +52,8 @@ export type WebsiteTheme = {
     animHero: string;
     animHeroStrength: number;
     animMobileBar: string;
+    headerOpacity: number;
+    headerBlur: number;
 };
 
 export type WebsiteThemeColor =
@@ -110,7 +112,9 @@ type NumberKey =
     | 'footerSize'
     | 'animRevealStrength'
     | 'animTiltStrength'
-    | 'animHeroStrength';
+    | 'animHeroStrength'
+    | 'headerOpacity'
+    | 'headerBlur';
 
 export const RANGES: Record<NumberKey, readonly [number, number]> = {
     radius: [0, 48],
@@ -136,6 +140,8 @@ export const RANGES: Record<NumberKey, readonly [number, number]> = {
     animRevealStrength: [0, 100],
     animTiltStrength: [0, 100],
     animHeroStrength: [0, 100],
+    headerOpacity: [0, 100],
+    headerBlur: [0, 30],
 };
 
 export const THEME_COLORS: Record<WebsiteThemeColor, string> = {
@@ -242,6 +248,8 @@ export const DEFAULT_THEME: WebsiteTheme = {
     animHero: 'on',
     animHeroStrength: 50,
     animMobileBar: 'on',
+    headerOpacity: 85,
+    headerBlur: 16,
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -504,6 +512,9 @@ export function themeCards(theme: WebsiteTheme): Record<string, string> {
         '--tp-card-img-fill': String(
             (100 + 2 * Math.abs(theme.cardImageX)) / 100,
         ),
+        // Sticky top bar: how much of the page colour covers it, and the blur behind it.
+        '--tp-hdr-alpha': `${theme.headerOpacity}%`,
+        '--tp-hdr-blur': `${theme.headerBlur}px`,
     };
 }
 
