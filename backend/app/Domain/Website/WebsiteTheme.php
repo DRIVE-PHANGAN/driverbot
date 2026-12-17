@@ -70,6 +70,7 @@ class WebsiteTheme
         'cardImageSize' => [50, 200], 'cardImageHeight' => [50, 200], 'cardTitleSize' => [50, 250], 'cardImageX' => [-40, 40], 'cardHoverStrength' => [0, 100],
         'cardBevel' => [0, 20], 'panelShadow' => [0, 150], 'h2Ratio' => [30, 100], 'footerSize' => [70, 200],
         'animRevealStrength' => [0, 100], 'animTiltStrength' => [0, 100], 'animHeroStrength' => [0, 100],
+        'headerOpacity' => [0, 100], 'headerBlur' => [0, 30],
     ];
 
     public const DEFAULTS = [
@@ -88,6 +89,7 @@ class WebsiteTheme
         'cardBevel' => 0, 'panelShadow' => 35, 'h2Ratio' => 64, 'footerSize' => 100,
         'animReveal' => 'on', 'animRevealStrength' => 50, 'animTilt' => 'on', 'animTiltStrength' => 50, 'animTiltColor' => '#FF8A00',
         'animHero' => 'on', 'animHeroStrength' => 50, 'animMobileBar' => 'on',
+        'headerOpacity' => 85, 'headerBlur' => 16,
     ];
 
     /** Built-in starting points shown in the admin panel. */
@@ -417,6 +419,9 @@ class WebsiteTheme
             '--tp-card-title-scale' => (string) ((int) $theme['cardTitleSize'] / 100),
             '--tp-card-img-x' => (int) $theme['cardImageX'].'%',
             '--tp-card-img-fill' => (string) ((100 + 2 * abs((int) $theme['cardImageX'])) / 100),
+            // Sticky top bar: how much of the page colour covers it, and the blur behind it.
+            '--tp-hdr-alpha' => (int) $theme['headerOpacity'].'%',
+            '--tp-hdr-blur' => (int) $theme['headerBlur'].'px',
         ];
     }
 

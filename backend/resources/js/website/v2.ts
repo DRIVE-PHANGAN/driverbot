@@ -450,6 +450,7 @@ const PICK_TARGETS: [selector: string, target: string][] = [
         '.v2-tc-card, .v2-tc-builder, .v2-tc-place, .v2-ride, .v2-tp-item, .v2-tp-cta-card',
         'panel',
     ],
+    ['.v2-hdr', 'header'],
     ['.v2-ftr-bar', 'footer'],
     ['.v2-h1, .v2-tp-h1, h1', 'h1'],
     ['.v2-h2, .v2-reviews-band h2, h2', 'h2'],
