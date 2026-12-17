@@ -103,7 +103,7 @@ final class FinanceYearSheet
             ->whereDate('entry_on', '>=', $yearStart->toDateString())
             ->whereDate('entry_on', '<', $yearEnd->toDateString())
             ->orderBy('entry_on')->orderBy('id')
-            ->get(['id', 'finance_asset_id', 'entry_on', 'direction', 'category', 'amount_thb', 'odometer_km', 'note']);
+            ->get(['id', 'finance_asset_id', 'entry_on', 'direction', 'category', 'amount_thb', 'odometer_km', 'note', 'recurring_id']);
 
         foreach ($entries as $entry) {
             $id = (int) $entry->finance_asset_id;
@@ -117,6 +117,7 @@ final class FinanceYearSheet
                 'description' => (string) ($entry->note ?? ''),
                 'km' => $entry->odometer_km === null ? null : (int) $entry->odometer_km,
                 'cost' => $amount,
+                'recurring' => $entry->recurring_id !== null,
             ];
             $cells[$id][$month] ??= $blank();
             if ($entry->direction === FinanceDirection::Income) {
@@ -146,6 +147,7 @@ final class FinanceYearSheet
                 'description' => '',
                 'km' => null,
                 'cost' => (int) $price,
+                'recurring' => false,
             ];
         }
 

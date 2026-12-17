@@ -6,6 +6,7 @@ import {
     financeMoney,
     financePlain,
     moveInGrid,
+    parseTypedAmount,
 } from '../../resources/js/lib/finance.ts';
 
 const read = (path) =>
@@ -76,5 +77,45 @@ test('the finance tabs share one layout and the year sheet uses the grid', async
     for (const source of [layout, overview, sheet, grid]) {
         assert.doesNotMatch(source, /v-html/);
         assert.doesNotMatch(source, /setAttribute\(\s*'style'/);
+    }
+});
+
+test('a number typed into a cell is a whole positive amount', () => {
+    assert.equal(parseTypedAmount('3200'), 3200);
+    assert.equal(parseTypedAmount(' 12 500 '), 12500);
+    assert.equal(parseTypedAmount('12,500'), 12500);
+    assert.equal(parseTypedAmount('0'), null);
+    assert.equal(parseTypedAmount(''), null);
+    assert.equal(parseTypedAmount('-400'), null);
+    assert.equal(parseTypedAmount('12a'), null);
+    assert.equal(parseTypedAmount('1234567890'), null);
+});
+
+test('the year sheet types amounts into cells and edits them in the side sheet', async () => {
+    const sheet = await read('pages/finance/YearSheet.vue');
+    const grid = await read('components/finance/FinanceGrid.vue');
+    const settings = await read('pages/finance/Settings.vue');
+
+    // A digit on a cell starts typing; Enter saves and Escape cancels.
+    assert.match(grid, /data-cell-input/);
+    assert.match(grid, /event\.key === 'Escape'/);
+    assert.match(grid, /emit\('edit'/);
+    // Cells with a note get the red corner mark.
+    assert.match(grid, /data-note/);
+    assert.match(sheet, /@edit="onEdit"/);
+    assert.match(
+        sheet,
+        /router\.post\(\s*`\/finance\/rows\/\$\{row\.id\}\/entries`/,
+    );
+    assert.match(
+        sheet,
+        /router\.put\(\s*`\/finance\/entries\/\$\{entry\.id\}`/,
+    );
+    assert.match(sheet, /data-finance-entry-form/);
+    assert.match(settings, /\/finance\/recurring/);
+    assert.match(settings, /data-finance-plan-new/);
+
+    for (const source of [sheet, grid, settings]) {
+        assert.doesNotMatch(source, /v-html/);
     }
 });

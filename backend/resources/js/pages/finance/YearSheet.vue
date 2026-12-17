@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
-import { ChevronLeft, ChevronRight } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from '@lucide/vue';
+import { computed, nextTick, reactive, ref } from 'vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import FinanceGrid from '@/components/finance/FinanceGrid.vue';
 import type {
@@ -18,7 +18,13 @@ import {
 } from '@/components/ui/sheet';
 import { useLocale } from '@/composables/useLocale';
 import { bookingStatusLabels, formatDate } from '@/lib/bookings';
-import { financeCategoryLabels, financeMoney } from '@/lib/finance';
+import {
+    financeCategoryLabels,
+    financeExpenseCategories,
+    financeIncomeCategories,
+    financeMoney,
+    financePlain,
+} from '@/lib/finance';
 import type { BookingStatus } from '@/types';
 
 type CellBooking = {
@@ -37,6 +43,7 @@ type CellRecord = {
     description: string;
     km: number | null;
     cost: number;
+    recurring: boolean;
 };
 type SheetCell = {
     income: number;
@@ -128,7 +135,7 @@ const groups = computed(() =>
 );
 const columns = computed(() => [
     { key: 'income', label: t('income'), tone: 'income' as const },
-    { key: 'service', label: t('service'), tone: 'expense' as const },
+    { key: 'service', label: t('expense'), tone: 'expense' as const },
 ]);
 const rows = computed(() =>
     props.sheet.rows.map((row) => ({
@@ -229,9 +236,192 @@ const detail = computed(() => {
     };
 });
 
+const page = usePage();
+const errors = computed(() =>
+    Object.values((page.props.errors ?? {}) as Record<string, string>),
+);
+/** Typed amounts of the open cell, plus the purchase price in its month. */
+const detailEntries = computed<CellRecord[]>(() =>
+    detail.value === null
+        ? []
+        : detail.value.kind === 'income'
+          ? detail.value.cell.income_entries
+          : detail.value.cell.records,
+);
+
 function select(selection: FinanceGridSelection): void {
     selected.value = selection;
     open.value = true;
+    resetForm(selection.typed ?? '');
+
+    if (selection.typed) {
+        void nextTick(() =>
+            document
+                .querySelector<HTMLInputElement>('[data-finance-entry-amount]')
+                ?.focus(),
+        );
+    }
+}
+
+// ---- Typing amounts
+/** Amounts typed by hand in a cell (not bookings and not the purchase price). */
+function typedEntries(
+    row: number,
+    group: number,
+    column: number,
+): CellRecord[] {
+    const cell = props.sheet.rows[row].cells[group];
+
+    return (column === 0 ? cell.income_entries : cell.records).filter(
+        (entry) => entry.id !== null,
+    );
+}
+
+/** A cell takes a typed number in place when it is empty or holds exactly one typed amount. */
+function editable(row: number, group: number, column: number): boolean {
+    const cell = props.sheet.rows[row].cells[group];
+    const parts =
+        column === 0
+            ? cell.bookings.length + cell.income_entries.length
+            : cell.records.length;
+
+    return (
+        parts === 0 ||
+        (parts === 1 && typedEntries(row, group, column).length === 1)
+    );
+}
+
+function marked(row: number, group: number, column: number): boolean {
+    return typedEntries(row, group, column).some(
+        (entry) => entry.description !== '',
+    );
+}
+
+/** The day new amounts get: today in the current month, otherwise the 1st of the month. */
+function defaultDate(month: number): string {
+    const first = `${props.sheet.year}-${String(month).padStart(2, '0')}-01`;
+
+    return props.today.slice(0, 7) === first.slice(0, 7) ? props.today : first;
+}
+
+const reload = { preserveScroll: true, preserveState: true };
+
+function onEdit(selection: FinanceGridSelection, amount: number): void {
+    const row = props.sheet.rows[selection.row];
+    const [entry] = typedEntries(
+        selection.row,
+        selection.group,
+        selection.column,
+    );
+
+    if (entry) {
+        router.put(
+            `/finance/entries/${entry.id}`,
+            {
+                entry_on: entry.date,
+                category: entry.category,
+                amount_thb: amount,
+                odometer_km: entry.km,
+                note: entry.description || null,
+            },
+            reload,
+        );
+
+        return;
+    }
+
+    router.post(
+        `/finance/rows/${row.id}/entries`,
+        {
+            entry_on: defaultDate(selection.group + 1),
+            category: selection.column === 0 ? 'rental' : 'service',
+            amount_thb: amount,
+        },
+        reload,
+    );
+}
+
+// ---- Add / change form in the side sheet
+const busy = ref(false);
+const form = reactive({
+    id: null as number | null,
+    entry_on: '',
+    category: '',
+    amount_thb: '',
+    odometer_km: '',
+    note: '',
+});
+const formCategories = computed(() =>
+    (detail.value?.kind === 'income'
+        ? financeIncomeCategories
+        : financeExpenseCategories
+    ).map((value) => ({ value, label: t(financeCategoryLabels[value]) })),
+);
+
+function resetForm(amount = ''): void {
+    const current = selected.value;
+
+    Object.assign(form, {
+        id: null,
+        entry_on: current ? defaultDate(current.group + 1) : '',
+        category: current?.column === 0 ? 'rental' : 'service',
+        amount_thb: amount,
+        odometer_km: '',
+        note: '',
+    });
+}
+
+function editEntry(entry: CellRecord): void {
+    Object.assign(form, {
+        id: entry.id,
+        entry_on: entry.date,
+        category: entry.category,
+        amount_thb: String(entry.cost),
+        odometer_km: entry.km === null ? '' : String(entry.km),
+        note: entry.description,
+    });
+}
+
+function saveForm(): void {
+    if (detail.value === null) {
+        return;
+    }
+
+    const payload = {
+        entry_on: form.entry_on,
+        category: form.category,
+        amount_thb: Number(form.amount_thb),
+        odometer_km:
+            detail.value.kind === 'service' && form.odometer_km !== ''
+                ? Number(form.odometer_km)
+                : null,
+        note: form.note.trim() || null,
+    };
+    const options = {
+        ...reload,
+        onStart: () => (busy.value = true),
+        onFinish: () => (busy.value = false),
+        onSuccess: () => resetForm(),
+    };
+
+    if (form.id === null) {
+        router.post(
+            `/finance/rows/${detail.value.row.id}/entries`,
+            payload,
+            options,
+        );
+    } else {
+        router.put(`/finance/entries/${form.id}`, payload, options);
+    }
+}
+
+function removeEntry(entry: CellRecord): void {
+    if (window.confirm(t('Remove this amount?'))) {
+        router.delete(`/finance/entries/${entry.id}`, {
+            ...reload,
+            onSuccess: () => resetForm(),
+        });
+    }
 }
 </script>
 
@@ -285,6 +475,10 @@ function select(selection: FinanceGridSelection): void {
             </div>
         </template>
 
+        <div v-if="errors.length" class="fin-card fin-error" role="alert">
+            <p v-for="error in errors" :key="error">{{ t(error) }}</p>
+        </div>
+
         <FinanceGrid
             :title="`DRIVE ${sheet.year}`"
             :groups="groups"
@@ -292,10 +486,13 @@ function select(selection: FinanceGridSelection): void {
             :rows="rows"
             :value="value"
             :count="count"
+            :editable="editable"
+            :marked="marked"
             :totals="totals"
             :row-total="rowTotal"
             :footer="footer"
             @select="select"
+            @edit="onEdit"
         />
 
         <div class="fin-legend">
@@ -306,7 +503,7 @@ function select(selection: FinanceGridSelection): void {
         <p class="fin-note">
             {{
                 t(
-                    'Income comes from confirmed bookings, spread over the rental days, plus typed income. Expenses are the typed amounts and the purchase price in the month of purchase. Tap a cell to see what it is made of. Typing amounts straight into the cells comes in the next stage.',
+                    'Income comes from confirmed bookings, spread over the rental days, plus typed income. Expenses are the typed amounts and the purchase price in the month of purchase. To put an amount in a cell, select it and type the number, then press Enter. Tap a cell to see its amounts, add one with a date, category and note, change or remove it.',
                 )
             }}
         </p>
@@ -325,7 +522,7 @@ function select(selection: FinanceGridSelection): void {
                             {{
                                 detail.kind === 'income'
                                     ? t('income')
-                                    : t('service')
+                                    : t('expense')
                             }}
                             ·
                             {{ money(detail.cell[detail.kind]) }}
@@ -367,52 +564,155 @@ function select(selection: FinanceGridSelection): void {
                                     <strong>{{ money(booking.share) }}</strong>
                                 </li>
                             </ul>
-                            <ul v-if="detail.cell.income_entries.length">
-                                <li
-                                    v-for="entry in detail.cell.income_entries"
-                                    :key="`entry-${entry.id}`"
-                                >
-                                    <span>{{ recordLabel(entry) }}</span>
-                                    <small>{{ formatDate(entry.date) }}</small>
-                                    <strong>{{ money(entry.cost) }}</strong>
-                                </li>
-                            </ul>
-                            <p
-                                v-if="
-                                    !detail.cell.bookings.length &&
-                                    !detail.cell.income_entries.length
-                                "
+                        </template>
+
+                        <ul v-if="detailEntries.length" data-finance-entries>
+                            <li
+                                v-for="entry in detailEntries"
+                                :key="`${entry.category}-${entry.id}`"
+                                :data-finance-entry="entry.id ?? 'purchase'"
                             >
-                                {{ t('No rentals in this month.') }}
-                            </p>
-                        </template>
-                        <template v-else>
-                            <ul v-if="detail.cell.records.length">
-                                <li
-                                    v-for="record in detail.cell.records"
-                                    :key="`${record.category}-${record.id}`"
+                                <span>{{ recordLabel(entry) }}</span>
+                                <small>
+                                    {{ formatDate(entry.date) }}
+                                    <template v-if="entry.km !== null">
+                                        · {{ financePlain(entry.km, locale) }}
+                                        {{ t('km') }}
+                                    </template>
+                                    <template v-if="entry.recurring">
+                                        · {{ t('monthly payment') }}
+                                    </template>
+                                    <template v-if="entry.id === null">
+                                        ·
+                                        {{
+                                            t(
+                                                'the purchase price is changed on the Overview tab',
+                                            )
+                                        }}
+                                    </template>
+                                </small>
+                                <strong>{{ money(entry.cost) }}</strong>
+                                <span
+                                    v-if="entry.id !== null"
+                                    class="fin-entry-actions"
                                 >
-                                    <span>{{ recordLabel(record) }}</span>
-                                    <small>
-                                        {{ formatDate(record.date) }}
-                                        <template v-if="record.km !== null">
-                                            · {{ record.km }} km
-                                        </template>
-                                    </small>
-                                    <strong>{{ money(record.cost) }}</strong>
-                                </li>
-                            </ul>
-                            <p v-else>
-                                {{ t('No service records in this month.') }}
-                            </p>
-                            <p class="fin-cell-hint">
+                                    <button
+                                        type="button"
+                                        class="fin-button"
+                                        :aria-label="t('Change the amount')"
+                                        @click="editEntry(entry)"
+                                    >
+                                        <Pencil />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="fin-button"
+                                        :aria-label="t('Remove')"
+                                        @click="removeEntry(entry)"
+                                    >
+                                        <Trash2 />
+                                    </button>
+                                </span>
+                            </li>
+                        </ul>
+                        <p
+                            v-if="
+                                !detailEntries.length &&
+                                !(
+                                    detail.kind === 'income' &&
+                                    detail.cell.bookings.length
+                                )
+                            "
+                        >
+                            {{
+                                detail.kind === 'income'
+                                    ? t('No rentals in this month.')
+                                    : t('No expenses in this month.')
+                            }}
+                        </p>
+
+                        <form
+                            class="fin-form fin-entry-form"
+                            data-finance-entry-form
+                            @submit.prevent="saveForm"
+                        >
+                            <h3>
                                 {{
-                                    t(
-                                        'Service records are added on the Overview tab, in the vehicle row. Groups, rows and their colours are set up on the Settings tab.',
-                                    )
+                                    form.id === null
+                                        ? t('Add an amount')
+                                        : t('Change the amount')
                                 }}
-                            </p>
-                        </template>
+                            </h3>
+                            <label>
+                                {{ t('Amount, THB') }}
+                                <input
+                                    v-model="form.amount_thb"
+                                    data-finance-entry-amount
+                                    type="number"
+                                    min="0"
+                                    required
+                                />
+                            </label>
+                            <label>
+                                {{ t('Date') }}
+                                <input
+                                    v-model="form.entry_on"
+                                    type="date"
+                                    required
+                                />
+                            </label>
+                            <label>
+                                {{ t('Category') }}
+                                <select v-model="form.category" required>
+                                    <option
+                                        v-for="option in formCategories"
+                                        :key="option.value"
+                                        :value="option.value"
+                                    >
+                                        {{ option.label }}
+                                    </option>
+                                </select>
+                            </label>
+                            <label v-if="detail.kind === 'service'">
+                                {{ t('Odometer, km') }}
+                                <input
+                                    v-model="form.odometer_km"
+                                    type="number"
+                                    min="0"
+                                />
+                            </label>
+                            <label class="fin-entry-note">
+                                {{ t('Note') }}
+                                <input v-model="form.note" maxlength="500" />
+                            </label>
+                            <div class="fin-entry-buttons">
+                                <button
+                                    type="submit"
+                                    class="fin-button"
+                                    :disabled="busy"
+                                >
+                                    <Plus v-if="form.id === null" />
+                                    {{
+                                        form.id === null ? t('Add') : t('Save')
+                                    }}
+                                </button>
+                                <button
+                                    v-if="form.id !== null"
+                                    type="button"
+                                    class="fin-button"
+                                    @click="resetForm()"
+                                >
+                                    {{ t('Cancel') }}
+                                </button>
+                            </div>
+                        </form>
+                        <p class="fin-cell-hint">
+                            {{
+                                t(
+                                    'Groups, rows and monthly payments are set up on the Settings tab. Every change is written to the audit log with your name.',
+                                )
+                            }}
+                        </p>
                     </div>
                 </template>
             </SheetContent>
@@ -449,7 +749,7 @@ function select(selection: FinanceGridSelection): void {
 }
 .fin-cell-detail li {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr auto auto;
     gap: 2px 12px;
     border-bottom: 1px solid var(--border);
     padding: 10px 0;
@@ -470,6 +770,72 @@ function select(selection: FinanceGridSelection): void {
     grid-column: 2;
     grid-row: 1 / span 2;
     align-self: center;
+}
+.fin-entry-actions {
+    display: flex;
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+    gap: 4px;
+}
+.fin-entry-actions .fin-button {
+    padding: 6px;
+}
+.fin-entry-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+}
+.fin-entry-form h3,
+.fin-entry-note,
+.fin-entry-buttons {
+    grid-column: 1 / -1;
+}
+.fin-entry-form h3 {
+    font-weight: 700;
+}
+/* The side sheet is drawn outside the finance page, so it uses the app colours. */
+.fin-entry-form label {
+    display: grid;
+    gap: 4px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+.fin-entry-form input,
+.fin-entry-form select {
+    height: 36px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--background);
+    padding: 0 10px;
+    color: var(--foreground);
+    font-size: 14px;
+}
+.fin-cell-detail .fin-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.fin-cell-detail .fin-button:disabled {
+    opacity: 0.5;
+}
+.fin-cell-detail .fin-button svg {
+    width: 16px;
+    height: 16px;
+}
+.fin-entry-buttons {
+    display: flex;
+    gap: 8px;
+}
+.fin-error p {
+    margin: 0;
 }
 .fin-cell-hint {
     color: var(--muted-foreground);

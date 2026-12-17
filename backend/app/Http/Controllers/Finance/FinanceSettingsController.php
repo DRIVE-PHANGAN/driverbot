@@ -7,6 +7,7 @@ use App\Domain\Finance\Services\FinanceLedger;
 use App\Http\Controllers\Controller;
 use App\Models\FinanceAsset;
 use App\Models\FinanceGroup;
+use App\Models\FinanceRecurring;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class FinanceSettingsController extends Controller
 
         $rows = FinanceAsset::query()
             ->with('vehicle:id,name,external_code,type,is_active,archived_at')
-            ->withCount('entries')
+            ->withCount(['entries', 'recurring'])
             ->orderBy('sort_order')->orderBy('id')
             ->get()
             ->map(fn (FinanceAsset $asset): array => [
@@ -58,9 +59,22 @@ class FinanceSettingsController extends Controller
                 'sold_on' => $this->date($asset->getRawOriginal('sold_on')),
                 'sold_price_thb' => $asset->sold_price_thb === null ? null : (int) $asset->sold_price_thb,
                 'entries' => (int) $asset->getAttribute('entries_count'),
+                'plans' => (int) $asset->getAttribute('recurring_count'),
             ])->values();
 
-        return Inertia::render('finance/Settings', ['groups' => $groups, 'rows' => $rows]);
+        $recurring = FinanceRecurring::query()->orderBy('day_of_month')->orderBy('id')->get()
+            ->map(fn (FinanceRecurring $plan): array => [
+                'id' => $plan->id,
+                'row_id' => $plan->finance_asset_id,
+                'category' => $plan->category->value,
+                'amount_thb' => $plan->amount_thb,
+                'day_of_month' => $plan->day_of_month,
+                'starts_on' => (string) $this->date($plan->getRawOriginal('starts_on')),
+                'ends_on' => $this->date($plan->getRawOriginal('ends_on')),
+                'note' => $plan->note,
+            ])->values();
+
+        return Inertia::render('finance/Settings', ['groups' => $groups, 'rows' => $rows, 'recurring' => $recurring]);
     }
 
     public function storeGroup(Request $request): RedirectResponse

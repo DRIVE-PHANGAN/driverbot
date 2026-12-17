@@ -1310,19 +1310,16 @@ const russianMessages: Record<string, string> = {
     'Previous year': 'Предыдущий год',
     'Next year': 'Следующий год',
     income: 'доход',
-    service: 'сервис',
+    expense: 'расход',
     retired: 'выведен из парка',
     'Net for the month': 'Чистыми за месяц',
     'Entries in this cell': 'Записей в этой клетке',
     'Days in this month: :count': 'Дней в этом месяце: :count',
     'booking total :total': 'вся бронь :total',
     'No rentals in this month.': 'В этом месяце аренд нет.',
-    'No service records in this month.':
-        'В этом месяце записей об обслуживании нет.',
-    'Service records are added on the Overview tab, in the vehicle row. Groups, rows and their colours are set up on the Settings tab.':
-        'Записи об обслуживании добавляются на вкладке «Обзор», в строке байка. Группы, строки и их цвета настраиваются на вкладке «Настройки».',
-    'Income comes from confirmed bookings, spread over the rental days, plus typed income. Expenses are the typed amounts and the purchase price in the month of purchase. Tap a cell to see what it is made of. Typing amounts straight into the cells comes in the next stage.':
-        'Доход берётся из подтверждённых броней (делится по дням аренды) плюс вписанный доход. Расход: вписанные суммы и цена покупки в месяце покупки. Нажмите на клетку, чтобы увидеть, из чего она сложилась. Вписывать суммы прямо в клетки можно будет на следующем этапе.',
+    'No expenses in this month.': 'В этом месяце расходов нет.',
+    'Income comes from confirmed bookings, spread over the rental days, plus typed income. Expenses are the typed amounts and the purchase price in the month of purchase. To put an amount in a cell, select it and type the number, then press Enter. Tap a cell to see its amounts, add one with a date, category and note, change or remove it.':
+        'Доход берётся из подтверждённых броней (делится по дням аренды) плюс вписанный доход. Расход: вписанные суммы и цена покупки в месяце покупки. Чтобы вписать сумму, выберите клетку, наберите число и нажмите Enter. Нажмите на клетку, чтобы увидеть её суммы, добавить новую с датой, категорией и заметкой, изменить или удалить.',
     'My balance': 'Мой баланс',
     'All groups': 'Все группы',
     'Finance group': 'Группа',
@@ -1369,8 +1366,8 @@ const russianMessages: Record<string, string> = {
     'Add row': 'Добавить строку',
     'Remove the group ":name"?': 'Удалить группу «:name»?',
     'Remove the row ":name"?': 'Удалить строку «:name»?',
-    'Every change here is written to the audit log with your name. Typing amounts into the cells and importing the Excel history come in the next stages.':
-        'Каждое изменение здесь записывается в журнал с вашим именем. Вписывать суммы в клетки и загружать историю из Excel можно будет на следующих этапах.',
+    'Every change here is written to the audit log with your name. Importing the Excel history comes in the next stage.':
+        'Каждое изменение здесь записывается в журнал с вашим именем. Загрузить историю из Excel можно будет на следующем этапе.',
     'Move the rows of this group to another group first.':
         'Сначала перенесите строки этой группы в другую группу.',
     'At least one group must stay.': 'Должна остаться хотя бы одна группа.',
@@ -1378,6 +1375,30 @@ const russianMessages: Record<string, string> = {
         'Строку байка из парка здесь удалить нельзя.',
     'This row has amounts. Remove them first.':
         'В этой строке есть суммы. Сначала удалите их.',
+    'This row has monthly payments. Remove them first.':
+        'У этой строки есть ежемесячные платежи. Сначала удалите их.',
+    'monthly payment': 'ежемесячный платёж',
+    'the purchase price is changed on the Overview tab':
+        'цена покупки меняется на вкладке «Обзор»',
+    'Change the amount': 'Изменить сумму',
+    'Add an amount': 'Добавить сумму',
+    'Amount, THB': 'Сумма, THB',
+    'Odometer, km': 'Пробег, км',
+    km: 'км',
+    Add: 'Добавить',
+    'Remove this amount?': 'Удалить эту сумму?',
+    'Groups, rows and monthly payments are set up on the Settings tab. Every change is written to the audit log with your name.':
+        'Группы, строки и ежемесячные платежи настраиваются на вкладке «Настройки». Каждое изменение записывается в журнал с вашим именем.',
+    'Monthly payments': 'Ежемесячные платежи',
+    'Instalments and other amounts that repeat every month. On its day the payment is added to the row by itself. Earlier months are not filled in: type them or import them.':
+        'Рассрочка и другие суммы, которые повторяются каждый месяц. В свой день платёж сам добавляется в строку. Прошлые месяцы не заполняются: впишите их или загрузите из Excel.',
+    'No monthly payments yet.': 'Ежемесячных платежей пока нет.',
+    Row: 'Строка',
+    'Day of month': 'День месяца',
+    'Until (optional)': 'До (необязательно)',
+    'Add monthly payment': 'Добавить ежемесячный платёж',
+    'Stop this monthly payment? Amounts already added stay.':
+        'Остановить этот ежемесячный платёж? Уже внесённые суммы останутся.',
     Summary: 'Сводка',
     'Fleet payback': 'Окупаемость парка',
     'Expenses to income': 'Расходы к доходу',

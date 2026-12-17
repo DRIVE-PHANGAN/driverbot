@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\FinanceAsset;
 use App\Models\FinanceEntry;
 use App\Models\FinanceGroup;
+use App\Models\FinanceRecurring;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,6 +26,8 @@ class FinanceLedgerTest extends TestCase
         $group = FinanceGroup::query()->firstOrFail();
         $asset = FinanceAsset::query()->create(['finance_group_id' => $group->id, 'kind' => 'general', 'label' => 'EXTRA']);
         $entry = FinanceEntry::query()->create(['finance_asset_id' => $asset->id, 'entry_on' => '2027-01-01', 'direction' => 'expense', 'category' => 'ads', 'amount_thb' => 1]);
+        $plan = FinanceRecurring::query()->create(['finance_asset_id' => $asset->id, 'category' => 'instalment', 'amount_thb' => 1, 'day_of_month' => 1, 'starts_on' => '2027-01-01']);
+        $planData = ['finance_asset_id' => $asset->id, 'category' => 'instalment', 'amount_thb' => 2, 'day_of_month' => 1, 'starts_on' => '2027-01-01'];
 
         $admin = User::factory()->create();
         $reviewer = User::factory()->create(['role' => 'booking_reviewer']);
@@ -44,7 +47,11 @@ class FinanceLedgerTest extends TestCase
             $this->put("/finance/entries/{$entry->id}", ['entry_on' => '2027-01-01', 'category' => 'ads', 'amount_thb' => 2])->assertForbidden();
             $this->delete("/finance/entries/{$entry->id}")->assertForbidden();
             $this->put("/finance/vehicles/{$vehicle->id}/purchase", ['purchase_price_thb' => 1])->assertForbidden();
+            $this->post('/finance/recurring', $planData)->assertForbidden();
+            $this->put("/finance/recurring/{$plan->id}", $planData)->assertForbidden();
+            $this->delete("/finance/recurring/{$plan->id}")->assertForbidden();
         }
+        $this->assertSame(1, $plan->fresh()?->amount_thb);
 
         $this->assertSame(1, FinanceGroup::query()->count());
         $this->assertSame('EXTRA', $asset->fresh()?->label);
@@ -137,10 +144,14 @@ class FinanceLedgerTest extends TestCase
         DB::table('vehicle_finance_profiles')->insert(['vehicle_id' => $vehicle->id, 'purchase_price_thb' => 45000, 'purchased_on' => '2024-03-01']);
         DB::table('vehicle_service_records')->insert(['vehicle_id' => $vehicle->id, 'performed_on' => '2025-01-02', 'description' => 'Oil', 'cost_thb' => 400]);
 
+        // The monthly payments table depends on these tables: it goes first and comes back last.
+        $recurring = require database_path('migrations/2026_12_18_000001_create_finance_recurring_table.php');
         $migration = require database_path('migrations/2026_12_17_000001_create_finance_ledger_tables.php');
+        $recurring->down();
         $migration->down();
         $this->assertFalse(Schema::hasTable('finance_assets'));
         $migration->up();
+        $recurring->up();
 
         $asset = FinanceAsset::query()->where('vehicle_id', $vehicle->id)->firstOrFail();
         $this->assertSame(['Click', 45000, '2024-03-01'], [$asset->label, (int) $asset->purchase_price_thb, substr((string) $asset->getRawOriginal('purchased_on'), 0, 10)]);

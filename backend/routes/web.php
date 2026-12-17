@@ -19,6 +19,7 @@ use App\Http\Controllers\Customers\CustomerDocumentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Finance\FinanceDashboardController;
 use App\Http\Controllers\Finance\FinanceEntryController;
+use App\Http\Controllers\Finance\FinanceRecurringController;
 use App\Http\Controllers\Finance\FinanceSettingsController;
 use App\Http\Controllers\Finance\FinanceYearSheetController;
 use App\Http\Controllers\Finance\VehicleFinanceController;
@@ -68,6 +69,9 @@ Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::c
         Route::post('finance/rows/{asset}/entries', [FinanceEntryController::class, 'store'])->name('finance.entries.store');
         Route::put('finance/entries/{entry}', [FinanceEntryController::class, 'update'])->name('finance.entries.update');
         Route::delete('finance/entries/{entry}', [FinanceEntryController::class, 'destroy'])->name('finance.entries.destroy');
+        Route::post('finance/recurring', [FinanceRecurringController::class, 'store'])->name('finance.recurring.store');
+        Route::put('finance/recurring/{plan}', [FinanceRecurringController::class, 'update'])->name('finance.recurring.update');
+        Route::delete('finance/recurring/{plan}', [FinanceRecurringController::class, 'destroy'])->name('finance.recurring.destroy');
     });
     Route::put('display-preferences/{key}', [DisplayPreferenceController::class, 'update'])->name('display-preferences.update');
     Route::get('timeline', TimelineController::class)->name('timeline.index');

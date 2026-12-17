@@ -29,7 +29,8 @@
       "2026_12_16_000001_add_admin_delete_and_two_factor_flags",
       "2026_12_16_000002_create_admin_trusted_devices",
       "2026_12_16_000002_create_website_design_images_table",
-      "2026_12_17_000001_create_finance_ledger_tables"
+      "2026_12_17_000001_create_finance_ledger_tables",
+      "2026_12_18_000001_create_finance_recurring_table"
     ],
     "smoke": [
       [
