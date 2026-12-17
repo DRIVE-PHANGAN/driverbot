@@ -508,6 +508,12 @@ class BookingService
                     ]);
                 }
 
+                if ($locked->booking_group_id !== null && Booking::query()->where('booking_group_id', $locked->booking_group_id)
+                    ->whereKeyNot($locked->id)->where('vehicle_id', $data->vehicleId)
+                    ->whereNotIn('status', [BookingStatus::Cancelled->value, BookingStatus::CancelledByClient->value])->exists()) {
+                    throw new BookingException('booking_group_vehicle_duplicate', 'This bike is already in the booking.', 422);
+                }
+
                 $oldVehicle = $vehicles[$oldVehicleId];
                 $newVehicle = $vehicles[$data->vehicleId];
                 if ($newVehicle->archived_at !== null || ! $newVehicle->is_active) {
