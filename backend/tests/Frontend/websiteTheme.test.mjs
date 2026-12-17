@@ -10,6 +10,13 @@ import {
     themeVariables,
 } from '../../resources/js/lib/websiteTheme.ts';
 
+const NO_ANIMATIONS = {
+    animReveal: 'off',
+    animTilt: 'off',
+    animHero: 'off',
+    animMobileBar: 'off',
+};
+
 test('preview themes keep only safe, known values', () => {
     const theme = normalizeTheme({
         accent: '#ff5e3a',
@@ -37,18 +44,21 @@ test('theme variables, fonts and CSS match the server output', () => {
     assert.equal(themeVariables(theme)['--tp-display-weight'], '700');
     assert.equal(
         themeFontsUrl(theme),
-        'https://fonts.bunny.net/css?family=oswald:700|rubik:400,500,600,700,800&display=swap',
+        'https://fonts.bunny.net/css?family=oswald:700|rubik:400,500,600,700,800&display=block',
     );
     assert.equal(themeFontsUrl(DEFAULT_THEME), null);
     assert.match(themeCss(theme), /--tp-h1-size: 56px;/);
 });
 
 test('heading effects match the server output', () => {
-    // Card hover is on by default; the heading effects themselves are not.
-    assert.deepEqual(themeEffects(normalizeTheme({ cardHover: 'none' })), {
-        attributes: { 'data-fx-scope': 'h1' },
-        variables: {},
-    });
+    // Card hover and the page animations are on by default; the heading effects themselves are not.
+    assert.deepEqual(
+        themeEffects(normalizeTheme({ cardHover: 'none', ...NO_ANIMATIONS })),
+        {
+            attributes: { 'data-fx-scope': 'h1' },
+            variables: {},
+        },
+    );
 
     const effects = themeEffects(
         normalizeTheme({
@@ -61,6 +71,7 @@ test('heading effects match the server output', () => {
             fxPlate: 'glass',
             fxSpacing: 5,
             cardHover: 'none',
+            ...NO_ANIMATIONS,
         }),
     );
 
@@ -94,6 +105,8 @@ test('vehicle card settings match the server output and default to the original 
         '--tp-card-title-scale': '1',
         '--tp-card-img-x': '0%',
         '--tp-card-img-fill': '1',
+        '--tp-hdr-alpha': '85%',
+        '--tp-hdr-blur': '16px',
     });
 
     const custom = normalizeTheme({
@@ -108,6 +121,8 @@ test('vehicle card settings match the server output and default to the original 
         cardTitleSize: 90,
         cardImageX: -12,
         cardTitleFx: 'on',
+        headerOpacity: 100,
+        headerBlur: 0,
     });
 
     assert.deepEqual(themeCards(custom), {
@@ -122,6 +137,8 @@ test('vehicle card settings match the server output and default to the original 
         '--tp-card-title-scale': '0.9',
         '--tp-card-img-x': '-12%',
         '--tp-card-img-fill': '1.24',
+        '--tp-hdr-alpha': '100%',
+        '--tp-hdr-blur': '0px',
     });
     // Bevel and shadow match WebsiteTheme::effects() on the server (see WebsiteThemeTest).
     const panels = themeEffects(
@@ -166,5 +183,65 @@ test('vehicle card settings match the server output and default to the original 
             '--tp-card-border-car'
         ],
         'transparent',
+    );
+});
+
+test('page animations match the server output and can be switched off', () => {
+    const on = themeEffects(DEFAULT_THEME);
+    assert.equal(on.attributes['data-anim-reveal'], '');
+    assert.equal(on.attributes['data-anim-tilt'], '');
+    assert.equal(on.attributes['data-anim-hero'], '');
+    assert.equal(on.attributes['data-anim-mbar'], '');
+    assert.deepEqual(
+        Object.fromEntries(
+            Object.entries(on.variables).filter(([name]) =>
+                /^--tp-(reveal|tilt|hero)/.test(name),
+            ),
+        ),
+        {
+            '--tp-reveal-shift': '28px',
+            '--tp-tilt-deg': '6deg',
+            '--tp-tilt-glow': 'rgba(255,138,0,0.5)',
+            '--tp-tilt-glow-soft': 'rgba(255,138,0,0.18)',
+            '--tp-hero-zoom': '1.1',
+        },
+    );
+
+    // Same numbers as WebsiteThemeTest::test_page_animations_are_switched_and_tuned_from_the_panel.
+    const strong = themeEffects(
+        normalizeTheme({
+            animRevealStrength: 100,
+            animTiltStrength: 100,
+            animTiltColor: '#00ff88',
+            animHeroStrength: 0,
+        }),
+    ).variables;
+    assert.equal(strong['--tp-reveal-shift'], '48px');
+    assert.equal(strong['--tp-tilt-deg'], '12deg');
+    assert.equal(strong['--tp-tilt-glow'], 'rgba(0,255,136,0.8)');
+    assert.equal(strong['--tp-tilt-glow-soft'], 'rgba(0,255,136,0.35)');
+    assert.equal(strong['--tp-hero-zoom'], '1');
+
+    const off = themeEffects(normalizeTheme(NO_ANIMATIONS));
+    assert.equal(
+        Object.keys(off.attributes).some((name) =>
+            name.startsWith('data-anim-'),
+        ),
+        false,
+    );
+    assert.equal(
+        Object.keys(off.variables).some((name) =>
+            /^--tp-(reveal|tilt|hero)/.test(name),
+        ),
+        false,
+    );
+    assert.equal(normalizeTheme({ animTilt: 'yes' }).animTilt, 'on');
+    assert.equal(
+        normalizeTheme({ animTiltStrength: 300 }).animTiltStrength,
+        100,
+    );
+    assert.equal(
+        normalizeTheme({ animTiltColor: 'orange' }).animTiltColor,
+        '#FF8A00',
     );
 });

@@ -1,7 +1,17 @@
 /* New public design (WEBSITE_DESIGN=v2). Loaded after website.css; every mockup class carries the v2- prefix
  * so the classic styles underneath stay untouched. Sections 1-2 come from the owner's mockup
  * (github.com/drivephangan2020/drive-phangan-site); section 3+ adapt the existing pages to it. */
-@import url('https://fonts.bunny.net/css?family=manrope:400,500,600,700,800&display=swap');
+@import url('https://fonts.bunny.net/css?family=manrope:400,500,600,700,800&display=block');
+
+/* Headings wait a moment for their own font (preloaded in v2/layout.blade.php) instead of showing a
+   fallback that changes after load. Same file as the Anton face in website.css. */
+@font-face {
+    font-family: Anton;
+    src: url('/website/fonts/Anton-Regular.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+}
 
 /* ===== 1. Mockup: shared chrome, home page ===== */
 /* Layout: dark island-night site — full-bleed sunset hero, then card bands in the Rental-terms system (same tokens as terms page). */
@@ -216,9 +226,14 @@ body.design-v2::before {
     position: sticky;
     top: env(safe-area-inset-top, 0px);
     z-index: 50;
-    background: color-mix(in srgb, var(--tp-bg) 30%, transparent);
-    backdrop-filter: blur(16px) saturate(140%);
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    /* Admin "Website design" → top bar: opacity and blur (WebsiteTheme::cards). */
+    background: color-mix(
+        in srgb,
+        var(--tp-bg) var(--tp-hdr-alpha, 85%),
+        transparent
+    );
+    backdrop-filter: blur(var(--tp-hdr-blur, 16px)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--tp-hdr-blur, 16px)) saturate(140%);
     border-bottom: 1px solid color-mix(in srgb, var(--tp-text) 12%, transparent);
 }
 .v2-hdr .v2-wrap {
@@ -761,6 +776,16 @@ body.design-v2::before {
     overflow: visible;
     -webkit-user-select: none;
     user-select: none;
+}
+/* Separate composited layers over the picture (see home.blade.php): drawn once, only faded. */
+.v2-rp-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    will-change: opacity;
 }
 .v2-rp-dim,
 .v2-rp-hi {
@@ -1927,8 +1952,9 @@ body.design-v2 {
         transform 0.25s ease,
         border-color 0.25s ease;
 }
-a.v2-tc-card:hover,
-a.v2-tc-card:focus-visible {
+.v2-tc-card:hover,
+.v2-tc-card:focus-visible,
+.v2-tc-card:focus-within {
     transform: translateY(-4px);
     border-color: color-mix(in srgb, var(--tp-orange) 50%, transparent);
     outline: none;
@@ -2009,7 +2035,8 @@ a.v2-tc-card:hover .v2-tc-go svg {
     cursor: pointer;
 }
 .v2-tc-mini:hover {
-    background: color-mix(in srgb, var(--tp-text) 12%, transparent);
+    background: color-mix(in srgb, var(--tp-orange) 22%, transparent);
+    color: var(--tp-orange);
 }
 .v2-tc-mini:focus-visible {
     outline: 2px solid var(--tp-orange);
@@ -2172,6 +2199,51 @@ a.v2-tc-card:hover .v2-tc-go svg {
 }
 
 /* find us */
+.v2-tc-news {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    max-width: 760px;
+    margin: 18px 0 0;
+    padding: 14px 18px;
+    border-radius: calc(var(--tp-radius) * 0.9);
+    background: color-mix(in srgb, var(--tp-orange) 12%, var(--tp-card));
+    border: 1px solid color-mix(in srgb, var(--tp-orange) 45%, transparent);
+    line-height: 1.5;
+}
+.v2-tc-news b {
+    color: #fff;
+}
+.v2-tc-news-tag {
+    flex: none;
+    margin-top: 1px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--tp-orange);
+    color: #111;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.v2-tc-alt {
+    display: grid;
+    gap: 8px;
+    padding-top: 16px;
+    border-top: 1px solid var(--tp-line);
+}
+.v2-tc-alt .v2-tp-sub {
+    margin: 0;
+}
+.v2-tc-alt-addr {
+    margin: 0;
+    font-weight: 700;
+}
+.v2-tc-alt-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
 .v2-tc-find {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
@@ -3815,4 +3887,242 @@ html[data-fx-shadow] body.design-v2 .information-hero h1 {
 html[data-fx-spacing] body.design-v2.source-page .catalog-hero h1,
 html[data-fx-spacing] body.design-v2 .information-hero h1 {
     letter-spacing: var(--tp-fx-spacing);
+}
+
+/* 7. Page animations from the admin "Website design" panel ("Animations").
+   WebsiteTheme::effects() puts data-anim-* on <html> only for the animations that are on.
+   Only transform and opacity move, so cheap phones stay smooth; visitors who ask for reduced
+   motion get none of it, and without JavaScript every part of the page simply stays visible. */
+
+/* Scroll reveal: v2.ts marks the parts with data-v2-reveal and adds .v2-reveal to <html>
+   (only with JavaScript and without reduced motion); a part slides in once, when first seen. */
+html[data-anim-reveal].v2-reveal [data-v2-reveal] {
+    transition:
+        opacity 0.7s ease var(--v2-reveal-delay, 0s),
+        transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) var(--v2-reveal-delay, 0s);
+}
+html[data-anim-reveal].v2-reveal [data-v2-reveal]:not(.v2-in) {
+    opacity: 0;
+    transform: translate3d(0, var(--tp-reveal-shift, 28px), 0);
+}
+
+/* 3D tilt with a coloured glow: v2.ts adds .v2-tilt while a mouse is over a vehicle card and
+   keeps --v2-rx / --v2-ry (tilt) and --v2-gx / --v2-gy (light spot) up to date. */
+html[data-anim-tilt]
+    body.design-v2
+    .vehicle-grid-scooters
+    .source-catalog-card {
+    position: relative;
+    /* The rounded frame of a scooter card is its inner face; the glow follows the same corners. */
+    border-radius: var(--tp-radius);
+}
+html[data-anim-tilt]
+    :is(
+        .car-card-v2,
+        body.design-v2 .vehicle-grid-scooters .source-catalog-card
+    )::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    background: radial-gradient(
+        380px circle at var(--v2-gx, 50%) var(--v2-gy, 50%),
+        var(--tp-tilt-glow-soft, rgb(255 138 0 / 18%)),
+        transparent 65%
+    );
+    box-shadow:
+        inset 0 0 0 1px var(--tp-tilt-glow, rgb(255 138 0 / 50%)),
+        inset 0 0 26px var(--tp-tilt-glow-soft, rgb(255 138 0 / 18%));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+html[data-anim-tilt]
+    :is(
+        .car-card-v2,
+        body.design-v2 .vehicle-grid-scooters .source-catalog-card
+    ).v2-tilt {
+    border-color: var(--tp-tilt-glow, rgb(255 138 0 / 50%));
+    box-shadow:
+        0 24px 48px rgba(0, 0, 0, 0.45),
+        0 0 30px var(--tp-tilt-glow-soft, rgb(255 138 0 / 18%));
+    transform: perspective(900px) rotateX(var(--v2-rx, 0deg))
+        rotateY(var(--v2-ry, 0deg)) translate3d(0, -3px, 0);
+    transition:
+        transform 0.12s ease-out,
+        box-shadow 0.3s ease,
+        border-color 0.3s ease;
+    will-change: transform;
+}
+html[data-anim-tilt]
+    :is(
+        .car-card-v2,
+        body.design-v2 .vehicle-grid-scooters .source-catalog-card
+    ).v2-tilt::before {
+    opacity: 1;
+}
+
+/* Living hero: a very slow zoom of the photo, the slogan word by word, a soft pulse on the
+   first button. */
+.v2-hero .v2-w {
+    font-style: inherit;
+}
+html[data-anim-hero] .v2-hero-img {
+    transform-origin: 62% 45%;
+    animation: v2-hero-zoom 28s ease-in-out infinite alternate;
+    will-change: transform;
+}
+@keyframes v2-hero-zoom {
+    from {
+        transform: scale(1);
+    }
+    to {
+        transform: scale(var(--tp-hero-zoom, 1.1));
+    }
+}
+html[data-anim-hero] .v2-hero .v2-w {
+    display: inline-block;
+    animation: v2-word-in 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(
+        0.15s + (var(--v2-word, 0) + var(--v2-line, 0)) * 0.13s
+    );
+}
+.v2-hero .v2-h1 > span:nth-child(2) {
+    --v2-line: 3;
+}
+.v2-hero .v2-w:nth-child(2) {
+    --v2-word: 1;
+}
+.v2-hero .v2-w:nth-child(3) {
+    --v2-word: 2;
+}
+.v2-hero .v2-w:nth-child(4) {
+    --v2-word: 3;
+}
+.v2-hero .v2-w:nth-child(n + 5) {
+    --v2-word: 4;
+}
+@keyframes v2-word-in {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 0.45em, 0);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+html[data-anim-hero] .v2-hero .v2-btns .v2-btn:first-child {
+    position: relative;
+}
+html[data-anim-hero] .v2-hero .v2-btns .v2-btn:first-child::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border: 2px solid var(--tp-orange);
+    border-radius: inherit;
+    box-shadow: 0 0 18px var(--tp-orange);
+    opacity: 0;
+    pointer-events: none;
+    animation: v2-btn-pulse 2.8s ease-out 1.4s infinite;
+}
+@keyframes v2-btn-pulse {
+    0% {
+        opacity: 0.8;
+        transform: scale(1);
+    }
+    70%,
+    100% {
+        opacity: 0;
+        transform: scale(1.08, 1.3);
+    }
+}
+
+/* Phone booking bar: book, Telegram, WhatsApp. The page gets room at the bottom so the bar
+   never covers the footer; while a form field is being filled in (.v2-typing) it steps aside. */
+.v2-mbar {
+    display: none;
+}
+@media (max-width: 760px) {
+    html[data-anim-mbar] body.design-v2 {
+        padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    }
+    html[data-anim-mbar] .v2-mbar {
+        position: fixed;
+        inset: auto 10px calc(10px + env(safe-area-inset-bottom, 0px));
+        z-index: 900;
+        display: flex;
+        gap: 8px;
+        padding: 7px;
+        border: 1px solid color-mix(in srgb, var(--tp-text) 12%, transparent);
+        border-radius: 18px;
+        background: color-mix(in srgb, var(--tp-card) 84%, transparent);
+        backdrop-filter: blur(14px) saturate(140%);
+        -webkit-backdrop-filter: blur(14px) saturate(140%);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+        animation: v2-mbar-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.6s backwards;
+        transition:
+            transform 0.25s ease,
+            opacity 0.25s ease;
+    }
+    html[data-anim-mbar].v2-typing .v2-mbar {
+        opacity: 0;
+        transform: translate3d(0, 130%, 0);
+        pointer-events: none;
+    }
+    .v2-mbar a {
+        display: flex;
+        flex: 1 1 0;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-width: 0;
+        min-height: 48px;
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--tp-text) 8%, transparent);
+        color: var(--tp-text);
+        font: 800 14px/1 var(--tp-sans);
+        text-decoration: none;
+        white-space: nowrap;
+    }
+    .v2-mbar a.v2-mbar-book {
+        flex-grow: 1.5;
+        background: var(--tp-orange);
+        color: var(--tp-on-accent);
+    }
+    .v2-mbar svg {
+        width: 18px;
+        height: 18px;
+        flex: none;
+    }
+    html[data-anim-mbar] .v2-design-preview-bar {
+        bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    }
+}
+@keyframes v2-mbar-in {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 130%, 0);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-anim-hero] .v2-hero-img,
+    html[data-anim-hero] .v2-hero .v2-w,
+    html[data-anim-hero] .v2-hero .v2-btns .v2-btn:first-child::after,
+    html[data-anim-mbar] .v2-mbar {
+        animation: none;
+    }
+    html[data-anim-tilt]
+        :is(
+            .car-card-v2,
+            body.design-v2 .vehicle-grid-scooters .source-catalog-card
+        ).v2-tilt {
+        transform: none;
+    }
 }

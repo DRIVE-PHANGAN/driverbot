@@ -134,7 +134,8 @@ class WebsiteRasterVariants
         return (int) $value * $factor;
     }
 
-    private function assertStill(string $bytes, string $mime): void
+    /** Rejects animated PNG and WebP files: the website shows still pictures only. */
+    public function assertStill(string $bytes, string $mime): void
     {
         if (! in_array($mime, ['image/png', 'image/webp'], true)) {
             return;

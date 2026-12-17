@@ -7,7 +7,6 @@
 @if(empty($cms_page) || ($cms_page['blocks'][0]['type'] ?? null) === 'hero')
 @section('source-header-overlay', 'yes')
 @endif
-@section('v2-footer-image', 'footer-viewpoint')
 @section('content')
 @if(!empty($cms_page))
     @include('website.partials.cms-blocks')

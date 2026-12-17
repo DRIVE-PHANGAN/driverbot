@@ -53,7 +53,7 @@ class PartnerAdminAccessTest extends TestCase
     public function test_every_admin_delete_route_is_refused_for_the_partner(): void
     {
         $partner = $this->partner();
-        $allowed = ['telegram.binding.destroy', 'passkey.destroy', 'vehicles.pricing-preset.detach'];
+        $allowed = ['telegram.binding.destroy', 'passkey.destroy', 'trusted-devices.destroy', 'trusted-devices.destroy-all', 'vehicles.pricing-preset.detach'];
         $checked = 0;
 
         foreach (Route::getRoutes() as $route) {
@@ -64,6 +64,9 @@ class PartnerAdminAccessTest extends TestCase
             $uri = preg_replace('/\{[^}]+\}/', '1', $route->uri());
             if ($route->getName() === 'admin.website.media.destroy') {
                 $uri = 'website/media/00000000-0000-4000-8000-000000000000';
+            }
+            if ($route->getName() === 'website-design.images.destroy') {
+                $uri = 'settings/website-design/images/hero';
             }
             $status = $this->actingAs($partner)->delete('/'.ltrim((string) $uri, '/'))->status();
             $this->assertSame(403, $status, "{$name} answered {$status}");

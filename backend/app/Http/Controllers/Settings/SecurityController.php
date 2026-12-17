@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Domain\Administration\Services\AdminPinService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
@@ -45,6 +46,11 @@ class SecurityController extends Controller
                 : [],
             /* @end-chisel-passkeys */
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'pin' => [
+                'currentDeviceHasPin' => app(AdminPinService::class)->deviceOf($request, $user)?->hasPin() ?? false,
+                'canTrustThisDevice' => app(AdminPinService::class)->mayTrustNewDevice($request),
+                'devices' => app(AdminPinService::class)->devicesFor($request, $user),
+            ],
         ];
 
         /* @chisel-2fa */

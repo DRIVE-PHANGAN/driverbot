@@ -55,5 +55,7 @@ return [
     'ride_picker' => 'Choose cars or scooters',
     'hero_alt' => 'Koh Phangan from above at sunset',
     'account' => 'My bookings',
+    'bar_label' => 'Book or message us',
+    'bar_book' => 'Book',
     'login' => 'Sign in',
 ];
