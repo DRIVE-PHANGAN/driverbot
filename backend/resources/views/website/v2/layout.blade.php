@@ -30,7 +30,9 @@
     $themeCss = \App\Domain\Website\WebsiteTheme::css($theme);
     $themeAttributes = \App\Domain\Website\WebsiteTheme::htmlAttributes($theme);
     $previewOrigin = \App\Domain\Website\WebsiteThemePreview::requested(request()) ? \App\Domain\Website\WebsiteThemePreview::adminOrigin() : null;
-    $footerImage = View::hasSection('v2-footer-image') ? trim(View::getSection('v2-footer-image')) : 'footer-road';
+    // Pictures the owner can replace in the admin ("Website design" → "Website images"), with the built-in files as fallback.
+    $images = app(\App\Domain\Website\WebsiteImages::class);
+    $footerSlot = $images->footerSlot(View::hasSection('v2-footer-page') ? trim(View::getSection('v2-footer-page')) : ($sourcePage !== '' ? $sourcePage : 'other'));
     // Phone booking bar: a vehicle page books on the page itself, other pages lead to the ride choice on the home page.
     $barBookUrl = View::hasSection('v2-book-url') ? trim(View::getSection('v2-book-url')) : $navigation['home'].'#rides';
     $barTelegram = $website['contacts']['telegram'] ?? null;
@@ -65,7 +67,7 @@
     @if ($website['demo'])<div class="demo-notice" role="note">{{ $t('demo') }}</div>@endif
     <header class="v2-scope v2-hdr" data-v2-header>
         <div class="v2-wrap">
-            <a class="v2-brand" href="{{ $navigation['home'] }}" aria-label="{{ $website['name'] }}"><img class="v2-brand-logo" src="/website/images/v2/brand-logo-2x.webp" srcset="/website/images/v2/brand-logo-2x.webp 2x, /website/images/v2/brand-logo-3x.webp 3x" alt="Drive Phangan" width="292" height="77"></a>
+            <a class="v2-brand" href="{{ $navigation['home'] }}" aria-label="{{ $website['name'] }}"><img class="v2-brand-logo" src="{{ $images->src('logo', 'card') }}" srcset="{{ $images->src('logo', 'card') }} 2x, {{ $images->src('logo') }} 3x" alt="Drive Phangan" width="292" height="77"></a>
             <nav class="v2-nav" aria-label="{{ $v('menu') }}">
                 @foreach ($v2Nav as $key => $label)
                     <a href="{{ $navLink($key) }}" @if($currentUrl === $navLink($key)) aria-current="page" @endif>{{ $label }}</a>
@@ -96,7 +98,7 @@
     </nav>
     <main id="main" class="v2-page">@yield('content')</main>
     <footer class="v2-scope v2-ftr">
-        <picture><source media="(max-width:760px)" srcset="/website/images/v2/{{ $footerImage }}-mobile.webp"><img class="v2-ftr-bg" src="/website/images/v2/{{ $footerImage }}.webp" alt="" loading="lazy"></picture>
+        <picture><source media="(max-width:760px)" srcset="{{ $images->src($footerSlot, 'card') }}"><img class="v2-ftr-bg" src="{{ $images->src($footerSlot) }}" alt="" loading="lazy"></picture>
         <div class="v2-wrap">
             <div class="v2-ftr-cta">
                 <div class="v2-cta-text">
@@ -111,7 +113,7 @@
         </div>
         <div class="v2-ftr-bar"><div class="v2-wrap">
             <div class="v2-ftr-grid">
-                <a class="v2-brand" href="{{ $navigation['home'] }}" aria-label="{{ $website['name'] }}"><img class="v2-brand-logo" src="/website/images/v2/brand-logo-2x.webp" srcset="/website/images/v2/brand-logo-2x.webp 2x, /website/images/v2/brand-logo-3x.webp 3x" alt="Drive Phangan" width="292" height="77" loading="lazy"></a>
+                <a class="v2-brand" href="{{ $navigation['home'] }}" aria-label="{{ $website['name'] }}"><img class="v2-brand-logo" src="{{ $images->src('logo', 'card') }}" srcset="{{ $images->src('logo', 'card') }} 2x, {{ $images->src('logo') }} 3x" alt="Drive Phangan" width="292" height="77" loading="lazy"></a>
                 <nav aria-label="{{ $t('menu') }}">
                     @foreach ($v2Nav as $key => $label)
                         <a href="{{ $navLink($key) }}">{{ $label }}</a>

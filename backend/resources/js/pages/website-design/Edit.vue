@@ -15,6 +15,7 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import WebsiteImagesPanel from '@/components/website-design/WebsiteImagesPanel.vue';
 import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
 import {
@@ -30,6 +31,7 @@ import {
     THEME_COLORS,
     themeCss,
 } from '@/lib/websiteTheme';
+import type { WebsiteImagesConfig } from '@/lib/websiteImages';
 import type {
     FX_COLORS,
     WebsiteTheme,
@@ -50,6 +52,7 @@ const props = defineProps<{
     designEnabled: boolean;
     hiddenPreviewUrl: string | null;
     hiddenPreviewHours: number;
+    images: WebsiteImagesConfig;
 }>();
 
 defineOptions({
@@ -469,6 +472,8 @@ const pageKeys = computed(
 const previewPage = ref<PreviewPage>('home');
 const previewWidth = ref<'desktop' | 'phone'>('desktop');
 const frame = ref<HTMLIFrameElement>();
+// Bumped after a picture changes, so the preview loads the page again with it.
+const previewNonce = ref(0);
 const previewUrl = computed(() => props.previewPages[previewPage.value]);
 
 function sendTheme(): void {
@@ -1379,6 +1384,8 @@ const chip =
                 </Button>
             </fieldset>
 
+            <WebsiteImagesPanel :images="images" @changed="previewNonce++" />
+
             <div class="sticky bottom-0 space-y-2 border-t bg-background py-3">
                 <Button
                     type="button"
@@ -1546,7 +1553,7 @@ const chip =
             >
                 <iframe
                     ref="frame"
-                    :key="previewUrl"
+                    :key="`${previewUrl}#${previewNonce}`"
                     :src="previewUrl"
                     :title="tr('Website preview', 'Превью сайта')"
                     class="h-[78vh] bg-white transition-[width] duration-[350ms] motion-reduce:transition-none lg:h-full"

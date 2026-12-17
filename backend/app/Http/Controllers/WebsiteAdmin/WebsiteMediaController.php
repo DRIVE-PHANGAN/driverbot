@@ -5,6 +5,7 @@ namespace App\Http\Controllers\WebsiteAdmin;
 use App\Domain\Website\Content\PublishedVehiclePresentation;
 use App\Domain\Website\Content\WebsiteContentAuthorizer;
 use App\Domain\Website\Media\WebsiteMediaService;
+use App\Domain\Website\WebsiteImages;
 use App\Domain\Website\WebsiteSettings;
 use App\Http\Controllers\Concerns\HandlesAdminContext;
 use App\Http\Controllers\Controller;
@@ -55,8 +56,18 @@ class WebsiteMediaController extends Controller
         return $this->image($bytes);
     }
 
-    public function published(string $asset, string $variant, string $sha256, PublishedVehiclePresentation $published, WebsiteMediaService $service): Response
+    public function published(Request $request, string $asset, string $variant, string $sha256, PublishedVehiclePresentation $published, WebsiteMediaService $service, WebsiteImages $designImages): Response
     {
+        // Design pictures the owner replaced share this address (the public server already lets it through).
+        $designBytes = $designImages->publishedBytes($asset, $variant, $sha256);
+        if ($designBytes !== null) {
+            $response = $this->image($designBytes, true);
+            // The address changes with every new picture, so browsers may keep it (see AddSecurityHeaders).
+            $request->attributes->set('website_design_image', true);
+            $response->headers->set('Cache-Control', 'public, max-age=31536000, immutable');
+
+            return $response;
+        }
         $reference = $published->publishedAsset($asset);
         abort_if($reference === null || ($reference['manifest']['variants'][$variant]['sha256'] ?? null) !== $sha256, 404);
         try {

@@ -38,7 +38,11 @@ class AddSecurityHeaders
             $response->headers->set('Referrer-Policy', 'no-referrer');
         }
         if ($request->is('website-media/*')) {
-            $response->headers->set('Cache-Control', 'no-store, private');
+            // Vehicle photos can be unpublished at any time. Design pictures (WebsiteImages) get a new
+            // address with every upload, so only those may stay in the browser cache.
+            if ($request->attributes->get('website_design_image') !== true || $response->getStatusCode() !== 200) {
+                $response->headers->set('Cache-Control', 'no-store, private');
+            }
             if (! WebsiteSettings::indexable() || $response->getStatusCode() >= 400) {
                 $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
             }
