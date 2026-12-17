@@ -53,7 +53,7 @@ class PartnerAdminAccessTest extends TestCase
     public function test_every_admin_delete_route_is_refused_for_the_partner(): void
     {
         $partner = $this->partner();
-        $allowed = ['telegram.binding.destroy', 'passkey.destroy', 'vehicles.pricing-preset.detach'];
+        $allowed = ['telegram.binding.destroy', 'passkey.destroy', 'trusted-devices.destroy', 'trusted-devices.destroy-all', 'vehicles.pricing-preset.detach'];
         $checked = 0;
 
         foreach (Route::getRoutes() as $route) {

@@ -26,7 +26,9 @@
       "2026_12_10_000001_create_booking_offer_links",
       "2026_12_10_000001_create_website_theme_tables",
       "2026_12_12_000001_add_vehicle_card_features",
-      "2026_12_16_000001_add_admin_delete_and_two_factor_flags"
+      "2026_12_16_000001_add_admin_delete_and_two_factor_flags",
+      "2026_12_16_000002_create_admin_trusted_devices",
+      "2026_12_16_000002_create_website_design_images_table"
     ],
     "smoke": [
       [

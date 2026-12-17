@@ -479,6 +479,42 @@ const russianMessages: Record<string, string> = {
     Close: 'Закрыть',
     Cancel: 'Отмена',
     Save: 'Сохранить',
+    Remove: 'Удалить',
+    never: 'ни разу',
+    'Hello, :name': 'Здравствуйте, :name',
+    'Enter PIN': 'Введите PIN-код',
+    'Wrong PIN': 'Неверный PIN',
+    'PIN is turned off': 'PIN отключён',
+    ':count of :total digits entered': 'Введено цифр: :count из :total',
+    'The PIN was turned off after too many wrong attempts. Sign in with your password.':
+        'PIN отключён после слишком многих неверных попыток. Войдите с паролем.',
+    'Sign in with Face ID or a passkey': 'Войти по Face ID или ключу доступа',
+    'Delete digit': 'Стереть цифру',
+    'Sign in with password': 'Войти с паролем',
+    'Sign in with PIN': 'Войти по PIN-коду',
+    'PIN for quick sign-in': 'PIN-код для быстрого входа',
+    'Unlock the admin on this device with an 8-digit PIN instead of your password. A new device always needs a full sign-in first.':
+        'Открывайте админку на этом устройстве 8-значным PIN-кодом вместо пароля. На новом устройстве сначала нужен обычный вход.',
+    'This device': 'Это устройство',
+    'A PIN is set. You can sign in with it here.':
+        'PIN установлен. На этом устройстве можно входить по нему.',
+    'No PIN yet.': 'PIN ещё не установлен.',
+    'Sign in with your password to set a PIN on this device.':
+        'Чтобы установить PIN на этом устройстве, войдите с паролем.',
+    'New PIN (8 digits)': 'Новый PIN (8 цифр)',
+    'Repeat the PIN': 'Повторите PIN',
+    'Save PIN': 'Сохранить PIN',
+    'Change PIN': 'Сменить PIN',
+    'Trusted devices': 'Доверенные устройства',
+    'PIN off': 'PIN выключен',
+    'Added :date · last sign-in :last':
+        'Добавлено :date · последний вход: :last',
+    'Remove the PIN from this device?': 'Убрать PIN с этого устройства?',
+    'Remove :name from trusted devices?':
+        'Убрать :name из доверенных устройств?',
+    'Remove every trusted device and its PIN?':
+        'Убрать все доверенные устройства и их PIN-коды?',
+    'Remove all devices': 'Убрать все устройства',
     Apply: 'Применить',
     Reset: 'Сбросить',
     Search: 'Поиск',

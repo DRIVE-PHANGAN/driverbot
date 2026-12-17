@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
+use App\Domain\Administration\Services\AdminPinService;
 use App\Http\Controllers\Auth\TelegramNewPasswordController;
 use App\Http\Controllers\Auth\TelegramPasswordResetLinkController;
 use App\Models\User;
@@ -77,6 +78,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/Login', [
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
+            'pinSignIn' => app(AdminPinService::class)->loginPrompt($request),
         ]));
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/ResetPassword', [
@@ -122,6 +124,9 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
         });
         /* @end-chisel-2fa */
+
+        // Each device also turns its PIN off after AdminPinService::MAX_ATTEMPTS wrong PINs.
+        RateLimiter::for('admin-pin', fn (Request $request) => Limit::perMinute(10)->by('admin-pin-ip:'.$request->ip()));
 
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());

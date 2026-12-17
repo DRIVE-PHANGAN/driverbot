@@ -18,6 +18,8 @@ class EnsureAdminMayDelete
     private const ALWAYS_ALLOWED = [
         'telegram.binding.destroy',
         'passkey.destroy',
+        'trusted-devices.destroy',
+        'trusted-devices.destroy-all',
         'vehicles.pricing-preset.detach',
     ];
 
