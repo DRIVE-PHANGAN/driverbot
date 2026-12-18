@@ -26,6 +26,7 @@ use App\Domain\Website\PublicCatalogPriceFilter;
 use App\Domain\Website\VerifiedWebsiteReviews;
 use App\Domain\Website\WebsiteBookingOwnership;
 use App\Domain\Website\WebsiteContactDraft;
+use App\Domain\Website\WebsiteImages;
 use App\Domain\Website\WebsitePickupDate;
 use App\Domain\Website\WebsitePolicies;
 use App\Domain\Website\WebsiteSettings;
@@ -540,7 +541,8 @@ class WebsiteController extends Controller
             'title' => $title, 'description' => $description === $descriptionKey ? config('website.name') : $description,
             'canonical' => $canonical, 'robots' => ! $private && $request->query() === [] && $this->indexable() ? 'index, follow' : 'noindex, nofollow',
             'hreflang' => $private ? [] : array_map(fn ($language) => ['locale' => $language['locale'], 'url' => $this->origin().parse_url($language['url'], PHP_URL_PATH)], $languages),
-            'og_image' => ! $private && is_file(public_path('website/images/home-hero.webp')) ? $this->origin().'/website/images/home-hero.webp' : null,
+            // Link preview in messengers: the owner's "share" picture from Website design, or the built-in one.
+            'og_image' => $private ? null : $this->origin().parse_url(app(WebsiteImages::class)->src('share'), PHP_URL_PATH),
             'json_ld' => [],
         ];
         if (! $private && ! empty($cmsMetadata['cover']['variants']['card_2x']['url'])) {
