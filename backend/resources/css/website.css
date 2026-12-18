@@ -2417,6 +2417,19 @@ html:not(.website-enhanced) [data-calendar-clear] {
 .calendar-day:disabled {
     cursor: not-allowed;
 }
+/* Days that cannot be picked (too short a rental, before pickup) look clearly off. */
+.calendar-day:disabled:not(.is-start, .is-end, .is-busy) {
+    opacity: 0.38;
+}
+/* While choosing the return date, hovering a day previews the whole rental. */
+.calendar-day.is-preview {
+    background: #4a2a17;
+    color: #ffe6d4;
+}
+.calendar-day.is-preview-end {
+    background: #b4561c;
+    color: #fff;
+}
 .calendar-day.is-range {
     background: #5e341c;
     color: #ffe6d4;

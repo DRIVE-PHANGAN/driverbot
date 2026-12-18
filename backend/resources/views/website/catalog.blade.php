@@ -6,7 +6,6 @@
     $periodFilters = array_filter(\Illuminate\Support\Arr::only($filters, ['starts_on', 'ends_on']), fn ($value) => $value !== null && $value !== '');
     $advancedFilters = array_filter(\Illuminate\Support\Arr::only($filters, ['brand', 'model', 'engine_cc', 'year', 'color', 'abs', 'seats', 'transmission', 'q', 'price_min', 'price_max']), fn ($value) => $value !== null && $value !== '');
     $advancedCount = count($advancedFilters);
-    $mobileFiltersActive = $errors->any() || count(array_filter($filters, fn ($value) => $value !== null && $value !== '' && $value !== false && $value !== '0')) > 0;
     $catalogFilterUrl = function (array $values, int $minimumDays = \App\Domain\Bookings\Services\CustomerRentalPolicy::DEFAULT_MINIMUM_DAYS) use ($navigation, $catalog) {
         $values = \Illuminate\Support\Arr::except($values, ['page']);
         if (empty($values['starts_on']) || empty($values['ends_on']) || \Carbon\CarbonImmutable::parse($values['starts_on'])->diffInDays(\Carbon\CarbonImmutable::parse($values['ends_on'])) < $minimumDays) {
@@ -32,7 +31,8 @@
 @endif
 <section class="container catalog-content catalog-{{ $catalog }}" aria-labelledby="catalog-heading">
     <div class="catalog-mobile-filter-row">
-    <details class="catalog-mobile-filter-shell" data-disclosure @if(!$mobileFiltersActive) data-catalog-advanced @endif open>
+    {{-- Dates come first on phones too: the shell stays open; only "More filters" collapses. --}}
+    <details class="catalog-mobile-filter-shell" data-disclosure open>
         <summary class="catalog-mobile-filter-trigger">{{ __('website_pages.catalog.mobile_filters', [], $locale) }}@if($advancedCount)<span class="filter-count">{{ $advancedCount }}</span>@endif</summary>
         <div class="catalog-mobile-filter-content">
     <form class="filter-panel catalog-search-panel" action="{{ $navigation[$catalog] }}" method="get" data-filter-form>
@@ -40,7 +40,7 @@
         <div class="filter-date-row"><div id="catalog-dates">@include('website.partials.dates', ['dateMinimumDays' => $priceFilter['minimum_days'] ?? \App\Domain\Bookings\Services\CustomerRentalPolicy::DEFAULT_MINIMUM_DAYS])</div><button class="button button-primary" type="submit">{{ $t('check_catalog') }}</button></div>
         <p class="catalog-pending-notice" data-catalog-pending role="status" hidden>{{ $t('catalog_pending_changes') }}</p>
         <div class="catalog-filter-toolbar">
-            <label class="availability-toggle"><input type="checkbox" name="only_available" value="1" @checked(!empty($filters['only_available']))><span>{{ $t('only_available') }}</span></label>
+            <label class="availability-toggle"><input type="hidden" name="only_available" value="0"><input type="checkbox" name="only_available" value="1" @checked(!isset($filters['only_available']) || !empty($filters['only_available']))><span>{{ $t('only_available') }}</span></label>
             <a class="reset-link" href="{{ $navigation[$catalog] }}{{ $periodFilters ? '?'.http_build_query($periodFilters) : '' }}">{{ $t('reset') }}</a>
         </div>
         @if(!empty($filters['category_id']))<input type="hidden" name="category_id" value="{{ $filters['category_id'] }}">@endif

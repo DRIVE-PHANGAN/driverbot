@@ -13,6 +13,6 @@
 <p class="field-error" data-date-error role="status" aria-live="polite" hidden></p>
 <dialog class="date-calendar-popover" id="{{ $datePrefix }}date-picker" data-date-popover role="dialog" aria-modal="true" aria-label="{{ $t('calendar') }}" hidden>
     <button class="button button-outline date-calendar-close" type="button" data-date-close aria-label="{{ $t('calendar_close') }}"><span aria-hidden="true">×</span></button>
-    @include('website.partials.calendar', ['availabilityUrl' => $vehicle['availability_url'] ?? null, 'calendarId' => $datePrefix.'date-picker-calendar', 'calendarLabelledBy' => null, 'calendarShowHeading' => true])
+    @include('website.partials.calendar', ['availabilityUrl' => $vehicle['availability_url'] ?? null, 'calendarId' => $datePrefix.'date-picker-calendar', 'calendarLabelledBy' => null, 'calendarShowHeading' => true, 'calendarTitleKey' => empty($vehicle['availability_url'] ?? null) ? 'calendar_rental_dates' : null, 'calendarHintKey' => empty($vehicle['availability_url'] ?? null) ? 'calendar_range_hint' : null])
 </dialog>
 </div>

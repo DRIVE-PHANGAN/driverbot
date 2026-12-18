@@ -549,9 +549,6 @@ function setupCatalogFilters() {
 
     const start = form.querySelector<HTMLInputElement>('[data-start-date]')!;
     const end = form.querySelector<HTMLInputElement>('[data-end-date]')!;
-    const onlyAvailable = form.querySelector<HTMLInputElement>(
-        '[name="only_available"]',
-    )!;
     const notice = form.querySelector<HTMLElement>('[data-catalog-pending]')!;
     const snapshot = () =>
         new URLSearchParams(
@@ -562,15 +559,49 @@ function setupCatalogFilters() {
         ).toString();
     const applied = snapshot();
     const update = () => {
-        const needsDates =
-            onlyAvailable.checked || Boolean(start.value || end.value);
+        // "Only free" is on by default, so it alone no longer demands dates.
+        const needsDates = Boolean(start.value || end.value);
         start.required = needsDates;
         end.required = needsDates;
         notice.hidden = snapshot() === applied;
     };
     form.addEventListener('input', update);
     form.addEventListener('change', update);
+    // The hidden only_available=0 only matters when the box is unticked.
+    form.addEventListener('formdata', (event) => {
+        if (event.formData.getAll('only_available').includes('1')) {
+            event.formData.set('only_available', '1');
+        }
+    });
+    // Both dates picked: show the result at once, no extra "Check dates" tap.
+    form.addEventListener('calendar:period-selected', () => {
+        setTimeout(() => {
+            if (start.value && end.value && form.checkValidity()) {
+                form.requestSubmit();
+            }
+        }, 380);
+    });
     update();
+}
+
+function setupHomeDates() {
+    const form = document.querySelector<HTMLFormElement>('[data-home-dates]');
+
+    if (!form) {
+        return;
+    }
+
+    // Both dates picked: point the visitor at the next step (scooters or cars).
+    form.addEventListener('calendar:period-selected', () => {
+        setTimeout(() => {
+            const next = form.querySelector<HTMLButtonElement>(
+                'button[type="submit"]',
+            );
+            form.classList.add('is-ready');
+            next?.focus({ preventScroll: true });
+            next?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }, 380);
+    });
 }
 
 function setupQuotes() {
@@ -930,6 +961,44 @@ function initializeCalendar(calendar: HTMLElement) {
     const isPickingEnd = () =>
         calendar.dataset.pick === 'end' ||
         (!calendar.dataset.pick && Boolean(start.value) && !end.value);
+    // While choosing the return date, hovering a day previews the whole rental.
+    const clearPreview = () =>
+        grid
+            .querySelectorAll('.is-preview, .is-preview-end')
+            .forEach((day) =>
+                day.classList.remove('is-preview', 'is-preview-end'),
+            );
+    grid.addEventListener('pointerover', (event) => {
+        clearPreview();
+        const target =
+            event.target instanceof HTMLElement
+                ? event.target.closest<HTMLButtonElement>('[data-calendar-day]')
+                : null;
+
+        if (
+            !target ||
+            target.disabled ||
+            event.pointerType === 'touch' ||
+            !start.value ||
+            !isPickingEnd() ||
+            target.dataset.calendarDay! <= start.value
+        ) {
+            return;
+        }
+
+        const hovered = target.dataset.calendarDay!;
+        grid.querySelectorAll<HTMLButtonElement>('[data-calendar-day]').forEach(
+            (day) => {
+                const value = day.dataset.calendarDay!;
+
+                if (value > start.value && value < hovered) {
+                    day.classList.add('is-preview');
+                }
+            },
+        );
+        target.classList.add('is-preview-end');
+    });
+    grid.addEventListener('pointerleave', clearPreview);
     const paintSelection = () => {
         const pickingEnd = isPickingEnd();
         const blockedSelection =
@@ -1488,6 +1557,7 @@ setupDates();
 setupDatePickers(locale, translate);
 setupPriceFilters(locale);
 setupCatalogFilters();
+setupHomeDates();
 setupQuotes();
 setupCalendar();
 setupVehicleGalleries();

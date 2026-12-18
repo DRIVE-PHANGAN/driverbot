@@ -136,7 +136,7 @@ class WebsiteThemeTest extends TestCase
             ->assertSee('--tp-reveal-shift:28px;--tp-tilt-deg:6deg;--tp-tilt-glow:rgba(255,138,0,0.5);--tp-tilt-glow-soft:rgba(255,138,0,0.18);--tp-hero-zoom:1.1', false)
             ->assertSee('<i class="v2-w">Trusted</i> <i class="v2-w">by</i>', false)
             ->assertSee('data-v2-mbar', false)
-            ->assertSee('href="http://localhost/en#rides" data-v2-mbar-book', false)
+            ->assertSee('href="http://localhost/en#dates" data-v2-mbar-book', false)
             ->assertSee('href="https://wa.me/66000000000" rel="noopener noreferrer"><svg', false);
 
         $off = [...WebsiteTheme::DEFAULTS, 'animReveal' => 'off', 'animTilt' => 'off', 'animHero' => 'off', 'animMobileBar' => 'off'];

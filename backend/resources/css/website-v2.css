@@ -499,6 +499,70 @@ body.design-v2::before {
     margin-top: 32px;
 }
 
+/* dates first: pick dates, then see the free vehicles */
+.v2-dates {
+    position: relative;
+    z-index: 2;
+    margin-top: -150px;
+    scroll-margin-top: 96px;
+    padding-bottom: 40px;
+}
+/* About normally tucks under the hero; after the dates card it starts below it. */
+.v2-dates + .v2-about {
+    margin-top: 0;
+}
+body.source-page .v2-home .v2-dates-card {
+    display: block;
+    max-width: 760px;
+    margin: 0;
+    padding: 24px;
+    border: 1px solid color-mix(in srgb, var(--tp-text) 18%, transparent);
+    border-radius: 22px;
+    /* No backdrop-filter: it would trap the fixed calendar popover inside the card. */
+    background: color-mix(in srgb, var(--tp-bg) 90%, transparent);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+.v2-dates-title {
+    margin: 0 0 14px;
+    font: 800 22px/1.2 var(--tp-sans);
+    color: var(--tp-text);
+}
+body.source-page .v2-home .v2-dates-card .date-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+.v2-dates-btns {
+    margin-top: 16px;
+}
+/* Dates chosen: the next step glows once. */
+.v2-dates-card.is-ready .v2-btn--primary {
+    animation: v2-dates-ready 1.2s ease 2;
+}
+@keyframes v2-dates-ready {
+    50% {
+        box-shadow: 0 0 0 8px
+            color-mix(in srgb, var(--tp-orange) 35%, transparent);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .v2-dates-card.is-ready .v2-btn--primary {
+        animation: none;
+    }
+}
+@media (max-width: 760px) {
+    .v2-dates {
+        margin-top: 0;
+        padding-top: 8px;
+    }
+    body.source-page .v2-home .v2-dates-card {
+        padding: 18px;
+    }
+    .v2-dates-btns .v2-btn {
+        flex: 1 1 100%;
+    }
+}
+
 /* about us */
 .v2-about {
     position: relative;
