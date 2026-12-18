@@ -490,3 +490,50 @@
         transition: none;
     }
 }
+
+/* Dates first on phones: the dates form is always open at the top; brand, year,
+   colour and price stay in the collapsible "More filters" inside it. */
+@media (max-width: 720px) {
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-row {
+        display: block;
+        margin-bottom: 28px;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-trigger,
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-reset {
+        display: none;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-shell
+        > .catalog-mobile-filter-content {
+        width: 100%;
+        max-height: none;
+        opacity: 1;
+    }
+    body.source-page:is(
+            [data-source-page='cars'],
+            [data-source-page='scooters']
+        )
+        .catalog-mobile-filter-content
+        .catalog-search-panel {
+        margin: 0;
+        padding: 16px;
+        border: 1px solid rgba(255, 106, 19, 0.55);
+        border-radius: 14px;
+        background: #0d1117;
+    }
+}

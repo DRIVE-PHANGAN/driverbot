@@ -34,7 +34,7 @@
     $images = app(\App\Domain\Website\WebsiteImages::class);
     $footerSlot = $images->footerSlot(View::hasSection('v2-footer-page') ? trim(View::getSection('v2-footer-page')) : ($sourcePage !== '' ? $sourcePage : 'other'));
     // Phone booking bar: a vehicle page books on the page itself, other pages lead to the ride choice on the home page.
-    $barBookUrl = View::hasSection('v2-book-url') ? trim(View::getSection('v2-book-url')) : $navigation['home'].'#rides';
+    $barBookUrl = View::hasSection('v2-book-url') ? trim(View::getSection('v2-book-url')) : $navigation['home'].'#dates';
     $barTelegram = $website['contacts']['telegram'] ?? null;
     $barWhatsapp = $website['contacts']['whatsapp'] ?? null;
 @endphp

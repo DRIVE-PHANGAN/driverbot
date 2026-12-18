@@ -27,6 +27,20 @@
         </div>
     </section>
 
+    {{-- Dates first: the visitor picks dates, then sees only the vehicles free on them. --}}
+    <section class="v2-dates" id="dates" aria-labelledby="v2-dates-title"><div class="v2-wrap">
+        <form class="v2-dates-card filter-panel catalog-search-panel" action="{{ $navigation['scooters'] }}" method="get" data-home-dates>
+            <h2 class="v2-dates-title" id="v2-dates-title">{{ $v('dates_title') }}</h2>
+            @include('website.partials.dates', ['dateId' => 'home', 'datesRequired' => true])
+            <input type="hidden" name="only_available" value="1">
+            <div class="v2-btns v2-dates-btns">
+                <button class="v2-btn v2-btn--primary" type="submit"><span>{{ $v('dates_scooters') }}</span>{!! $arrow !!}</button>
+                <button class="v2-btn v2-btn--ghost" type="submit" formaction="{{ $navigation['cars'] }}"><span>{{ $v('dates_cars') }}</span>{!! $arrow !!}</button>
+            </div>
+        </form>
+        @include('website.partials.client-messages')
+    </div></section>
+
     <section class="v2-about"><div class="v2-wrap">
         <div class="v2-about-card">
             <div class="v2-about-head">

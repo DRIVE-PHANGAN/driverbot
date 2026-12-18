@@ -107,6 +107,10 @@ class WebsiteController extends Controller
             throw ValidationException::withMessages(['price_max' => __('website.validation.invalid', [], $locale)]);
         }
         $checked = ! empty($filters['starts_on']) && ! empty($filters['ends_on']);
+        // Chosen dates show only free vehicles unless the visitor unticks the box (the form then sends only_available=0).
+        if ($checked && ! $request->has('only_available')) {
+            $filters['only_available'] = true;
+        }
         if ($priceActive && ! $checked) {
             throw ValidationException::withMessages(['starts_on' => __('website.validation.dates', [], $locale)]);
         }

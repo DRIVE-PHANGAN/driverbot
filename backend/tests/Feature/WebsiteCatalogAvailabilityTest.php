@@ -55,11 +55,14 @@ class WebsiteCatalogAvailabilityTest extends TestCase
         }
     }
 
-    public function test_selected_dates_describe_busy_cards_by_default_and_only_available_is_explicit(): void
+    public function test_selected_dates_show_only_free_vehicles_unless_the_visitor_unticks_it(): void
     {
         $this->block('2026-11-12', '2026-11-14');
         $free = $this->vehicle('Free scooter', ['brand' => 'Honda']);
         $this->get('/en/scooters?'.$this->period)->assertOk()
+            ->assertViewHas('vehicles', fn ($vehicles): bool => $vehicles->total() === 1 && $vehicles->items()[0]['id'] === $free->id)
+            ->assertViewHas('filters', fn (array $filters): bool => $filters['only_available'] === true);
+        $this->get('/en/scooters?'.$this->period.'&only_available=0')->assertOk()
             ->assertViewHas('availabilitySummary', ['checked' => true, 'total' => 2, 'available' => 1, 'unavailable' => 1])
             ->assertViewHas('vehicles', function ($vehicles) use ($free): bool {
                 $cards = collect($vehicles->items())->keyBy('id');

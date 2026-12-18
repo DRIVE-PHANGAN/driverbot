@@ -51,7 +51,8 @@ class WebsiteMobileCatalogTest extends TestCase
         }
         $shell = $xpath->query('//details[contains(@class,"catalog-mobile-filter-shell")]')->item(0);
         $this->assertTrue($shell->hasAttribute('open'), 'SSR/no-JS filters remain directly operable.');
-        $this->assertTrue($shell->hasAttribute('data-catalog-advanced'), 'The existing handler collapses only an untouched mobile form.');
+        $this->assertFalse($shell->hasAttribute('data-catalog-advanced'), 'Dates stay visible on phones; only More filters collapses.');
+        $this->assertTrue($xpath->query('//details[contains(@class,"catalog-advanced")]')->item(0)->hasAttribute('data-catalog-advanced'));
         Http::assertNothingSent();
     }
 

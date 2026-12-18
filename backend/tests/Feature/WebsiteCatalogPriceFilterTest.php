@@ -83,11 +83,11 @@ class WebsiteCatalogPriceFilterTest extends TestCase
         VehicleOccupancy::query()->create(['vehicle_id' => $busy->id, 'type' => 'maintenance',
             'starts_on' => '2026-11-13', 'ends_on' => '2026-11-15', 'blocks_availability' => true,
             'label' => 'PRIVATE-REASON', 'metadata' => ['contact' => 'PRIVATE-CONTACT']]);
-        $this->get('/en/scooters?'.$this->period)->assertOk()
+        $this->get('/en/scooters?'.$this->period.'&only_available=0')->assertOk()
             ->assertViewHas('priceFilter', ['enabled' => true, 'active' => false, 'currency' => 'THB', 'range_min' => '300.00', 'range_max' => '500.00', 'minimum_days' => 3])
             ->assertViewHas('availabilitySummary', ['checked' => true, 'total' => 3, 'available' => 2, 'unavailable' => 1])
             ->assertViewHas('vehicles', fn ($vehicles): bool => $vehicles->total() === 3);
-        $this->get('/en/scooters?'.$this->period.'&price_max=300')->assertOk()
+        $this->get('/en/scooters?'.$this->period.'&only_available=0'.'&price_max=300')->assertOk()
             ->assertViewHas('filters.price_max', '300.00')
             ->assertViewHas('priceFilter.range_max', '500.00')
             ->assertViewHas('availabilitySummary', ['checked' => true, 'total' => 1, 'available' => 0, 'unavailable' => 1])
@@ -102,13 +102,13 @@ class WebsiteCatalogPriceFilterTest extends TestCase
 
                 return $vehicles->total() === 1;
             });
-        $this->get('/en/scooters?'.$this->period.'&price_max=300&only_available=1')->assertOk()
+        $this->get('/en/scooters?'.$this->period.'&only_available=0'.'&price_max=300&only_available=1')->assertOk()
             ->assertViewHas('priceFilter.range_min', '500.00')->assertViewHas('priceFilter.range_max', '500.00')
             ->assertViewHas('availabilitySummary', ['checked' => true, 'total' => 1, 'available' => 0, 'unavailable' => 1])
             ->assertViewHas('vehicles', fn ($vehicles): bool => $vehicles->total() === 0);
-        $this->get('/en/scooters?'.$this->period.'&price_min=0&price_max=0')->assertOk()
+        $this->get('/en/scooters?'.$this->period.'&only_available=0'.'&price_min=0&price_max=0')->assertOk()
             ->assertViewHas('vehicles', fn ($vehicles): bool => $vehicles->total() === 0);
-        $this->get('/en/scooters?'.$this->period.'&price_min=500')->assertOk()
+        $this->get('/en/scooters?'.$this->period.'&only_available=0'.'&price_min=500')->assertOk()
             ->assertViewHas('vehicles', fn ($vehicles): bool => $vehicles->total() === 1 && $vehicles->items()[0]['id'] === $free->id);
         $this->assertNotSame($busy->id, $missing->id);
     }
