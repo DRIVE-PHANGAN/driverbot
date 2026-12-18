@@ -1,6 +1,6 @@
 <section class="calendar-panel" data-availability-calendar @if(!empty($availabilityUrl)) data-endpoint="{{ $availabilityUrl }}" @else data-neutral="true" @endif data-minimum-rental-days="{{ max(1, (int) ($vehicle['minimum_days'] ?? $website['minimum_rental_days'] ?? \App\Domain\Bookings\Services\CustomerRentalPolicy::DEFAULT_MINIMUM_DAYS)) }}" aria-labelledby="{{ $calendarLabelledBy ?? (($calendarId ?? 'calendar').'-heading') }}">
-    @if($calendarShowHeading ?? true)<h2 id="{{ $calendarId ?? 'calendar' }}-heading">{{ $t('calendar') }}</h2>@endif
-    <p class="field-help calendar-context">{{ $t(empty($availabilityUrl) ? 'calendar_neutral_hint' : 'calendar_hint') }}</p>
+    @if($calendarShowHeading ?? true)<h2 id="{{ $calendarId ?? 'calendar' }}-heading">{{ $t($calendarTitleKey ?? 'calendar') }}</h2>@endif
+    <p class="field-help calendar-context">{{ $t($calendarHintKey ?? (empty($availabilityUrl) ? 'calendar_neutral_hint' : 'calendar_hint')) }}</p>
     <div data-calendar-controls class="calendar-controls" hidden><button class="button button-outline" type="button" data-calendar-prev aria-label="{{ $t('previous_month') }}">‹</button><strong data-calendar-month></strong><button class="button button-outline" type="button" data-calendar-next aria-label="{{ $t('next_month') }}">›</button></div>
     <p class="field-help" data-calendar-message role="status" aria-live="polite">{{ $t('calendar_error') }}</p><div data-calendar-grid class="calendar-grid" role="group" aria-label="{{ $t('calendar') }}"></div>
     <button type="button" class="button button-outline calendar-retry" data-calendar-retry hidden>{{ $t('retry_calendar') }}</button>

@@ -535,6 +535,21 @@ body.source-page .v2-home .v2-dates-card .date-fields {
 .v2-dates-btns {
     margin-top: 16px;
 }
+/* Dates chosen: the next step glows once. */
+.v2-dates-card.is-ready .v2-btn--primary {
+    animation: v2-dates-ready 1.2s ease 2;
+}
+@keyframes v2-dates-ready {
+    50% {
+        box-shadow: 0 0 0 8px
+            color-mix(in srgb, var(--tp-orange) 35%, transparent);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .v2-dates-card.is-ready .v2-btn--primary {
+        animation: none;
+    }
+}
 @media (max-width: 760px) {
     .v2-dates {
         margin-top: 0;
