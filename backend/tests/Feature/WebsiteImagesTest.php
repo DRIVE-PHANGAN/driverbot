@@ -184,6 +184,31 @@ class WebsiteImagesTest extends TestCase
             ->assertDontSee('/website/images/v2/brand-logo-2x.webp', false);
     }
 
+    public function test_owner_sets_the_link_preview_picture_that_messengers_show(): void
+    {
+        $this->get('/en')->assertOk()
+            ->assertSee('<meta property="og:image" content="http://localhost/website/images/v2/share-preview.webp">', false);
+
+        $this->actingAs($this->owner)
+            ->post(route('website-design.images.store', ['slot' => 'share']), ['image' => $this->photo(), 'focus_x' => 50, 'focus_y' => 40])
+            ->assertRedirect(route('website-design.edit'))->assertSessionHasNoErrors();
+        $stored = $this->slots()['share'];
+        $info = getimagesizefromstring((string) Storage::disk('private')->get('website-design/'.$stored['id'].'/detail.webp'));
+        $this->assertNotFalse($info);
+        $this->assertSame([1200, 630], [$info[0], $info[1]]);
+
+        auth()->logout();
+        $url = route('website.media', ['asset' => $stored['id'], 'variant' => 'detail', 'sha256' => $stored['variants']['detail']['sha256']]);
+        foreach (['/en', '/ru/scooters'] as $page) {
+            $this->get($page)->assertOk()->assertSee('<meta property="og:image" content="'.$url.'">', false);
+        }
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/webp');
+
+        $this->actingAs($this->owner)->delete(route('website-design.images.destroy', ['slot' => 'share']))->assertRedirect(route('website-design.edit'));
+        auth()->logout();
+        $this->get('/en')->assertOk()->assertSee('content="http://localhost/website/images/v2/share-preview.webp"', false);
+    }
+
     public function test_back_to_default_restores_the_built_in_file_and_removes_the_upload(): void
     {
         $this->actingAs($this->owner)->post(route('website-design.images.store', ['slot' => 'hero']), ['image' => $this->photo()]);

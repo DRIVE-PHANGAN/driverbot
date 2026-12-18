@@ -131,6 +131,7 @@ export const SLOT_LABELS: Record<string, [string, string]> = {
     maskScooters: ['Circle: scooters glow', 'Круг: подсветка скутеров'],
     maskCars: ['Circle: cars glow', 'Круг: подсветка авто'],
     logo: ['Logo', 'Логотип'],
+    share: ['Link preview picture', 'Картинка для превью ссылки'],
 };
 
 export const SLOT_HINTS: Record<string, [string, string]> = {
@@ -169,6 +170,10 @@ export const SLOT_HINTS: Record<string, [string, string]> = {
     logo: [
         'Wide PNG with a transparent background, in the header and footer.',
         'Горизонтальный PNG с прозрачным фоном: в шапке и подвале сайта.',
+    ],
+    share: [
+        'Shown in WhatsApp, Telegram and other apps when someone sends a link to the site. 1200×630. Vehicle pages with their own cover use the cover. Apps keep an old preview for a while.',
+        'Показывается в WhatsApp, Telegram и других приложениях, когда кто-то отправляет ссылку на сайт. Размер 1200×630. У страниц байков со своей обложкой в превью идёт обложка. Мессенджеры какое-то время могут показывать старое превью.',
     ],
 };
 
