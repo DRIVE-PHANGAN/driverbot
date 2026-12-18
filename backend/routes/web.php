@@ -145,6 +145,7 @@ Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::c
     Route::patch('bookings/{booking}/dates', [BookingDatesController::class, 'update'])->name('bookings.dates.update');
     Route::get('bookings/{booking}/vehicle-options', [BookingVehicleController::class, 'options'])->name('bookings.vehicle-options');
     Route::patch('bookings/{booking}/vehicle', [BookingVehicleController::class, 'update'])->name('bookings.vehicle.update');
+    Route::post('bookings/{booking}/reoffer', [BookingVehicleController::class, 'reoffer'])->name('bookings.reoffer');
     Route::patch('bookings/{booking}/admin-note', [BookingAdminNoteController::class, 'update'])->name('bookings.admin-note.update');
     Route::post('bookings/{booking}/price-recalculations', [BookingPriceRecalculationController::class, 'store'])->name('bookings.price-recalculations.store');
     Route::post('bookings/{booking}/price-overrides', [BookingPriceOverrideController::class, 'store'])->name('bookings.price-overrides.store');
