@@ -7,6 +7,13 @@ import {
     readDisplayPreference,
     saveDisplayPreference,
 } from '@/lib/displayPreferences';
+import {
+    FINANCE_THEMES,
+    readFinanceTheme,
+    saveFinanceTheme,
+} from '@/lib/financeThemes';
+import type { FinanceThemeKey } from '@/lib/financeThemes';
+import './financeThemes.css';
 
 defineProps<{ title: string }>();
 
@@ -24,6 +31,16 @@ const tabs = [
     },
 ] as const;
 const currentUrl = computed(() => page.url);
+
+// ---- Look: built-in presets on top of the default warm scheme.
+const theme = ref<FinanceThemeKey>('classic');
+// Personal colours belong to the default look; a preset brings its own palette.
+const usesPersonalPalette = computed(() => theme.value === 'classic');
+
+function chooseTheme(key: FinanceThemeKey): void {
+    theme.value = key;
+    saveFinanceTheme(key);
+}
 
 // ---- Colours: a personal display preference saved in the administrator's account.
 const PALETTE_KEY = 'finance_palette';
@@ -117,6 +134,7 @@ function applyPalette(saved: unknown): void {
 }
 
 onMounted(() => {
+    theme.value = readFinanceTheme();
     readSchemeColors();
 
     applyPalette(readDisplayPreference(PALETTE_KEY));
@@ -128,7 +146,12 @@ watch(palette, (value) => saveDisplayPreference(PALETTE_KEY, value), {
 </script>
 
 <template>
-    <div ref="root" class="finance-page" :style="paletteStyle">
+    <div
+        ref="root"
+        class="finance-page"
+        :data-fin-theme="theme"
+        :style="usesPersonalPalette ? paletteStyle : undefined"
+    >
         <header class="fin-header">
             <div>
                 <p class="fin-eyebrow">{{ t('Private owner area') }}</p>
@@ -137,21 +160,50 @@ watch(palette, (value) => saveDisplayPreference(PALETTE_KEY, value), {
             <slot name="actions" />
         </header>
 
-        <nav class="fin-tabs" :aria-label="t('Finance')" data-finance-tabs>
-            <Link
-                v-for="tab in tabs"
-                :key="tab.href"
-                :href="tab.href"
-                :aria-current="tab.match.test(currentUrl) ? 'page' : undefined"
-                preserve-scroll
+        <div class="fin-tabbar">
+            <nav class="fin-tabs" :aria-label="t('Finance')" data-finance-tabs>
+                <Link
+                    v-for="tab in tabs"
+                    :key="tab.href"
+                    :href="tab.href"
+                    :aria-current="
+                        tab.match.test(currentUrl) ? 'page' : undefined
+                    "
+                    preserve-scroll
+                >
+                    {{ t(tab.label) }}
+                </Link>
+            </nav>
+
+            <div
+                class="fin-theme-switch"
+                role="radiogroup"
+                :aria-label="t('Look')"
+                data-finance-theme-switch
             >
-                {{ t(tab.label) }}
-            </Link>
-        </nav>
+                <span class="fin-theme-label">{{ t('Look') }}</span>
+                <button
+                    v-for="option in FINANCE_THEMES"
+                    :key="option.key"
+                    type="button"
+                    role="radio"
+                    :aria-checked="theme === option.key"
+                    :data-finance-theme="option.key"
+                    @click="chooseTheme(option.key)"
+                >
+                    <i :style="{ background: option.swatch }" />
+                    {{ t(option.label) }}
+                </button>
+            </div>
+        </div>
 
         <slot />
 
-        <details class="fin-card fin-palette" data-finance-palette>
+        <details
+            v-if="usesPersonalPalette"
+            class="fin-card fin-palette"
+            data-finance-palette
+        >
             <summary>{{ t('Dashboard colours') }}</summary>
             <p class="fin-note">{{ t('Saved in your account.') }}</p>
             <div class="fin-palette-grid">
@@ -233,6 +285,59 @@ watch(palette, (value) => saveDisplayPreference(PALETTE_KEY, value), {
     font-size: 12px;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+}
+.finance-page .fin-tabbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    border-bottom: 1px solid var(--fin-line);
+    padding-bottom: 8px;
+}
+.finance-page .fin-tabbar .fin-tabs {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+.finance-page .fin-theme-switch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    border: 1px solid var(--fin-line);
+    border-radius: 999px;
+    background: var(--fin-card);
+    padding: 3px;
+}
+.finance-page .fin-theme-label {
+    padding: 0 8px;
+    color: var(--fin-muted);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.finance-page .fin-theme-switch button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 999px;
+    padding: 4px 11px;
+    color: var(--fin-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+.finance-page .fin-theme-switch button:hover {
+    color: var(--fin-text);
+}
+.finance-page .fin-theme-switch button[aria-checked='true'] {
+    background: var(--fin-accent);
+    color: #fff;
+}
+.finance-page .fin-theme-switch i {
+    width: 10px;
+    height: 10px;
+    border: 1px solid rgb(255 255 255 / 0.5);
+    border-radius: 50%;
 }
 .finance-page .fin-tabs {
     display: flex;
@@ -434,6 +539,54 @@ watch(palette, (value) => saveDisplayPreference(PALETTE_KEY, value), {
 .finance-page .fin-form input:focus {
     border-color: var(--fin-accent);
     outline: none;
+}
+/* Widget colours of the default look; presets set their own. */
+.finance-page {
+    --fin-series-1: var(--fin-accent);
+    --fin-series-2: var(--fin-warm);
+    --fin-series-3: var(--fin-income);
+    --fin-series-4: #8b5a2b;
+    --fin-series-5: var(--fin-muted);
+}
+.finance-page .fin-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.finance-page .fin-chip[data-trend='up'] {
+    background: color-mix(in srgb, var(--fin-income) 16%, transparent);
+    color: var(--fin-income);
+}
+.finance-page .fin-chip[data-trend='down'] {
+    background: color-mix(in srgb, var(--fin-expense) 16%, transparent);
+    color: var(--fin-expense);
+}
+.finance-page .fin-chip[data-trend='flat'] {
+    background: color-mix(in srgb, var(--fin-text) 9%, transparent);
+    color: var(--fin-text);
+}
+.finance-page .fin-pills {
+    display: inline-flex;
+    gap: 2px;
+    border: 1px solid var(--fin-line);
+    border-radius: 999px;
+    padding: 3px;
+}
+.finance-page .fin-pills button {
+    border-radius: 999px;
+    padding: 4px 12px;
+    color: var(--fin-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+.finance-page .fin-pills button[aria-checked='true'] {
+    background: var(--fin-accent);
+    color: #fff;
 }
 .finance-page .fin-error {
     color: var(--fin-expense);

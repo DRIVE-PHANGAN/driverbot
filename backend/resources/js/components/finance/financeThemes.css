@@ -1,0 +1,692 @@
+/*
+ * Finance looks (presets). The default warm look lives in FinanceLayout.vue and is untouched.
+ * A preset is chosen with data-fin-theme on .finance-page and consists of:
+ *   1. colour variables  (--fin-bg … --fin-warm, the same names the default look uses);
+ *   2. surface variables (page, card, button, pill, chart) listed in the block below;
+ *   3. the shared preset rules further down, which read only these variables.
+ * A new preset or a manual tweak only has to change variables.
+ */
+
+/* ---------- 1. Preset values ---------- */
+
+/* Blue: deep navy, neon blue and violet, glass cards with a glowing top edge. */
+html .finance-page[data-fin-theme='neon'] {
+    --fin-bg: #070b1f;
+    --fin-card: #0d1330;
+    --fin-text: #f5f7ff;
+    --fin-muted: #8a93bd;
+    --fin-line: rgb(120 140 255 / 0.14);
+    --fin-accent: #3d5cff;
+    --fin-accent-2: #8b5cf6;
+    --fin-income: #3ee07f;
+    --fin-expense: #ff5470;
+    --fin-warm: #8b5cf6;
+
+    --fin-font: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --fin-radius: 18px;
+    --fin-heading-weight: 600;
+    --fin-figure-weight: 700;
+    --fin-page-surface:
+        radial-gradient(
+            900px 420px at 55% -120px,
+            rgb(61 92 255 / 0.28),
+            transparent 70%
+        ),
+        radial-gradient(
+            700px 500px at 100% 100%,
+            rgb(139 92 246 / 0.16),
+            transparent 70%
+        ),
+        linear-gradient(180deg, #080d26 0%, #05081a 100%);
+    --fin-card-surface: linear-gradient(
+        180deg,
+        rgb(30 40 100 / 0.55) 0%,
+        rgb(12 17 45 / 0.75) 100%
+    );
+    --fin-card-border: rgb(110 130 255 / 0.22);
+    --fin-card-shadow:
+        0 20px 50px -20px rgb(0 0 0 / 0.7),
+        inset 0 1px 0 rgb(255 255 255 / 0.05);
+    --fin-card-edge: linear-gradient(
+        90deg,
+        transparent,
+        rgb(90 120 255 / 0.95),
+        transparent
+    );
+    --fin-card-blur: 14px;
+    --fin-button-surface: rgb(20 28 70 / 0.7);
+    --fin-button-border: rgb(110 130 255 / 0.25);
+    --fin-button-text: #dfe4ff;
+    --fin-primary-surface: linear-gradient(135deg, #3d5cff, #6a4dff);
+    --fin-primary-text: #ffffff;
+    --fin-primary-shadow: 0 8px 24px -6px rgb(61 92 255 / 0.7);
+    --fin-active-surface: linear-gradient(
+        90deg,
+        rgb(61 92 255 / 0.85),
+        rgb(61 92 255 / 0.25)
+    );
+    --fin-active-border: rgb(120 145 255 / 0.6);
+    --fin-active-text: #ffffff;
+    --fin-track: rgb(120 140 255 / 0.12);
+    --fin-glow: 0 0 14px;
+    --fin-chip-alpha: 16%;
+    --fin-bar-idle: linear-gradient(
+        180deg,
+        rgb(80 95 170 / 0.38),
+        rgb(40 50 110 / 0.18)
+    );
+    --fin-bar-hot: linear-gradient(180deg, #5b7bff, #2b3fd6);
+    --fin-head-text: #c9d1ff;
+    /* Widgets */
+    --fin-chart-line: #5b7bff;
+    --fin-chart-area-opacity: 0.45;
+    --fin-line-glow: drop-shadow(0 0 6px rgb(91 123 255 / 0.75));
+    --fin-dial-on: #3d5cff;
+    --fin-series-1: #3d5cff;
+    --fin-series-2: #8b5cf6;
+    --fin-series-3: #22c3ff;
+    --fin-series-4: #3ee07f;
+    --fin-series-5: #5a6390;
+}
+
+/* Black: graphite, hairline grid, white action button, segmented progress, amber accent. */
+html .finance-page[data-fin-theme='graphite'] {
+    --fin-bg: #0a0a0b;
+    --fin-card: #111113;
+    --fin-text: #ededed;
+    --fin-muted: #7c7c80;
+    --fin-line: rgb(255 255 255 / 0.08);
+    --fin-accent: #f0a04b;
+    --fin-accent-2: #ffffff;
+    --fin-income: #6fd39a;
+    --fin-expense: #ef6b5b;
+    --fin-warm: #8e8e94;
+
+    --fin-font: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --fin-radius: 4px;
+    --fin-heading-weight: 400;
+    --fin-figure-weight: 300;
+    --fin-page-surface:
+        linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px) 0 0 /
+            100% 120px,
+        linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px)
+            0 0 / 120px 100%,
+        radial-gradient(
+            800px 400px at 20% -100px,
+            rgb(255 255 255 / 0.05),
+            transparent 70%
+        ),
+        #0a0a0b;
+    --fin-card-surface: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 0.025),
+        rgb(255 255 255 / 0.01)
+    );
+    --fin-card-border: rgb(255 255 255 / 0.08);
+    --fin-card-shadow: none;
+    --fin-card-edge: transparent;
+    --fin-card-blur: 0px;
+    --fin-button-surface: rgb(255 255 255 / 0.03);
+    --fin-button-border: rgb(255 255 255 / 0.14);
+    --fin-button-text: #d6d6d6;
+    --fin-primary-surface: #f2f2f2;
+    --fin-primary-text: #0a0a0b;
+    --fin-primary-shadow: none;
+    --fin-active-surface: rgb(255 255 255 / 0.07);
+    --fin-active-border: rgb(255 255 255 / 0.18);
+    --fin-active-text: #ffffff;
+    --fin-track: rgb(255 255 255 / 0.07);
+    --fin-glow: 0 0 0;
+    --fin-chip-alpha: 0%;
+    --fin-bar-idle: repeating-linear-gradient(
+        0deg,
+        rgb(255 255 255 / 0.16) 0 6px,
+        transparent 6px 9px
+    );
+    --fin-bar-hot: repeating-linear-gradient(
+        0deg,
+        #f0a04b 0 6px,
+        transparent 6px 9px
+    );
+    --fin-head-text: #9a9a9e;
+    /* Widgets */
+    --fin-chart-line: #f2f2f2;
+    --fin-chart-area-opacity: 0.12;
+    --fin-line-glow: none;
+    --fin-dial-on: #f0a04b;
+    --fin-series-1: #f0a04b;
+    --fin-series-2: #f2f2f2;
+    --fin-series-3: #9a9a9e;
+    --fin-series-4: #5c5c61;
+    --fin-series-5: #2f2f33;
+}
+
+/* Silver: blue-grey steel, light falling from the top, soft glass pills, light-blue button. */
+html .finance-page[data-fin-theme='silver'] {
+    --fin-bg: #1b2030;
+    --fin-card: #222839;
+    --fin-text: #f3f5fa;
+    --fin-muted: #9aa3b8;
+    --fin-line: rgb(200 210 235 / 0.12);
+    --fin-accent: #5b8cff;
+    --fin-accent-2: #c9d3e6;
+    --fin-income: #7fe0b0;
+    --fin-expense: #ff8b8b;
+    --fin-warm: #b8c4dc;
+
+    --fin-font: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --fin-radius: 22px;
+    --fin-heading-weight: 500;
+    --fin-figure-weight: 400;
+    --fin-page-surface:
+        radial-gradient(
+            1000px 520px at 60% -220px,
+            rgb(225 232 248 / 0.5),
+            rgb(150 165 200 / 0.16) 45%,
+            transparent 75%
+        ),
+        linear-gradient(180deg, #2a3144 0%, #1a1f2e 45%, #151925 100%);
+    --fin-card-surface: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 0.07) 0%,
+        rgb(255 255 255 / 0.02) 40%,
+        rgb(10 14 24 / 0.25) 100%
+    );
+    --fin-card-border: rgb(220 228 245 / 0.16);
+    --fin-card-shadow:
+        0 18px 40px -18px rgb(0 0 0 / 0.65),
+        inset 0 1px 0 rgb(255 255 255 / 0.14);
+    --fin-card-edge: linear-gradient(
+        90deg,
+        transparent,
+        rgb(255 255 255 / 0.55),
+        transparent
+    );
+    --fin-card-blur: 18px;
+    --fin-button-surface: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 0.1),
+        rgb(255 255 255 / 0.03)
+    );
+    --fin-button-border: rgb(220 228 245 / 0.18);
+    --fin-button-text: #e8ecf5;
+    --fin-primary-surface: linear-gradient(180deg, #74a0ff, #4f7ff5);
+    --fin-primary-text: #0d1424;
+    --fin-primary-shadow: 0 10px 26px -10px rgb(91 140 255 / 0.8);
+    --fin-active-surface: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 0.2),
+        rgb(255 255 255 / 0.07)
+    );
+    --fin-active-border: rgb(255 255 255 / 0.28);
+    --fin-active-text: #ffffff;
+    --fin-track: rgb(220 228 245 / 0.1);
+    --fin-glow: 0 0 10px;
+    --fin-chip-alpha: 12%;
+    --fin-bar-idle: linear-gradient(
+        180deg,
+        rgb(200 210 235 / 0.4),
+        rgb(200 210 235 / 0.08)
+    );
+    --fin-bar-hot: linear-gradient(180deg, #9cbcff, #5b8cff);
+    --fin-head-text: #c9d1e3;
+    /* Widgets */
+    --fin-chart-line: #7fa6ff;
+    --fin-chart-area-opacity: 0.3;
+    --fin-line-glow: drop-shadow(0 0 4px rgb(127 166 255 / 0.5));
+    --fin-dial-on: #9cbcff;
+    --fin-series-1: #5b8cff;
+    --fin-series-2: #dfe5f1;
+    --fin-series-3: #8fa2c4;
+    --fin-series-4: #7fe0b0;
+    --fin-series-5: #4b5570;
+}
+
+/* ---------- 2. Shared preset rules (variables only) ---------- */
+
+.finance-page[data-fin-theme]:not([data-fin-theme='classic']) {
+    /* Admin form controls inside the page (date fields, selects, buttons) follow the preset. */
+    --background: var(--fin-bg);
+    --foreground: var(--fin-text);
+    --card: var(--fin-card);
+    --popover: var(--fin-card);
+    --popover-foreground: var(--fin-text);
+    --primary: var(--fin-accent);
+    --primary-foreground: #ffffff;
+    --muted: var(--fin-card);
+    --muted-foreground: var(--fin-muted);
+    --accent: rgb(255 255 255 / 0.06);
+    --accent-foreground: var(--fin-text);
+    --border: var(--fin-card-border);
+    --input: var(--fin-button-border);
+    --ring: var(--fin-accent);
+
+    color-scheme: dark;
+    background: var(--fin-page-surface);
+    font-family: var(--fin-font);
+    gap: 18px;
+    padding: 24px;
+}
+
+:is(
+        .finance-page[data-fin-theme='neon'],
+        .finance-page[data-fin-theme='graphite'],
+        .finance-page[data-fin-theme='silver']
+    ) {
+    & .fin-header h1 {
+        font-size: 30px;
+        font-weight: var(--fin-heading-weight);
+        letter-spacing: -0.01em;
+    }
+
+    & .fin-eyebrow {
+        font-size: 11px;
+        letter-spacing: 0.14em;
+    }
+
+    /* Cards */
+    & .fin-card {
+        position: relative;
+        isolation: isolate;
+        border-color: var(--fin-card-border);
+        border-radius: var(--fin-radius);
+        background: var(--fin-card-surface);
+        box-shadow: var(--fin-card-shadow);
+        padding: 20px;
+        backdrop-filter: blur(var(--fin-card-blur));
+    }
+    & .fin-card::before {
+        position: absolute;
+        top: -1px;
+        right: 12%;
+        left: 12%;
+        height: 1px;
+        background: var(--fin-card-edge);
+        content: '';
+        pointer-events: none;
+    }
+    & .fin-card h2 {
+        font-size: 15px;
+        font-weight: var(--fin-heading-weight);
+    }
+
+    /* Buttons and pills */
+    & .fin-button,
+    & .fin-presets button {
+        border-color: var(--fin-button-border);
+        background: var(--fin-button-surface);
+        color: var(--fin-button-text);
+        transition:
+            border-color 160ms ease,
+            background 160ms ease;
+    }
+    & .fin-button:hover:not(:disabled),
+    & .fin-presets button:hover {
+        border-color: var(--fin-active-border);
+        color: var(--fin-active-text);
+    }
+    & .fin-filters [type='submit'] {
+        border: 0;
+        background: var(--fin-primary-surface);
+        box-shadow: var(--fin-primary-shadow);
+        color: var(--fin-primary-text);
+    }
+    & .fin-tabbar {
+        border-bottom-color: var(--fin-line);
+    }
+    & .fin-tabs a[aria-current='page'],
+    & .fin-theme-switch button[aria-checked='true'] {
+        border-color: var(--fin-active-border);
+        background: var(--fin-active-surface);
+        color: var(--fin-active-text);
+    }
+    & .fin-theme-switch,
+    & .fin-pills {
+        border-color: var(--fin-button-border);
+        background: var(--fin-button-surface);
+    }
+    & .fin-pills button[aria-checked='true'] {
+        background: var(--fin-active-surface);
+        box-shadow: inset 0 0 0 1px var(--fin-active-border);
+        color: var(--fin-active-text);
+    }
+    & .fin-trend-tip {
+        border-color: var(--fin-active-border);
+    }
+
+    /* Charts */
+    & .fin-bar {
+        background: var(--fin-track);
+    }
+    & .fin-bar i {
+        box-shadow: var(--fin-glow) currentColor;
+    }
+    & .fin-bg-income {
+        color: var(--fin-income);
+    }
+    & .fin-bg-accent {
+        color: var(--fin-accent);
+    }
+    & .fin-bg-warm {
+        color: var(--fin-warm);
+    }
+    & .fin-gauge-track {
+        stroke: var(--fin-track);
+    }
+    & .fin-gauge strong {
+        font-size: 26px;
+        font-weight: var(--fin-figure-weight);
+    }
+    & .fin-flow-row strong,
+    & .fin-donut strong {
+        font-weight: var(--fin-figure-weight);
+    }
+    & .fin-flow-total strong {
+        font-size: 26px;
+    }
+    & .fin-donut > div {
+        background: var(--fin-bg);
+    }
+    & .fin-months i {
+        border-radius: 8px 8px 3px 3px;
+        background: var(--fin-bar-idle);
+    }
+    & .fin-months i[data-season='high'] {
+        background: var(--fin-bar-hot);
+        box-shadow: var(--fin-glow) color-mix(in srgb, var(--fin-accent) 70%, transparent);
+    }
+    & .fin-months i[data-season='middle'] {
+        background: linear-gradient(
+            180deg,
+            color-mix(in srgb, var(--fin-warm) 90%, transparent),
+            color-mix(in srgb, var(--fin-warm) 25%, transparent)
+        );
+    }
+    & .fin-legend i[data-season='high'] {
+        background: var(--fin-accent);
+    }
+    & .fin-legend i[data-season='low'] {
+        background: var(--fin-muted);
+    }
+
+    /* Tables */
+    & .fin-head {
+        color: var(--fin-muted);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+    & .fin-row {
+        border-bottom-color: var(--fin-line);
+    }
+    & .fin-vehicle:hover,
+    & .fin-open {
+        background: color-mix(in srgb, var(--fin-accent) 8%, transparent);
+    }
+    /* Income and expense figures become soft coloured chips, like the percentage chips in the samples. */
+    & .fin-vehicle > .fin-income,
+    & .fin-vehicle > .fin-expense {
+        justify-self: end;
+        border-radius: 6px;
+        padding: 3px 8px;
+    }
+    & .fin-vehicle > .fin-income {
+        background: color-mix(
+            in srgb,
+            var(--fin-income) var(--fin-chip-alpha),
+            transparent
+        );
+    }
+    & .fin-vehicle > .fin-expense {
+        background: color-mix(
+            in srgb,
+            var(--fin-expense) var(--fin-chip-alpha),
+            transparent
+        );
+    }
+    & .fin-name .fin-icon,
+    & .fin-name b {
+        border-radius: calc(var(--fin-radius) / 2);
+        background: rgb(0 0 0 / 0.35);
+    }
+    & .fin-detail {
+        background: color-mix(in srgb, var(--fin-accent) 5%, transparent);
+    }
+    & .fin-form input {
+        border-color: var(--fin-button-border);
+        background: rgb(0 0 0 / 0.25);
+    }
+
+    /* Year sheet: month header bands follow the preset instead of the rainbow. */
+    & .fin-sheet {
+        border-color: var(--fin-card-border);
+        border-radius: var(--fin-radius);
+        background: color-mix(in srgb, var(--fin-bg) 70%, transparent);
+    }
+    & .fin-sheet thead th {
+        color: var(--fin-head-text);
+    }
+}
+
+/* ---------- 3. Per-preset accents that are more than a colour ---------- */
+
+/* Blue: neon glow on chart values and headline figures. */
+html .finance-page[data-fin-theme='neon'] {
+    & .fin-gauge-value {
+        filter: drop-shadow(0 0 6px currentColor);
+    }
+    & .fin-gauge[data-tone='income'] {
+        color: var(--fin-income);
+    }
+    & .fin-gauge[data-tone='warm'] {
+        color: var(--fin-warm);
+    }
+    & .fin-gauge[data-tone='accent'] {
+        color: var(--fin-accent);
+    }
+    & .fin-gauge strong {
+        color: var(--fin-text);
+    }
+    & .fin-header h1 {
+        background: linear-gradient(90deg, #7d93ff 0%, #ffffff 55%);
+        background-clip: text;
+        color: transparent;
+    }
+    & .fin-sheet {
+        --fin-tone-1: #2b3fd6;
+        --fin-tone-2: #3149e0;
+        --fin-tone-3: #3853ea;
+        --fin-tone-4: #3d5cff;
+        --fin-tone-5: #4a5ff5;
+        --fin-tone-6: #5660ec;
+        --fin-tone-7: #6260e4;
+        --fin-tone-8: #6d5fdc;
+        --fin-tone-9: #775dd4;
+        --fin-tone-10: #805bcc;
+        --fin-tone-11: #8659c4;
+        --fin-tone-12: #8b57bc;
+    }
+    & .fin-sheet thead tr:first-child th {
+        color: #fff;
+    }
+}
+
+/* Black: thin, light numerals and a white "»" action button. */
+html .finance-page[data-fin-theme='graphite'] {
+    & .fin-eyebrow {
+        color: var(--fin-accent);
+    }
+    & .fin-segments i[data-on] {
+        background: var(--fin-accent);
+    }
+    & .fin-segments i,
+    & .fin-cells i,
+    & .fin-kpi-columns i,
+    & .fin-pills,
+    & .fin-pills button,
+    & .fin-chip {
+        border-radius: 0;
+    }
+    & .fin-kpi-icon {
+        border: 1px solid rgb(255 255 255 / 0.16);
+        border-radius: 2px;
+        background: rgb(255 255 255 / 0.04) !important;
+        color: var(--fin-accent);
+    }
+    & .fin-dial line {
+        stroke-linecap: butt;
+        stroke-width: 6;
+    }
+    & .fin-trend-area {
+        fill: rgb(255 255 255 / 0.04);
+    }
+    & .fin-trend-line {
+        stroke-width: 1.5;
+    }
+    & .fin-status-dot {
+        border-radius: 0;
+        background: var(--fin-accent);
+        box-shadow: none;
+    }
+    & .fin-card h2 {
+        color: #f5f5f5;
+        font-size: 16px;
+    }
+    & .fin-filters [type='submit'] {
+        border-radius: 0;
+        padding-left: 6px;
+    }
+    & .fin-filters [type='submit']::before {
+        display: inline-grid;
+        width: 24px;
+        height: 24px;
+        margin-right: 8px;
+        place-items: center;
+        background: #0a0a0b;
+        color: #fff;
+        content: '»';
+        font-size: 16px;
+        line-height: 1;
+    }
+    & .fin-button,
+    & .fin-presets button,
+    & .fin-tabs a,
+    & .fin-theme-switch,
+    & .fin-theme-switch button {
+        border-radius: 2px;
+    }
+    & .fin-bar {
+        height: 12px;
+        border-radius: 0;
+        background: repeating-linear-gradient(
+            90deg,
+            rgb(255 255 255 / 0.1) 0 8px,
+            transparent 8px 11px
+        );
+    }
+    /* Progress as segments, like the Nexa / Aurex bars. */
+    & .fin-bar i {
+        border-radius: 0;
+        background: repeating-linear-gradient(
+            90deg,
+            currentColor 0 8px,
+            transparent 8px 11px
+        ) !important;
+        box-shadow: none;
+    }
+    & .fin-gauge path {
+        stroke-linecap: butt;
+    }
+    & .fin-gauge-track {
+        stroke-dasharray: 4 3 !important;
+    }
+    & .fin-gauge[data-tone] .fin-gauge-value {
+        stroke: var(--fin-accent);
+    }
+    & .fin-gauge[data-tone='income'] .fin-gauge-value {
+        stroke: #f2f2f2;
+    }
+    & .fin-donut {
+        border-radius: 50%;
+    }
+    & .fin-months i[data-season='middle'] {
+        background: repeating-linear-gradient(
+            0deg,
+            var(--fin-warm) 0 6px,
+            transparent 6px 9px
+        );
+        opacity: 0.6;
+    }
+    & .fin-months i {
+        border-radius: 0;
+    }
+    & .fin-sheet {
+        --fin-tone-1: #1d1d20;
+        --fin-tone-2: #1d1d20;
+        --fin-tone-3: #1d1d20;
+        --fin-tone-4: #1d1d20;
+        --fin-tone-5: #1d1d20;
+        --fin-tone-6: #1d1d20;
+        --fin-tone-7: #1d1d20;
+        --fin-tone-8: #1d1d20;
+        --fin-tone-9: #1d1d20;
+        --fin-tone-10: #1d1d20;
+        --fin-tone-11: #1d1d20;
+        --fin-tone-12: #1d1d20;
+    }
+    & .fin-sheet thead tr:first-child th {
+        box-shadow: inset 0 -2px 0 var(--fin-accent);
+        color: #f2f2f2;
+        font-weight: 400;
+        letter-spacing: 0.04em;
+    }
+}
+
+/* Silver: metallic headline and soft glass pills. */
+html .finance-page[data-fin-theme='silver'] {
+    & .fin-header h1 {
+        background: linear-gradient(180deg, #ffffff 0%, #aeb8cc 100%);
+        background-clip: text;
+        color: transparent;
+    }
+    & .fin-tabs a,
+    & .fin-presets button,
+    & .fin-theme-switch button {
+        padding-top: 7px;
+        padding-bottom: 7px;
+    }
+    & .fin-tabs a[aria-current='page'],
+    & .fin-theme-switch button[aria-checked='true'] {
+        box-shadow:
+            inset 0 1px 0 rgb(255 255 255 / 0.25),
+            0 6px 16px -8px rgb(0 0 0 / 0.6);
+    }
+    & .fin-filters [type='submit'] {
+        border-radius: 999px;
+        padding-inline: 22px;
+    }
+    & .fin-gauge[data-tone='warm'] .fin-gauge-value {
+        stroke: #dfe5f1;
+    }
+    & .fin-gauge[data-tone='accent'] .fin-gauge-value {
+        stroke: var(--fin-accent);
+    }
+    & .fin-sheet {
+        --fin-tone-1: #3a4258;
+        --fin-tone-2: #3d465d;
+        --fin-tone-3: #404a62;
+        --fin-tone-4: #434e67;
+        --fin-tone-5: #46526c;
+        --fin-tone-6: #495671;
+        --fin-tone-7: #4c5a76;
+        --fin-tone-8: #4f5e7b;
+        --fin-tone-9: #526280;
+        --fin-tone-10: #556685;
+        --fin-tone-11: #586a8a;
+        --fin-tone-12: #5b6e8f;
+    }
+    & .fin-sheet thead tr:first-child th {
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+        color: #fff;
+    }
+}
