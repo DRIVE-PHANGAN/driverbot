@@ -3620,12 +3620,19 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
     outline: 2px solid #ffad70;
     outline-offset: 4px;
 }
-/* Preserve the Figma paint size. On taller cards center it over the dark face. */
+/* Preserve the Figma paint size. On taller cards center it over the dark face.
+   Sized in percentages of the card (margin-top percentages follow the width), not
+   container units: iOS Safari shrinks cqw lengths a second time inside the zoomed
+   phone cards, which left the picture short of the card's right edge. */
 .vehicle-grid-scooters .source-catalog-card .website-cover-artwork {
-    top: calc(-17.44cqw + max(0px, 50% - 90px));
-    left: -1.63cqw;
-    width: 111.86cqw;
-    height: 71.4cqw;
+    top: max(0px, 50% - 90px);
+    right: auto;
+    bottom: auto;
+    left: -1.63%;
+    margin-top: -17.44%;
+    width: 111.86%;
+    height: auto;
+    aspect-ratio: 111.86 / 71.4;
     object-fit: cover;
     mask-image: linear-gradient(
         transparent,
@@ -3807,7 +3814,7 @@ html:not(.website-enhanced) .card-calendar[open] .card-calendar-content {
     bottom: -80px;
 }
 .vehicle-grid-scooters .source-catalog-card .website-cover-artwork {
-    top: calc(-17.44cqw + max(0px, 50% - 130px));
+    top: max(0px, 50% - 130px);
     mask-image: linear-gradient(transparent, #000 24px);
 }
 /* Dark glass backing; both prices and the button share one width and height. */
