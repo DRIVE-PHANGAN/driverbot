@@ -200,6 +200,8 @@ export type BookingDetail = BookingListItem & {
     completion_is_early?: boolean;
     planned_return?: { date: string; at: string | null; timezone: string };
     vehicle_photo_url: string | null;
+    /** Office WhatsApp (https://wa.me/…) for the QR on the share card. */
+    share_whatsapp_url?: string | null;
     details_version: number;
     payments: Record<
         'prepayment' | 'deposit',

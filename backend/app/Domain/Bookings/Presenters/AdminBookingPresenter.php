@@ -185,6 +185,7 @@ class AdminBookingPresenter
             'incident_amount_thb' => $booking->incident_amount_thb,
             'incident_reason' => $this->nullableString($booking->incident_reason),
             'vehicle_photo_url' => $photo === null ? null : app(VehiclePhotoService::class)->url($photo),
+            'share_whatsapp_url' => $this->shareWhatsappUrl(),
             'vehicle_photos' => $booking->vehicle->photos->sortBy(fn ($photo): array => [! $photo->is_primary, (int) $photo->sort_order, (int) $photo->id])->take(3)->map(fn ($photo): array => [
                 'id' => (int) $photo->id,
                 'url' => app(VehiclePhotoService::class)->url($photo),
@@ -410,6 +411,16 @@ class AdminBookingPresenter
         return $value instanceof DateTimeInterface
             ? CarbonImmutable::instance($value)->setTimezone($this->timezone())->toIso8601String()
             : null;
+    }
+
+    /** Office WhatsApp for the QR on the booking share card: the site setting, else the main number. */
+    private function shareWhatsappUrl(): string
+    {
+        $configured = config('website.contacts.whatsapp');
+
+        return is_string($configured) && preg_match('~^https://wa\.me/[1-9][0-9]{6,14}$~D', $configured) === 1
+            ? $configured
+            : 'https://wa.me/66971819946';
     }
 
     private function nullableString(mixed $value): ?string

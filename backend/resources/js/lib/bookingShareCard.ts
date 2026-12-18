@@ -1,0 +1,792 @@
+// Booking share card: a picture of one booking that an administrator can save or
+// send to the customer (or anyone else). Pure helpers first, canvas drawing last.
+
+export type ShareCardLocale = 'en' | 'ru';
+
+export type ShareCardBooking = {
+    public_id: string;
+    customer: { name: string };
+    vehicle: { name: string };
+    starts_on: string;
+    ends_on: string;
+    pickup_time: string | null;
+    return_time: string | null;
+    total_days: number;
+    price?: { final_total: number; currency: string } | null;
+    deposit_note?: string | null;
+    passport_held_as_deposit?: boolean;
+    payments?: Partial<
+        Record<
+            'prepayment' | 'deposit',
+            {
+                amount: string | null;
+                currency: string | null;
+                received: boolean;
+            }
+        >
+    >;
+    options?: {
+        helmets_quantity: number;
+        delivery_required: boolean;
+        delivery_address: string | null;
+    };
+};
+
+export type ShareCardRow = { label: string; value: string };
+
+export type ShareCardData = {
+    locale: ShareCardLocale;
+    reference: string;
+    vehicle: string;
+    customer: string;
+    start: string;
+    end: string;
+    days: string;
+    total: string | null;
+    perDay: string | null;
+    rows: ShareCardRow[];
+    qrUrl: string | null;
+    qrCaption: string;
+    footer: string;
+    labels: { badge: string; start: string; end: string; total: string };
+};
+
+const TEXT = {
+    en: {
+        badge: 'Booking',
+        start: 'Pick-up',
+        end: 'Return',
+        total: 'Total',
+        perDay: '/day',
+        day: ['day', 'days', 'days'],
+        deposit: 'Deposit',
+        depositPassport: 'Passport',
+        prepayment: 'Prepaid',
+        helmets: 'Helmets',
+        delivery: 'Delivery',
+        note: 'Note',
+        received: 'received',
+        qr: 'Scan to message us on WhatsApp',
+        greeting: 'Hi! My booking',
+    },
+    ru: {
+        badge: 'Бронь',
+        start: 'Начало',
+        end: 'Возврат',
+        total: 'Итого',
+        perDay: '/день',
+        day: ['день', 'дня', 'дней'],
+        deposit: 'Депозит',
+        depositPassport: 'Паспорт',
+        prepayment: 'Предоплата',
+        helmets: 'Шлемы',
+        delivery: 'Доставка',
+        note: 'Заметка',
+        received: 'получено',
+        qr: 'Наведите камеру, чтобы написать нам в WhatsApp',
+        greeting: 'Здравствуйте! Моя бронь',
+    },
+} as const;
+
+const MONTHS: Record<ShareCardLocale, string[]> = {
+    en: [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+    ],
+    ru: [
+        'янв',
+        'фев',
+        'мар',
+        'апр',
+        'мая',
+        'июн',
+        'июл',
+        'авг',
+        'сен',
+        'окт',
+        'ноя',
+        'дек',
+    ],
+};
+
+export function plural(
+    count: number,
+    forms: readonly [string, string, string],
+    locale: ShareCardLocale,
+): string {
+    if (locale === 'en') {
+        return count === 1 ? forms[0] : forms[1];
+    }
+
+    const tens = count % 100;
+    const units = count % 10;
+
+    if (tens >= 11 && tens <= 14) {
+        return forms[2];
+    }
+
+    return units === 1
+        ? forms[0]
+        : units >= 2 && units <= 4
+          ? forms[1]
+          : forms[2];
+}
+
+/** "2026-12-20" + "10:00:00" → "20 Dec, 10:00". */
+export function shareDate(
+    date: string,
+    time: string | null,
+    locale: ShareCardLocale,
+): string {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
+
+    if (!match) {
+        return date;
+    }
+
+    const label = `${Number(match[3])} ${MONTHS[locale][Number(match[2]) - 1] ?? match[2]}`;
+    const clock = time ? /^(\d{1,2}):(\d{2})/.exec(time) : null;
+
+    return clock ? `${label}, ${clock[1].padStart(2, '0')}:${clock[2]}` : label;
+}
+
+/** 2450 → "2 450 ฿"; other currencies keep their code. */
+export function shareMoney(
+    value: number | string | null | undefined,
+    currency: string | null | undefined,
+): string | null {
+    const amount = typeof value === 'string' ? Number(value) : value;
+
+    if (amount === null || amount === undefined || !Number.isFinite(amount)) {
+        return null;
+    }
+
+    const digits = Math.round(amount)
+        .toString()
+        .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const code = (currency || 'THB').toUpperCase();
+
+    return code === 'THB' ? `${digits} ฿` : `${digits} ${code}`;
+}
+
+/** WhatsApp chat with the office, with the booking number already typed. */
+export function whatsappLink(
+    base: string | null | undefined,
+    reference: string,
+    locale: ShareCardLocale,
+): string | null {
+    const match = base
+        ? /^https:\/\/wa\.me\/([1-9][0-9]{6,14})/.exec(base)
+        : null;
+
+    if (!match) {
+        return null;
+    }
+
+    return `https://wa.me/${match[1]}?text=${encodeURIComponent(`${TEXT[locale].greeting} #${reference}`)}`;
+}
+
+export function shareCardData(
+    booking: ShareCardBooking,
+    locale: ShareCardLocale,
+    whatsappUrl: string | null | undefined,
+    footer = 'Ban Tai, Koh Phangan · drivephangan.com',
+): ShareCardData {
+    const text = TEXT[locale];
+    const days = Math.max(1, Number(booking.total_days) || 1);
+    const currency = booking.price?.currency ?? 'THB';
+    const totalValue = booking.price?.final_total ?? null;
+    const rows: ShareCardRow[] = [];
+    const deposit = booking.payments?.deposit;
+    const depositAmount = shareMoney(
+        deposit?.amount,
+        deposit?.currency ?? currency,
+    );
+
+    if (depositAmount || booking.passport_held_as_deposit) {
+        rows.push({
+            label: text.deposit,
+            value: [
+                depositAmount,
+                booking.passport_held_as_deposit ? text.depositPassport : null,
+            ]
+                .filter(Boolean)
+                .join(' + '),
+        });
+    }
+
+    const prepayment = booking.payments?.prepayment;
+    const prepaid = shareMoney(
+        prepayment?.amount,
+        prepayment?.currency ?? currency,
+    );
+
+    if (prepaid) {
+        rows.push({
+            label: text.prepayment,
+            value: prepayment?.received
+                ? `${prepaid} · ${text.received}`
+                : prepaid,
+        });
+    }
+
+    if ((booking.options?.helmets_quantity ?? 0) > 0) {
+        rows.push({
+            label: text.helmets,
+            value: String(booking.options?.helmets_quantity),
+        });
+    }
+
+    if (booking.options?.delivery_required) {
+        rows.push({
+            label: text.delivery,
+            value: booking.options.delivery_address?.trim() || '✓',
+        });
+    }
+
+    if (booking.deposit_note?.trim()) {
+        rows.push({ label: text.note, value: booking.deposit_note.trim() });
+    }
+
+    return {
+        locale,
+        reference: booking.public_id,
+        vehicle: booking.vehicle.name,
+        customer: booking.customer.name,
+        start: shareDate(booking.starts_on, booking.pickup_time, locale),
+        end: shareDate(booking.ends_on, booking.return_time, locale),
+        days: `${days} ${plural(days, text.day, locale)}`,
+        total: shareMoney(totalValue, currency),
+        perDay:
+            totalValue === null
+                ? null
+                : `${shareMoney(totalValue / days, currency)}${text.perDay}`,
+        rows,
+        qrUrl: whatsappLink(whatsappUrl, booking.public_id, locale),
+        qrCaption: text.qr,
+        footer,
+        labels: {
+            badge: text.badge,
+            start: text.start,
+            end: text.end,
+            total: text.total,
+        },
+    };
+}
+
+/** Same-origin path for a stored photo, so the canvas can still be saved. */
+export function sameOriginPath(
+    url: string | null | undefined,
+    origin: string,
+): string | null {
+    if (!url) {
+        return null;
+    }
+
+    try {
+        const parsed = new URL(url, origin);
+
+        return parsed.pathname.startsWith('/storage/') ||
+            parsed.origin === new URL(origin).origin
+            ? parsed.pathname + parsed.search
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+// ---------------------------------------------------------------- drawing
+
+export type ShareCardImages = {
+    photo: CanvasImageSource | null;
+    logo: CanvasImageSource | null;
+};
+
+export type QrMatrix = boolean[][];
+
+const WIDTH = 360;
+const PAD = 18;
+const INNER = WIDTH - PAD * 2;
+const FONT = "Inter, 'Segoe UI', system-ui, -apple-system, sans-serif";
+const ORANGE = '#ff7a1a';
+const ORANGE_HI = '#ff9440';
+const TEXT_MAIN = '#f4f1ea';
+const TEXT_SOFT = 'rgba(232, 236, 246, 0.72)';
+const TEXT_DIM = 'rgba(214, 220, 236, 0.55)';
+
+type Ctx = CanvasRenderingContext2D;
+
+function imageSize(image: CanvasImageSource): {
+    width: number;
+    height: number;
+} {
+    const source = image as {
+        naturalWidth?: number;
+        naturalHeight?: number;
+        width?: number;
+        height?: number;
+    };
+
+    return {
+        width: Number(source.naturalWidth || source.width || 1),
+        height: Number(source.naturalHeight || source.height || 1),
+    };
+}
+
+function roundRect(
+    ctx: Ctx,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number,
+): void {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+
+function drawCover(
+    ctx: Ctx,
+    image: CanvasImageSource,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    focusY = 0.45,
+): void {
+    const size = imageSize(image);
+    const scale = Math.max(w / size.width, h / size.height);
+    const sw = w / scale;
+    const sh = h / scale;
+    const sx = (size.width - sw) / 2;
+    const sy = Math.max(
+        0,
+        Math.min(size.height - sh, (size.height - sh) * focusY),
+    );
+    ctx.drawImage(image, sx, sy, sw, sh, x, y, w, h);
+}
+
+/** Liquid glass: translucent fill, bright rim on top-left, soft sheen. */
+function glass(
+    ctx: Ctx,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number,
+    tint = 'rgba(255,255,255,0.09)',
+): void {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    roundRect(ctx, x, y, w, h, r);
+    ctx.fillStyle = tint;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    roundRect(ctx, x, y, w, h, r);
+    ctx.clip();
+    const sheen = ctx.createLinearGradient(x, y, x, y + h);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.16)');
+    sheen.addColorStop(0.45, 'rgba(255,255,255,0.03)');
+    sheen.addColorStop(1, 'rgba(255,255,255,0.06)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(x, y, w, h);
+    const glow = ctx.createRadialGradient(
+        x + w * 0.15,
+        y,
+        0,
+        x + w * 0.15,
+        y,
+        w * 0.7,
+    );
+    glow.addColorStop(0, 'rgba(255,255,255,0.14)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+
+    ctx.save();
+    roundRect(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
+    const rim = ctx.createLinearGradient(x, y, x + w, y + h);
+    rim.addColorStop(0, 'rgba(255,255,255,0.55)');
+    rim.addColorStop(0.35, 'rgba(255,255,255,0.12)');
+    rim.addColorStop(0.7, 'rgba(255,255,255,0.06)');
+    rim.addColorStop(1, 'rgba(255,255,255,0.28)');
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+}
+
+function wrap(
+    ctx: Ctx,
+    text: string,
+    width: number,
+    maxLines: number,
+): string[] {
+    const words = text.replace(/\s+/g, ' ').trim().split(' ');
+    const lines: string[] = [];
+    let line = '';
+
+    for (const word of words) {
+        const next = line ? `${line} ${word}` : word;
+
+        if (ctx.measureText(next).width <= width || !line) {
+            line = next;
+        } else {
+            lines.push(line);
+            line = word;
+        }
+    }
+
+    if (line) {
+        lines.push(line);
+    }
+
+    if (lines.length > maxLines) {
+        const kept = lines.slice(0, maxLines);
+        let last = kept[maxLines - 1];
+
+        while (last.length > 1 && ctx.measureText(`${last}…`).width > width) {
+            last = last.slice(0, -1);
+        }
+
+        kept[maxLines - 1] = `${last}…`;
+
+        return kept;
+    }
+
+    return lines;
+}
+
+function fitText(ctx: Ctx, text: string, width: number): string {
+    if (ctx.measureText(text).width <= width) {
+        return text;
+    }
+
+    let cut = text;
+
+    while (cut.length > 1 && ctx.measureText(`${cut}…`).width > width) {
+        cut = cut.slice(0, -1);
+    }
+
+    return `${cut}…`;
+}
+
+/** Blurred, darkened photo behind everything, so the glass has colour to show. */
+function backdrop(
+    ctx: Ctx,
+    photo: CanvasImageSource | null,
+    height: number,
+): void {
+    ctx.fillStyle = '#0a0e18';
+    ctx.fillRect(0, 0, WIDTH, height);
+
+    if (photo && typeof document !== 'undefined') {
+        const small = document.createElement('canvas');
+        small.width = 18;
+        small.height = Math.max(18, Math.round((18 * height) / WIDTH));
+        const sctx = small.getContext('2d');
+
+        if (sctx) {
+            drawCover(sctx, photo, 0, 0, small.width, small.height, 0.4);
+            ctx.save();
+            ctx.globalAlpha = 0.85;
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(small, -20, -20, WIDTH + 40, height + 40);
+            ctx.restore();
+        }
+    }
+
+    const shade = ctx.createLinearGradient(0, 0, 0, height);
+    shade.addColorStop(0, 'rgba(10,14,24,0.55)');
+    shade.addColorStop(0.5, 'rgba(10,14,24,0.72)');
+    shade.addColorStop(1, 'rgba(10,14,24,0.88)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, WIDTH, height);
+
+    const warm = ctx.createRadialGradient(
+        WIDTH,
+        height * 0.25,
+        0,
+        WIDTH,
+        height * 0.25,
+        WIDTH,
+    );
+    warm.addColorStop(0, 'rgba(255,122,26,0.22)');
+    warm.addColorStop(1, 'rgba(255,122,26,0)');
+    ctx.fillStyle = warm;
+    ctx.fillRect(0, 0, WIDTH, height);
+}
+
+function drawQr(
+    ctx: Ctx,
+    matrix: QrMatrix,
+    x: number,
+    y: number,
+    size: number,
+): void {
+    roundRect(ctx, x, y, size, size, 12);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    const quiet = 8;
+    const cell = (size - quiet * 2) / matrix.length;
+    ctx.fillStyle = '#0a0e18';
+
+    matrix.forEach((row, r) =>
+        row.forEach((on, c) => {
+            if (on) {
+                ctx.fillRect(
+                    x + quiet + c * cell,
+                    y + quiet + r * cell,
+                    Math.ceil(cell),
+                    Math.ceil(cell),
+                );
+            }
+        }),
+    );
+}
+
+/**
+ * Draws the card and returns its logical height. Call once with a 2D context of
+ * any size to measure, then again on a canvas of `WIDTH × height` (times scale).
+ */
+export function drawShareCard(
+    ctx: Ctx,
+    data: ShareCardData,
+    images: ShareCardImages,
+    qr: QrMatrix | null,
+    height: number,
+): number {
+    ctx.save();
+    roundRect(ctx, 0, 0, WIDTH, height, 24);
+    ctx.clip();
+    backdrop(ctx, images.photo, height);
+    let y = PAD;
+
+    // Header: logo and booking number on a glass pill.
+    if (images.logo) {
+        const logo = imageSize(images.logo);
+        const h = 26;
+        ctx.drawImage(
+            images.logo,
+            PAD,
+            y + 2,
+            (logo.width / logo.height) * h,
+            h,
+        );
+    } else {
+        ctx.font = `800 18px ${FONT}`;
+        ctx.fillStyle = ORANGE;
+        ctx.textBaseline = 'middle';
+        ctx.fillText('DRIVE PHANGAN', PAD, y + 15);
+    }
+
+    ctx.font = `700 11px ${FONT}`;
+    const badge = `${data.labels.badge.toUpperCase()} #${data.reference}`;
+    const badgeW = Math.min(INNER * 0.62, ctx.measureText(badge).width + 22);
+    const badgeX = WIDTH - PAD - badgeW;
+    glass(ctx, badgeX, y + 2, badgeW, 26, 13, 'rgba(255,122,26,0.78)');
+    ctx.fillStyle = '#0a0e18';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillText(
+        fitText(ctx, badge, badgeW - 16),
+        badgeX + badgeW / 2,
+        y + 15.5,
+    );
+    ctx.textAlign = 'left';
+    y += 30 + 14;
+
+    // Photo with a glass rim.
+    const photoH = 210;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 10;
+    roundRect(ctx, PAD, y, INNER, photoH, 18);
+    ctx.fillStyle = '#111622';
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    roundRect(ctx, PAD, y, INNER, photoH, 18);
+    ctx.clip();
+
+    if (images.photo) {
+        drawCover(ctx, images.photo, PAD, y, INNER, photoH, 0.4);
+    }
+
+    const shine = ctx.createLinearGradient(0, y, 0, y + photoH);
+    shine.addColorStop(0, 'rgba(255,255,255,0.10)');
+    shine.addColorStop(0.3, 'rgba(255,255,255,0)');
+    ctx.fillStyle = shine;
+    ctx.fillRect(PAD, y, INNER, photoH);
+    ctx.restore();
+    ctx.save();
+    roundRect(ctx, PAD + 0.5, y + 0.5, INNER - 1, photoH - 1, 18);
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.stroke();
+    ctx.restore();
+    y += photoH + 16;
+
+    // Vehicle and customer.
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = TEXT_MAIN;
+    ctx.font = `800 22px ${FONT}`;
+    ctx.fillText(fitText(ctx, data.vehicle, INNER), PAD, y + 20);
+    y += 28;
+    ctx.fillStyle = TEXT_SOFT;
+    ctx.font = `500 14px ${FONT}`;
+    ctx.fillText(fitText(ctx, data.customer, INNER), PAD, y + 14);
+    y += 14 + 14;
+
+    // Dates on glass.
+    const datesH = 58;
+    glass(ctx, PAD, y, INNER, datesH, 16);
+    ctx.font = `600 10px ${FONT}`;
+    ctx.fillStyle = TEXT_DIM;
+    ctx.fillText(data.labels.start.toUpperCase(), PAD + 14, y + 21);
+    ctx.textAlign = 'right';
+    ctx.fillText(data.labels.end.toUpperCase(), WIDTH - PAD - 14, y + 21);
+    ctx.font = `700 14px ${FONT}`;
+    ctx.fillStyle = TEXT_MAIN;
+    ctx.fillText(data.end, WIDTH - PAD - 14, y + 41);
+    ctx.textAlign = 'left';
+    ctx.fillText(data.start, PAD + 14, y + 41);
+    ctx.textAlign = 'center';
+    ctx.font = `800 12.5px ${FONT}`;
+    ctx.fillStyle = ORANGE_HI;
+    ctx.fillText(data.days, WIDTH / 2, y + 33);
+    ctx.textAlign = 'left';
+    y += datesH + 12;
+
+    // Extra details (deposit, prepayment, helmets, delivery, note).
+    if (data.rows.length) {
+        ctx.font = `600 13px ${FONT}`;
+        const valueW = INNER - 28 - 96;
+        const layout = data.rows.map((row) => ({
+            row,
+            lines: wrap(ctx, row.value, valueW, 3),
+        }));
+        const rowsH =
+            12 +
+            layout.reduce((sum, item) => sum + 12 + item.lines.length * 17, 0) +
+            2;
+        glass(ctx, PAD, y, INNER, rowsH, 16);
+        let ry = y + 12;
+        layout.forEach((item, index) => {
+            if (index > 0) {
+                ctx.fillStyle = 'rgba(255,255,255,0.08)';
+                ctx.fillRect(PAD + 14, ry - 6, INNER - 28, 1);
+            }
+
+            ctx.font = `500 12.5px ${FONT}`;
+            ctx.fillStyle = TEXT_SOFT;
+            ctx.fillText(item.row.label, PAD + 14, ry + 13);
+            ctx.font = `600 13px ${FONT}`;
+            ctx.fillStyle = TEXT_MAIN;
+            ctx.textAlign = 'right';
+            item.lines.forEach((line, i) =>
+                ctx.fillText(line, WIDTH - PAD - 14, ry + 13 + i * 17),
+            );
+            ctx.textAlign = 'left';
+            ry += 12 + item.lines.length * 17;
+        });
+        y += rowsH + 12;
+    }
+
+    // Total.
+    if (data.total) {
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+
+        for (let x = PAD; x < WIDTH - PAD; x += 7) {
+            ctx.fillRect(x, y, 4, 1);
+        }
+
+        y += 12;
+        ctx.font = `500 13px ${FONT}`;
+        ctx.fillStyle = TEXT_SOFT;
+        ctx.fillText(
+            data.perDay
+                ? `${data.labels.total} (${data.perDay})`
+                : data.labels.total,
+            PAD,
+            y + 26,
+        );
+        ctx.textAlign = 'right';
+        ctx.font = `800 28px ${FONT}`;
+        const totalGradient = ctx.createLinearGradient(
+            WIDTH - PAD - 140,
+            y,
+            WIDTH - PAD,
+            y + 32,
+        );
+        totalGradient.addColorStop(0, ORANGE);
+        totalGradient.addColorStop(1, ORANGE_HI);
+        ctx.fillStyle = totalGradient;
+        ctx.fillText(data.total, WIDTH - PAD, y + 28);
+        ctx.textAlign = 'left';
+        y += 40;
+    }
+
+    // QR to WhatsApp.
+    if (qr && data.qrUrl) {
+        y += 6;
+        const qrSize = 92;
+        const boxH = qrSize + 20;
+        glass(ctx, PAD, y, INNER, boxH, 18);
+        drawQr(ctx, qr, PAD + 10, y + 10, qrSize);
+        const tx = PAD + 10 + qrSize + 14;
+        const tw = WIDTH - PAD - 14 - tx;
+        ctx.font = `600 13px ${FONT}`;
+        ctx.fillStyle = TEXT_MAIN;
+        const caption = wrap(ctx, data.qrCaption, tw, 3);
+        const number = /wa\.me\/(\d+)/.exec(data.qrUrl)?.[1];
+        const blockH = caption.length * 17 + (number ? 22 : 0);
+        let ty = y + (boxH - blockH) / 2 + 12;
+        caption.forEach((line) => {
+            ctx.fillText(line, tx, ty);
+            ty += 17;
+        });
+
+        if (number) {
+            ctx.font = `700 13px ${FONT}`;
+            ctx.fillStyle = ORANGE_HI;
+            ctx.fillText(`+${number}`, tx, ty + 5);
+        }
+
+        y += boxH + 12;
+    } else {
+        y += 4;
+    }
+
+    ctx.font = `500 11.5px ${FONT}`;
+    ctx.fillStyle = TEXT_DIM;
+    ctx.textAlign = 'center';
+    ctx.fillText(fitText(ctx, data.footer, INNER), WIDTH / 2, y + 12);
+    ctx.textAlign = 'left';
+    ctx.restore();
+
+    return y + 12 + PAD;
+}
+
+export const SHARE_CARD_WIDTH = WIDTH;
