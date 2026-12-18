@@ -13,12 +13,21 @@
     <div class="status-panel">
         @if($offer['state'] === 'open')<p>{{ $t('offer_intro', ['name' => $offer['customer_name']]) }}</p>@endif
         @if($offer['state'] === 'closed')<p>{{ $t('offer_closed_body') }}</p>@endif
-        <h2>{{ $offer['vehicle_name'] }}</h2>
+        @if(count($offer['vehicles']) > 1)
+            <h2>{{ $t('offer_vehicles_heading', ['count' => count($offer['vehicles'])]) }}</h2>
+            <ul class="offer-vehicles" data-offer-vehicles>
+                @foreach($offer['vehicles'] as $vehicle)
+                    <li data-offer-vehicle><span>{{ $vehicle['name'] }}</span>@if($vehicle['price']) <span>{{ number_format((float) $vehicle['price']['final_total'], 0) }} {{ $vehicle['price']['currency'] }}</span>@endif</li>
+                @endforeach
+            </ul>
+        @else
+            <h2>{{ $offer['vehicle_name'] }}</h2>
+        @endif
         <dl class="detail-specs">
             <div><dt>{{ $t('reference') }}</dt><dd class="request-reference">{{ $offer['reference'] }}</dd></div>
             <div><dt>{{ $t('starts_on') }}</dt><dd>{{ $offer['starts_on'] }} · {{ $offer['pickup_time'] ?? $t('time_not_set') }}</dd></div>
             <div><dt>{{ $t('ends_on') }}</dt><dd>{{ $offer['ends_on'] }} · {{ $offer['return_time'] ?? $t('time_not_set') }}</dd></div>
-            @if($offer['price'])<div><dt>{{ $t('period_total') }}</dt><dd>{{ number_format((float) $offer['price']['final_total'], 0) }} {{ $offer['price']['currency'] }} · {{ $t('days', ['count' => $offer['price']['total_days']]) }}</dd></div>@endif
+            @if($offer['price'])<div><dt>{{ count($offer['vehicles']) > 1 ? $t('offer_group_total') : $t('period_total') }}</dt><dd>{{ number_format((float) $offer['price']['final_total'], 0) }} {{ $offer['price']['currency'] }} · {{ $t('days', ['count' => $offer['price']['total_days']]) }}</dd></div>@endif
             @if($localDeadline)<div><dt>{{ $t('expires_bangkok') }}</dt><dd>{{ $localDeadline }}</dd></div>@endif
         </dl>
         <dl class="payment-conditions">

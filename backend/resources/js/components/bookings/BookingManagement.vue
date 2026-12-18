@@ -29,6 +29,8 @@ import FileDropZone from '@/components/FileDropZone.vue';
 import RentalPolicyOverride from '@/components/bookings/RentalPolicyOverride.vue';
 import BookingVehiclePhotos from '@/components/bookings/BookingVehiclePhotos.vue';
 import BookingVehicleChange from '@/components/bookings/BookingVehicleChange.vue';
+import BookingAddVehicle from '@/components/bookings/BookingAddVehicle.vue';
+import BookingGroupPanel from '@/components/bookings/BookingGroupPanel.vue';
 import BookingContacts from '@/components/bookings/BookingContacts.vue';
 import BookingOfferLink from '@/components/bookings/BookingOfferLink.vue';
 import BookingShareCard from '@/components/bookings/BookingShareCard.vue';
@@ -595,6 +597,15 @@ function deleteDocument(id: number): void {
                             )
                         "
                     />
+                    <BookingAddVehicle
+                        v-if="booking.actions.add_vehicle"
+                        :booking="booking"
+                        :submit-url="
+                            withReturnTo(
+                                `/bookings/${booking.public_id}/group-vehicles`,
+                            )
+                        "
+                    />
                     <Button
                         v-if="booking.actions.recalculate_price"
                         variant="outline"
@@ -639,6 +650,14 @@ function deleteDocument(id: number): void {
                 {{ domainError(actionForm.errors, 'action') }}
             </p>
         </header>
+        <BookingGroupPanel
+            v-if="booking.group"
+            :group="booking.group"
+            :can-approve="booking.actions.approve_group === true"
+            :approve-url="
+                withReturnTo(`/bookings/${booking.public_id}/group-approve`)
+            "
+        />
         <section
             v-if="booking.status === 'completed'"
             data-completed-booking-notice

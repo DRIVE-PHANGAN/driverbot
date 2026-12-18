@@ -260,7 +260,29 @@ export type BookingDetail = BookingListItem & {
         change_vehicle?: boolean;
         extend?: boolean;
         offer_link?: boolean;
+        add_vehicle?: boolean;
+        approve_group?: boolean;
     };
+    group?: BookingGroupSummary | null;
+};
+
+/** Several bikes booked together: each is its own booking sharing one offer. */
+export type BookingGroupSummary = {
+    public_id: string;
+    same_period: boolean;
+    total: { final_total: number; currency: string } | null;
+    bookings: Array<{
+        public_id: string;
+        vehicle_id: number;
+        vehicle_name: string;
+        status: BookingStatus;
+        starts_on: string;
+        ends_on: string;
+        final_total: number | null;
+        currency: string | null;
+        current: boolean;
+        removed: boolean;
+    }>;
 };
 
 export type BookingReviewDetail = BookingListItem &

@@ -5,12 +5,14 @@ namespace App\Domain\Bookings\Presenters;
 use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Services\BookingExtensionService;
+use App\Domain\Bookings\Services\BookingOfferLinkService;
 use App\Domain\Customers\Enums\ContactType;
 use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Domain\Vehicles\Services\VehiclePhotoService;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\BookingExtension;
+use App\Models\BookingGroup;
 use App\Models\BookingPriceSnapshot;
 use App\Models\BookingStatusHistory;
 use App\Models\Customer;
@@ -53,7 +55,7 @@ class AdminBookingPresenter
                 'created_at' => $this->dateTime($history->created_at),
             ])->values()->all(),
             'actions' => array_fill_keys(['approve', 'offer_link', 'reject', 'activate', 'cancel', 'no_show', 'change_dates', 'change_vehicle', 'edit_note',
-                'recalculate_price', 'override_price', 'extend', 'restore_completion'], false)
+                'recalculate_price', 'override_price', 'extend', 'restore_completion', 'add_vehicle', 'approve_group'], false)
                 + ['complete' => $booking->bookingStatus() === BookingStatus::Active
                     && app(AdminCapabilityAuthorizer::class)->allows($this->authenticatedAdminId(), 'complete_rentals')],
         ];
@@ -257,6 +259,7 @@ class AdminBookingPresenter
                 'created_at' => $this->dateTime($document->created_at),
             ])->values()->all(),
             'vehicle_changes' => $this->vehicleChanges($booking),
+            'group' => $this->group($booking),
             'actions' => $this->actions($booking),
             'extension_context' => app(BookingExtensionService::class)->context($booking),
             'extensions' => $booking->extensions->map(fn (BookingExtension $extension): array => $this->extension($extension))->all(),
@@ -308,6 +311,47 @@ class AdminBookingPresenter
             'recalculate_price' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
             'override_price' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
             'extend' => $this->canExtend($booking),
+            'add_vehicle' => $status === BookingStatus::Pending && (bool) $booking->pendingExpiresAt()?->isFuture(),
+            'approve_group' => $booking->booking_group_id !== null && $status === BookingStatus::Pending && (bool) $booking->pendingExpiresAt()?->isFuture(),
+        ];
+    }
+
+    /**
+     * The other bikes booked together with this one and their combined total.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function group(Booking $booking): ?array
+    {
+        $group = $booking->booking_group_id === null ? null : BookingGroup::query()->find($booking->booking_group_id);
+        if (! $group instanceof BookingGroup) {
+            return null;
+        }
+        $bookings = $group->bookings()->with(['vehicle', 'latestPriceSnapshot'])->get();
+        $removed = array_map(fn (BookingStatus $status): string => $status->value, BookingGroup::REMOVED_STATUSES);
+        $members = $bookings->filter(fn (Booking $member): bool => ! in_array($member->getRawOriginal('status'), $removed, true));
+        $currencies = $members->map(fn (Booking $member): ?string => $member->latestPriceSnapshot?->currency)->unique();
+        $priced = $members->every(fn (Booking $member): bool => $member->latestPriceSnapshot !== null) && $currencies->count() === 1;
+
+        return [
+            'public_id' => (string) $group->public_id,
+            'same_period' => BookingOfferLinkService::sharesPeriod($members),
+            'total' => ! $priced || $members->isEmpty() ? null : [
+                'final_total' => (int) $members->sum(fn (Booking $member): int => (int) $member->latestPriceSnapshot?->final_total),
+                'currency' => (string) $currencies->first(),
+            ],
+            'bookings' => $bookings->map(fn (Booking $member): array => [
+                'public_id' => (string) $member->public_id,
+                'vehicle_id' => (int) $member->vehicle_id,
+                'vehicle_name' => (string) $member->vehicle?->name,
+                'status' => (string) $member->getRawOriginal('status'),
+                'starts_on' => $this->date($member, 'starts_on'),
+                'ends_on' => $this->date($member, 'ends_on'),
+                'final_total' => $member->latestPriceSnapshot === null ? null : (int) $member->latestPriceSnapshot->final_total,
+                'currency' => $member->latestPriceSnapshot?->currency,
+                'current' => (int) $member->id === (int) $booking->id,
+                'removed' => in_array($member->getRawOriginal('status'), $removed, true),
+            ])->values()->all(),
         ];
     }
 
