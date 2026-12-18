@@ -230,6 +230,14 @@ const russianMessages: Record<string, string> = {
     'Rental days': 'Дней аренды',
     'Average per rental day': 'В среднем за сутки аренды',
     'Vehicle photo unavailable': 'Фото техники недоступно',
+    'Card for the customer': 'Карточка для клиента',
+    'Card language': 'Язык карточки',
+    'Save picture': 'Сохранить картинку',
+    Share: 'Поделиться',
+    'Sharing works on a phone; on a computer, save the picture':
+        'Поделиться можно с телефона; на компьютере сохраните картинку',
+    'Could not prepare the picture. Try again.':
+        'Не удалось подготовить картинку. Попробуйте ещё раз.',
     'No vehicle photos added': 'Фото техники не добавлены',
     'Admin icon': 'Иконка для админки',
     'Shown in the bookings list only. Customers never see it.':

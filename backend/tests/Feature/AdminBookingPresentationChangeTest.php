@@ -106,6 +106,20 @@ class AdminBookingPresentationChangeTest extends TestCase
         }
     }
 
+    public function test_share_card_whatsapp_uses_the_site_setting_or_the_main_number(): void
+    {
+        $booking = Booking::factory()->create();
+
+        config(['website.contacts.whatsapp' => null]);
+        $this->assertSame('https://wa.me/66971819946', $this->presentation($booking)['share_whatsapp_url']);
+
+        config(['website.contacts.whatsapp' => 'https://wa.me/66993579612']);
+        $this->assertSame('https://wa.me/66993579612', $this->presentation($booking)['share_whatsapp_url']);
+
+        config(['website.contacts.whatsapp' => 'https://evil.example/66993579612']);
+        $this->assertSame('https://wa.me/66971819946', $this->presentation($booking)['share_whatsapp_url']);
+    }
+
     public function test_saved_price_days_use_the_snapshot_with_manual_total_and_payments_separate(): void
     {
         $booking = Booking::factory()->create(['starts_on' => '2026-11-06', 'ends_on' => '2026-11-11', 'prepayment_amount' => 1500, 'deposit_amount' => 5000]);

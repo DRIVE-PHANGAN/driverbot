@@ -31,6 +31,7 @@ import BookingVehiclePhotos from '@/components/bookings/BookingVehiclePhotos.vue
 import BookingVehicleChange from '@/components/bookings/BookingVehicleChange.vue';
 import BookingContacts from '@/components/bookings/BookingContacts.vue';
 import BookingOfferLink from '@/components/bookings/BookingOfferLink.vue';
+import BookingShareCard from '@/components/bookings/BookingShareCard.vue';
 import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import BookingExtension from '@/components/bookings/BookingExtension.vue';
 import BookingExtensionHistory from '@/components/bookings/BookingExtensionHistory.vue';
@@ -1162,6 +1163,15 @@ function deleteDocument(id: number): void {
             <aside
                 class="flex flex-col border-t bg-muted/15 xl:border-t-0 xl:border-l"
             >
+                <section
+                    class="booking-panel border-b px-4 py-6 sm:px-6"
+                    style="order: 0"
+                >
+                    <BookingShareCard
+                        :booking="booking"
+                        :whatsapp-url="booking.share_whatsapp_url ?? null"
+                    />
+                </section>
                 <section
                     class="booking-panel px-4 py-6 sm:px-6"
                     :style="bookingPanelStyle('aside', 'customer')"
