@@ -864,9 +864,16 @@ export function drawShareCard(
         const label = data.perDay
             ? `${data.labels.total} (${data.perDay})`
             : data.labels.total;
-        ctx.font = `800 28px ${FONT}`;
-        const totalText = fitText(ctx, data.total, INNER);
-        const priceW = ctx.measureText(totalText).width;
+        // Shrink the price (never cut it) until it fits the card.
+        let priceSize = 28;
+        ctx.font = `800 ${priceSize}px ${FONT}`;
+
+        while (priceSize > 16 && ctx.measureText(data.total).width > INNER) {
+            priceSize -= 1;
+            ctx.font = `800 ${priceSize}px ${FONT}`;
+        }
+
+        const priceW = Math.min(ctx.measureText(data.total).width, INNER);
         ctx.font = `500 13px ${FONT}`;
         ctx.fillStyle = TEXT_SOFT;
         // Phones draw wider glyphs: when the label would touch the price, put it on its own line.
@@ -879,18 +886,10 @@ export function drawShareCard(
             ctx.fillText(label, PAD, y + 26);
         }
 
-        ctx.textAlign = 'right';
-        ctx.font = `800 28px ${FONT}`;
-        const totalGradient = ctx.createLinearGradient(
-            WIDTH - PAD - 140,
-            y,
-            WIDTH - PAD,
-            y + 32,
-        );
-        totalGradient.addColorStop(0, ORANGE);
-        totalGradient.addColorStop(1, ORANGE_HI);
-        ctx.fillStyle = totalGradient;
-        ctx.fillText(totalText, WIDTH - PAD, y + 28);
+        // Safari moves right-aligned text drawn with a gradient, so place it by hand in one colour.
+        ctx.font = `800 ${priceSize}px ${FONT}`;
+        ctx.fillStyle = ORANGE_HI;
+        ctx.fillText(data.total, WIDTH - PAD - priceW, y + 28, INNER);
         ctx.textAlign = 'left';
         y += 40;
     }
