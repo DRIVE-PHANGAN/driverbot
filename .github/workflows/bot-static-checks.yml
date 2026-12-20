@@ -67,6 +67,7 @@ jobs:
         run: |
           bash -n deploy/scripts/*.sh deploy/tests/*.sh
           bash deploy/tests/release-hardening.test.sh
+          bash deploy/tests/retention.test.sh
 
       - name: Audit runtime dependencies
         run: npm audit --omit=dev
