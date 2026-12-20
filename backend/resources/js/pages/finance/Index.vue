@@ -6,6 +6,11 @@ import AdminSelect from '@/components/AdminSelect.vue';
 import FinanceFleetTable from '@/components/finance/FinanceFleetTable.vue';
 import type { VehicleRow } from '@/components/finance/FinanceFleetTable.vue';
 import FinanceLayout from '@/components/finance/FinanceLayout.vue';
+import FinanceAllocation from '@/components/finance/widgets/FinanceAllocation.vue';
+import FinanceFleetDays from '@/components/finance/widgets/FinanceFleetDays.vue';
+import FinanceKpiCards from '@/components/finance/widgets/FinanceKpiCards.vue';
+import FinanceMovers from '@/components/finance/widgets/FinanceMovers.vue';
+import FinanceTrendChart from '@/components/finance/widgets/FinanceTrendChart.vue';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/composables/useLocale';
 import { financeMoney, financePlain } from '@/lib/finance';
@@ -160,6 +165,18 @@ const donutStyle = computed(() => {
     };
 });
 
+const periodLabel = computed(() => {
+    const format = (value: string): string =>
+        new Intl.DateTimeFormat(locale.value === 'ru' ? 'ru-RU' : 'en-GB', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+            timeZone: 'UTC',
+        }).format(new Date(`${value}T00:00:00Z`));
+
+    return `${format(props.report.period.from)} – ${format(props.report.period.to)}`;
+});
+
 const monthScale = computed(() =>
     Math.max(1, ...props.report.months.map((month) => month.revenue)),
 );
@@ -216,6 +233,23 @@ function monthLetter(month: number): string {
             <button type="button" @click="preset('last12')">
                 {{ t('Last 12 months') }}
             </button>
+        </div>
+
+        <FinanceKpiCards
+            :totals="totals"
+            :months="report.months"
+            :period="report.period"
+            :year="report.year"
+        />
+
+        <div class="fin-grid-3">
+            <FinanceTrendChart
+                class="fin-span-2"
+                :months="report.months"
+                :period="report.period"
+                :year="report.year"
+            />
+            <FinanceAllocation :vehicles="report.vehicles" />
         </div>
 
         <div class="fin-grid" data-finance-summary>
@@ -346,13 +380,32 @@ function monthLetter(month: number): string {
                     <span><i data-season="low" />{{ t('low season') }}</span>
                 </div>
             </section>
+        </div>
 
+        <div class="fin-grid-3">
+            <FinanceFleetDays :totals="totals" :period="report.period" />
+            <FinanceMovers
+                class="fin-span-2"
+                :vehicles="report.vehicles"
+                :utilization="totals.utilization"
+            />
+        </div>
+
+        <div class="fin-grid">
             <FinanceFleetTable
                 :vehicles="report.vehicles"
                 :totals="totals"
                 :today="today"
             />
         </div>
+
+        <footer class="fin-status" data-finance-status>
+            <span class="fin-status-dot" />
+            {{ t('Data for the period') }}
+            {{ periodLabel }}
+            <span aria-hidden="true">|</span>
+            {{ totals.vehicles }} {{ t('vehicles in the report') }}
+        </footer>
     </FinanceLayout>
 </template>
 
@@ -384,6 +437,37 @@ function monthLetter(month: number): string {
 }
 .fin-wide {
     grid-column: 1 / -1;
+}
+.fin-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+.fin-span-2 {
+    grid-column: span 2;
+}
+.fin-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    color: var(--fin-muted);
+    font-size: 12px;
+}
+.fin-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--fin-income);
+    box-shadow: 0 0 8px var(--fin-income);
+}
+@media (max-width: 1100px) {
+    .fin-grid-3 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .fin-span-2 {
+        grid-column: auto;
+    }
 }
 .fin-gauges {
     display: grid;
