@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { Download, ImageIcon, Share2 } from '@lucide/vue';
-import { encode } from 'uqr';
-import { computed, onMounted, ref, watch } from 'vue';
+import { Check, Copy, Download, ImageIcon, Share2 } from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/composables/useLocale';
 import {
@@ -9,25 +8,33 @@ import {
     SHARE_CARD_WIDTH,
     sameOriginPath,
     shareCardData,
+    shareText,
 } from '@/lib/bookingShareCard';
 import type { ShareCardBooking, ShareCardLocale } from '@/lib/bookingShareCard';
 
 const props = defineProps<{
     booking: ShareCardBooking & { vehicle_photo_url: string | null };
     whatsappUrl: string | null;
+    telegramUrl?: string | null;
+    mapsUrl?: string | null;
 }>();
 
 const { t } = useLocale();
 const LOGO = '/website/images/v2/brand-logo-2x.webp';
-const SCALE = 3;
+// The saved picture is 3× (1080 px wide); the preview matches the screen so it stays sharp.
+const EXPORT_SCALE = 3;
 const cardLocale = ref<ShareCardLocale>('en');
 const canvas = ref<HTMLCanvasElement | null>(null);
 const busy = ref(false);
 const message = ref<string | null>(null);
 const canShareFiles = ref(false);
+const copied = ref(false);
 
 const data = computed(() =>
-    shareCardData(props.booking, cardLocale.value, props.whatsappUrl),
+    shareCardData(props.booking, cardLocale.value, props.whatsappUrl, {
+        telegram: props.telegramUrl,
+        maps: props.mapsUrl,
+    }),
 );
 const fileName = computed(
     () => `drive-phangan-booking-${props.booking.public_id}.png`,
@@ -52,6 +59,46 @@ function loadImage(src: string | null): Promise<HTMLImageElement | null> {
 let photo: HTMLImageElement | null = null;
 let logo: HTMLImageElement | null = null;
 let loaded = false;
+let observer: ResizeObserver | null = null;
+
+async function loadImages(): Promise<void> {
+    if (loaded) {
+        return;
+    }
+
+    [photo, logo] = await Promise.all([
+        loadImage(
+            sameOriginPath(
+                props.booking.vehicle_photo_url,
+                window.location.origin,
+            ),
+        ),
+        loadImage(LOGO),
+    ]);
+    loaded = true;
+}
+
+function paint(target: HTMLCanvasElement, scale: number): void {
+    const images = { photo, logo };
+    // First pass measures the height; second pass draws at the wanted resolution.
+    const measure = document.createElement('canvas').getContext('2d');
+    const height = measure
+        ? drawShareCard(measure, data.value, images, null, 2000)
+        : 700;
+    target.width = Math.round(SHARE_CARD_WIDTH * scale);
+    target.height = Math.ceil(height * scale);
+    const ctx = target.getContext('2d');
+
+    if (!ctx) {
+        return;
+    }
+
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, SHARE_CARD_WIDTH, height);
+    drawShareCard(ctx, data.value, images, null, height);
+}
 
 async function render(): Promise<void> {
     const target = canvas.value;
@@ -60,51 +107,26 @@ async function render(): Promise<void> {
         return;
     }
 
-    if (!loaded) {
-        [photo, logo] = await Promise.all([
-            loadImage(
-                sameOriginPath(
-                    props.booking.vehicle_photo_url,
-                    window.location.origin,
-                ),
-            ),
-            loadImage(LOGO),
-        ]);
-        loaded = true;
-    }
-
-    const qr = data.value.qrUrl
-        ? encode(data.value.qrUrl, { ecc: 'M', border: 0 }).data
-        : null;
-    const images = { photo, logo };
-    // First pass measures the height; second pass draws at full resolution.
-    const measure = document.createElement('canvas').getContext('2d');
-    const height = measure
-        ? drawShareCard(measure, data.value, images, qr, 2000)
-        : 700;
-    target.width = SHARE_CARD_WIDTH * SCALE;
-    target.height = Math.ceil(height * SCALE);
-    const ctx = target.getContext('2d');
-
-    if (!ctx) {
-        return;
-    }
-
-    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    ctx.clearRect(0, 0, SHARE_CARD_WIDTH, height);
-    drawShareCard(ctx, data.value, images, qr, height);
+    await loadImages();
+    const cssWidth = target.clientWidth || SHARE_CARD_WIDTH;
+    const scale = Math.min(
+        EXPORT_SCALE,
+        Math.max(
+            1,
+            (cssWidth * (window.devicePixelRatio || 1)) / SHARE_CARD_WIDTH,
+        ),
+    );
+    paint(target, scale);
 }
 
-function toBlob(): Promise<Blob | null> {
+async function toBlob(): Promise<Blob | null> {
+    await loadImages();
+    const picture = document.createElement('canvas');
+    paint(picture, EXPORT_SCALE);
+
     return new Promise((resolve) => {
-        if (!canvas.value) {
-            resolve(null);
-
-            return;
-        }
-
         try {
-            canvas.value.toBlob((blob) => resolve(blob), 'image/png');
+            picture.toBlob((blob) => resolve(blob), 'image/png');
         } catch {
             resolve(null);
         }
@@ -148,11 +170,30 @@ async function share(): Promise<void> {
     const file = new File([blob], fileName.value, { type: 'image/png' });
 
     try {
-        await navigator.share({ files: [file], title: data.value.vehicle });
+        await navigator.share({
+            files: [file],
+            title: data.value.vehicle,
+            text: shareText(data.value),
+        });
     } catch (error) {
         if ((error as DOMException)?.name !== 'AbortError') {
             await download();
         }
+    }
+}
+
+// Links cannot be clicked in a picture: copy them as text to paste next to it.
+async function copyLinks(): Promise<void> {
+    message.value = null;
+
+    try {
+        await navigator.clipboard.writeText(shareText(data.value));
+        copied.value = true;
+        setTimeout(() => (copied.value = false), 2000);
+    } catch {
+        message.value = t(
+            'Could not copy. Select the text and copy it by hand.',
+        );
     }
 }
 
@@ -164,7 +205,22 @@ onMounted(() => {
             files: [new File([''], 'card.png', { type: 'image/png' })],
         });
     void render();
+
+    if (typeof ResizeObserver !== 'undefined' && canvas.value) {
+        let lastWidth = 0;
+        observer = new ResizeObserver(() => {
+            const width = canvas.value?.clientWidth ?? 0;
+
+            if (width && width !== lastWidth) {
+                lastWidth = width;
+                void render();
+            }
+        });
+        observer.observe(canvas.value);
+    }
 });
+
+onBeforeUnmount(() => observer?.disconnect());
 
 watch(data, () => void render(), { deep: true });
 </script>
@@ -233,6 +289,18 @@ watch(data, () => void render(), { deep: true });
                 {{ t('Share') }}
             </Button>
         </div>
+        <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            class="mt-2 w-full"
+            data-booking-share-copy
+            @click="copyLinks"
+        >
+            <Check v-if="copied" class="size-4" />
+            <Copy v-else class="size-4" />
+            {{ copied ? t('Copied') : t('Copy text with links') }}
+        </Button>
         <p v-if="message" class="mt-2 text-sm text-destructive" role="alert">
             {{ message }}
         </p>

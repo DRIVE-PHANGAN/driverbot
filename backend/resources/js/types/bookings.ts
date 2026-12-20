@@ -211,6 +211,8 @@ export type BookingDetail = BookingListItem & {
     vehicle_photo_url: string | null;
     /** Office WhatsApp (https://wa.me/…) for the QR on the share card. */
     share_whatsapp_url?: string | null;
+    share_telegram_url?: string | null;
+    share_maps_url?: string | null;
     details_version: number;
     payments: Record<
         'prepayment' | 'deposit',

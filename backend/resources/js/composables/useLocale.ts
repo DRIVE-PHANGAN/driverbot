@@ -230,6 +230,9 @@ const russianMessages: Record<string, string> = {
     'Rental days': 'Дней аренды',
     'Average per rental day': 'В среднем за сутки аренды',
     'Vehicle photo unavailable': 'Фото техники недоступно',
+    'Copy text with links': 'Скопировать текст со ссылками',
+    'Could not copy. Select the text and copy it by hand.':
+        'Не удалось скопировать. Выделите текст и скопируйте вручную.',
     'Card for the customer': 'Карточка для клиента',
     'Card language': 'Язык карточки',
     'Save picture': 'Сохранить картинку',

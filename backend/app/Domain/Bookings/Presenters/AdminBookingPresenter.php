@@ -187,6 +187,8 @@ class AdminBookingPresenter
             'incident_reason' => $this->nullableString($booking->incident_reason),
             'vehicle_photo_url' => $photo === null ? null : app(VehiclePhotoService::class)->url($photo),
             'share_whatsapp_url' => $this->shareWhatsappUrl(),
+            'share_telegram_url' => $this->shareTelegramUrl(),
+            'share_maps_url' => $this->shareMapsUrl(),
             'vehicle_photos' => $booking->vehicle->photos->sortBy(fn ($photo): array => [! $photo->is_primary, (int) $photo->sort_order, (int) $photo->id])->take(3)->map(fn ($photo): array => [
                 'id' => (int) $photo->id,
                 'url' => app(VehiclePhotoService::class)->url($photo),
@@ -452,6 +454,25 @@ class AdminBookingPresenter
         return is_string($configured) && preg_match('~^https://wa\.me/[1-9][0-9]{6,14}$~D', $configured) === 1
             ? $configured
             : 'https://wa.me/66971819946';
+    }
+
+    private function shareTelegramUrl(): string
+    {
+        $configured = config('website.contacts.telegram');
+
+        return is_string($configured) && preg_match('~^https://t\.me/[A-Za-z0-9_]{5,32}$~D', $configured) === 1
+            ? $configured
+            : 'https://t.me/KohPhanganDrive';
+    }
+
+    // Main office in Ban Tai, the same pin as the site's contact page.
+    private function shareMapsUrl(): string
+    {
+        $configured = config('website.contacts.maps');
+
+        return is_string($configured) && preg_match('~^https://(www\.google\.com/maps|maps\.app\.goo\.gl|maps\.google\.com)/[^\s<>"]*$~D', $configured) === 1
+            ? $configured
+            : 'https://maps.google.com/?q=9.7010743,100.0317646';
     }
 
     private function nullableString(mixed $value): ?string
