@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Website;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Exceptions\BookingException;
 use App\Domain\Bookings\Services\BookingOfferLinkService;
+use App\Domain\Customers\Services\ManualCustomerService;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingOfferLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 /** The page a customer opens from a booking link the team sent them. */
 class BookingOfferController extends Controller
@@ -36,6 +38,18 @@ class BookingOfferController extends Controller
         ]);
         $found = $links->find($token);
         abort_if($found === null, 404);
+        // A booking made without a name: the customer gives their name and phone here.
+        $customer = $found->booking->customer;
+        $details = null;
+        if (ManualCustomerService::awaitsDetails($customer)) {
+            $details = $request->validate([
+                'name' => ['required', 'string', 'min:2', 'max:120'],
+                'phone' => ['required', 'string', 'max:40', 'regex:/\A\+?[0-9][0-9 ()\-]{5,30}\z/'],
+                'telegram_username' => ['nullable', 'string', 'max:64', 'regex:/\A@?[A-Za-z0-9_]{5,32}\z/'],
+            ], [
+                'phone.regex' => __('website.offer_phone_invalid', [], $locale),
+            ]);
+        }
         $back = redirect()->route('website.offer', ['locale' => $locale, 'token' => $token], 303);
         if (! hash_equals((string) config('website.terms_version'), (string) $request->input('terms_version'))) {
             return $back->withErrors(['offer' => __('website.offer_terms_changed', [], $locale)]);
@@ -45,7 +59,13 @@ class BookingOfferController extends Controller
             return $back->withErrors(['offer' => __('website.offer_terms_changed', [], $locale)]);
         }
         try {
-            $links->confirm($token, (string) config('website.terms_version'), $request->attributes->get('request_id'), $revision);
+            DB::transaction(function () use ($links, $token, $request, $revision, $customer, $details): void {
+                if ($details !== null) {
+                    app(ManualCustomerService::class)->completeFromLink($customer, (string) $details['name'], (string) $details['phone'],
+                        isset($details['telegram_username']) ? (string) $details['telegram_username'] : null);
+                }
+                $links->confirm($token, (string) config('website.terms_version'), $request->attributes->get('request_id'), $revision);
+            });
         } catch (BookingException $exception) {
             $key = match ($exception->errorCode) {
                 'vehicle_unavailable' => $found->booking_group_id === null ? 'offer_vehicle_taken' : 'offer_group_vehicle_taken',
@@ -98,6 +118,7 @@ class BookingOfferController extends Controller
             'state' => $state,
             'reference' => $booking->public_id,
             'customer_name' => $booking->customer->name,
+            'needs_details' => $state === 'open' && ManualCustomerService::awaitsDetails($booking->customer),
             'vehicle_name' => $booking->vehicle->name,
             'vehicles' => $vehicles,
             'starts_on' => substr((string) $booking->getRawOriginal('starts_on'), 0, 10),

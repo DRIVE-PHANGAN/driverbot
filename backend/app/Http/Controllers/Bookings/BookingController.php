@@ -119,7 +119,7 @@ class BookingController extends Controller
 
         try {
             $booking = DB::transaction(function () use ($data, $admin, $customers, $bookings, $request): Booking {
-                $customer = $customers->resolve(
+                $customer = $data['customer_mode'] === 'link' ? $customers->placeholder() : $customers->resolve(
                     $data['customer_mode'] === 'existing' ? (int) $data['customer_id'] : null,
                     $this->nullable($data['customer_name'] ?? null),
                     $this->nullable($data['phone'] ?? null),

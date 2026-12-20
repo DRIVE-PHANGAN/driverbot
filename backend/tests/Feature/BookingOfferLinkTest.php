@@ -11,6 +11,7 @@ use App\Domain\Bookings\Exceptions\BookingException;
 use App\Domain\Bookings\Services\BookingDetailsService;
 use App\Domain\Bookings\Services\BookingOfferLinkService;
 use App\Domain\Bookings\Services\BookingService;
+use App\Domain\Customers\Services\ManualCustomerService;
 use App\Domain\Pricing\Services\BookingPriceSnapshotService;
 use App\Domain\Pricing\Services\VehiclePricingService;
 use App\Models\Booking;
@@ -254,6 +255,48 @@ class BookingOfferLinkTest extends TestCase
     }
 
     /** @return array{terms_accepted: string, terms_version: string, offer_revision: string} */
+    public function test_customer_without_a_name_fills_in_name_and_phone_on_the_link(): void
+    {
+        $this->customer = app(ManualCustomerService::class)->placeholder();
+        $booking = $this->request();
+        $path = (string) parse_url($this->issue($booking), PHP_URL_PATH);
+
+        $this->get($path)->assertOk()->assertSee('data-offer-details', false)->assertSee('name="phone"', false)
+            ->assertDontSee(ManualCustomerService::PLACEHOLDER_NAME);
+
+        // Name and phone are required before the booking can be confirmed.
+        $confirmation = $this->confirmationData($path);
+        $this->post($path, $confirmation)->assertSessionHasErrors(['name', 'phone']);
+        $this->post($path, [...$confirmation, 'name' => 'Maria Guest', 'phone' => 'call me'])->assertSessionHasErrors('phone');
+        $this->assertSame(BookingStatus::Pending, $booking->refresh()->bookingStatus());
+        $this->assertSame(ManualCustomerService::PLACEHOLDER_NAME, $this->customer->refresh()->name);
+
+        $this->post($path, [...$confirmation, 'name' => ' Maria Guest ', 'phone' => '+66 81 234 5678', 'telegram_username' => '@maria_guest'])
+            ->assertRedirect($path)->assertSessionHas('offer_confirmed');
+        $this->assertSame(BookingStatus::Approved, $booking->refresh()->bookingStatus());
+        $customer = $this->customer->refresh();
+        $this->assertSame('Maria Guest', $customer->name);
+        $this->assertFalse(ManualCustomerService::awaitsDetails($customer));
+        $this->assertDatabaseHas('customer_contacts', ['customer_id' => $customer->id, 'type' => 'phone', 'normalized_value' => '+66812345678']);
+        $this->assertDatabaseHas('customer_contacts', ['customer_id' => $customer->id, 'type' => 'telegram_username', 'normalized_value' => 'maria_guest']);
+
+        // The confirmed page no longer asks for details.
+        $this->get($path)->assertOk()->assertDontSee('data-offer-details', false);
+    }
+
+    public function test_details_are_not_saved_when_the_confirmation_fails(): void
+    {
+        $this->customer = app(ManualCustomerService::class)->placeholder();
+        $booking = $this->request();
+        $path = (string) parse_url($this->issue($booking), PHP_URL_PATH);
+
+        $this->post($path, [...$this->confirmationData($path), 'offer_revision' => str_repeat('a', 64), 'name' => 'Maria Guest', 'phone' => '+66812345678'])
+            ->assertSessionHasErrors('offer');
+        $this->assertSame(BookingStatus::Pending, $booking->refresh()->bookingStatus());
+        $this->assertTrue(ManualCustomerService::awaitsDetails($this->customer->refresh()));
+        $this->assertDatabaseMissing('customer_contacts', ['customer_id' => $this->customer->id]);
+    }
+
     private function confirmationData(string $path): array
     {
         $html = $this->get($path)->assertOk()->getContent();
