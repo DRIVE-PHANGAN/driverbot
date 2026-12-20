@@ -21,6 +21,7 @@ use App\Models\ServiceApiClient;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Arr;
 
 class AdminBookingPresenter
@@ -56,7 +57,7 @@ class AdminBookingPresenter
                 'created_at' => $this->dateTime($history->created_at),
             ])->values()->all(),
             'actions' => array_fill_keys(['approve', 'offer_link', 'reject', 'activate', 'cancel', 'no_show', 'change_dates', 'change_vehicle', 'reoffer', 'edit_note',
-                'recalculate_price', 'override_price', 'extend', 'restore_completion', 'add_vehicle', 'approve_group'], false)
+                'recalculate_price', 'override_price', 'extend', 'restore_completion', 'add_vehicle', 'approve_group', 'swap_vehicle'], false)
                 + ['complete' => $booking->bookingStatus() === BookingStatus::Active
                     && app(AdminCapabilityAuthorizer::class)->allows($this->authenticatedAdminId(), 'complete_rentals')],
         ];
@@ -264,6 +265,7 @@ class AdminBookingPresenter
             'vehicle_changes' => $this->vehicleChanges($booking),
             'reoffers' => $this->reoffers($booking),
             'group' => $this->group($booking),
+            'swap_chain' => $this->swapChain($booking),
             'actions' => $this->actions($booking),
             'extension_context' => app(BookingExtensionService::class)->context($booking),
             'extensions' => $booking->extensions->map(fn (BookingExtension $extension): array => $this->extension($extension))->all(),
@@ -345,7 +347,66 @@ class AdminBookingPresenter
             'override_price' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
             'extend' => $this->canExtend($booking),
             'add_vehicle' => $status === BookingStatus::Pending && (bool) $booking->pendingExpiresAt()?->isFuture(),
+            'swap_vehicle' => in_array($status, [BookingStatus::Approved, BookingStatus::Active], true)
+                && $booking->ends_on->diffInDays($booking->starts_on, true) >= 2,
             'approve_group' => $booking->booking_group_id !== null && $status === BookingStatus::Pending && (bool) $booking->pendingExpiresAt()?->isFuture(),
+        ];
+    }
+
+    /**
+     * One rental split by bike swaps: every piece (own bike and dates) in date order,
+     * and the total of the pieces that were not cancelled.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function swapChain(Booking $booking): ?array
+    {
+        if ($booking->swapped_from_booking_id === null && ! Booking::query()->where('swapped_from_booking_id', $booking->id)->exists()) {
+            return null;
+        }
+        $root = $booking;
+        for ($guard = 0; $root->swapped_from_booking_id !== null && $guard < 50; $guard++) {
+            $parent = Booking::query()->find($root->swapped_from_booking_id);
+            if (! $parent instanceof Booking) {
+                break;
+            }
+            $root = $parent;
+        }
+        $pieces = new EloquentCollection([$root]);
+        $frontier = [$root->id];
+        for ($guard = 0; $frontier !== [] && $guard < 50; $guard++) {
+            $children = Booking::query()->whereIn('swapped_from_booking_id', $frontier)->get();
+            $pieces = $pieces->concat($children);
+            $frontier = $children->pluck('id')->all();
+        }
+        $pieces = $pieces->unique('id');
+        $pieces->load(['vehicle', 'latestPriceSnapshot']);
+        $pieces = $pieces->sortBy(fn (Booking $piece): string => $this->date($piece, 'starts_on').' '.$piece->getRawOriginal('pickup_time'))->values();
+        $removed = array_map(fn (BookingStatus $status): string => $status->value, BookingGroup::REMOVED_STATUSES);
+        $live = $pieces->filter(fn (Booking $piece): bool => ! in_array($piece->getRawOriginal('status'), $removed, true));
+        $currencies = $live->map(fn (Booking $piece): ?string => $piece->latestPriceSnapshot?->currency)->unique();
+        $priced = $live->isNotEmpty() && $live->every(fn (Booking $piece): bool => $piece->latestPriceSnapshot !== null) && $currencies->count() === 1;
+
+        return [
+            'total' => ! $priced ? null : [
+                'final_total' => (int) $live->sum(fn (Booking $piece): int => (int) $piece->latestPriceSnapshot?->final_total),
+                'currency' => (string) $currencies->first(),
+            ],
+            'starts_on' => $live->isEmpty() ? null : $this->date($live->first(), 'starts_on'),
+            'ends_on' => $live->isEmpty() ? null : $this->date($live->last(), 'ends_on'),
+            'bookings' => $pieces->map(fn (Booking $piece): array => [
+                'public_id' => (string) $piece->public_id,
+                'vehicle_name' => (string) $piece->vehicle?->name,
+                'status' => (string) $piece->getRawOriginal('status'),
+                'starts_on' => $this->date($piece, 'starts_on'),
+                'ends_on' => $this->date($piece, 'ends_on'),
+                'pickup_time' => $this->time($piece, 'pickup_time'),
+                'return_time' => $this->time($piece, 'return_time'),
+                'final_total' => $piece->latestPriceSnapshot === null ? null : (int) $piece->latestPriceSnapshot->final_total,
+                'currency' => $piece->latestPriceSnapshot?->currency,
+                'current' => (int) $piece->id === (int) $booking->id,
+                'removed' => in_array($piece->getRawOriginal('status'), $removed, true),
+            ])->all(),
         ];
     }
 

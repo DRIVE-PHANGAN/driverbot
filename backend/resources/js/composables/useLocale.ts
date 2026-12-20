@@ -1209,6 +1209,31 @@ const russianMessages: Record<string, string> = {
     'New request offered': 'Предложена новая заявка',
     'Another vehicle can be offered only for a request closed as unavailable or expired.':
         'Другую технику можно предложить только для заявки, закрытой как недоступная или истёкшая.',
+    'Swap bike from a date': 'Сменить байк с даты',
+    'Until the swap the customer rides the current bike, after it the new one. The return date stays the same; each part becomes its own booking linked to this one.':
+        'До замены клиент катается на текущем байке, после — на новом. Дата возврата не меняется; каждая часть становится отдельной бронью, связанной с этой.',
+    'Swap date': 'Дата замены',
+    'Swap time': 'Время замены',
+    'The agreed total is split by days': 'Сумма брони делится по дням',
+    'new bike': 'новый байк',
+    'Each part can be changed later.': 'Каждую часть можно потом поправить.',
+    'Choose the swap date to see free bikes.':
+        'Выберите дату замены, чтобы увидеть свободные байки.',
+    'No other bike is free from this date to the return.':
+        'С этой даты до возврата нет других свободных байков.',
+    'Free bikes from the swap to the return':
+        'Свободные байки с даты замены до возврата',
+    'Swap bike': 'Сменить байк',
+    'Bike swapped from the chosen date.': 'Байк заменён с выбранной даты.',
+    'Rental with a bike swap': 'Аренда со сменой байка',
+    'Total for the whole rental': 'Итого за всю аренду',
+    'Choose the swap date and time.': 'Укажите дату и время замены.',
+    'A bike can be swapped from a date only in a confirmed or active booking.':
+        'Сменить байк с даты можно только в подтверждённой или активной брони.',
+    'The swap date must be after the pickup day and before the return day.':
+        'Дата замены должна быть позже дня выдачи и раньше дня возврата.',
+    'Mark the bike as handed over before recording a swap in the past.':
+        'Чтобы записать замену в прошлом, сначала отметьте, что байк выдан.',
     'Add bike': 'Добавить байк',
     'Add a bike to this booking': 'Добавить байк в бронирование',
     'The same customer, dates and delivery. Each bike gets its own price; the customer confirms all bikes with one link.':
