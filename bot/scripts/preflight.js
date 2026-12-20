@@ -1,5 +1,5 @@
 const {spawnSync} = require("child_process");
-require("dotenv").config();
+require("dotenv").config({quiet: true});
 const {isLaravelMode} = require("../config/runtime");
 
 const LEGACY_CHECKS = [
