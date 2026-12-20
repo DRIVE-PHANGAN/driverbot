@@ -218,7 +218,8 @@ class BookingEventRecorder
                 excludedAdminId: $actor->type === ActorType::Admin ? $actor->adminId : null,
             );
         }
-        if ($status === BookingStatus::Approved && $actor->type === ActorType::Customer) {
+        // A group link sends one message for all its bikes (BookingOfferLinkService).
+        if ($status === BookingStatus::Approved && $actor->type === ActorType::Customer && $booking->booking_group_id === null) {
             // The customer confirmed a booking link the team sent; tell the team.
             $this->outbox->enqueueAdmins(
                 'booking.confirmed_by_client',

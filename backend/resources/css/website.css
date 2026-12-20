@@ -1060,6 +1060,24 @@ details[open] > summary .chevron {
     text-align: right;
     font-weight: 600;
 }
+.offer-vehicles {
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.offer-vehicles li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 20px;
+    border-bottom: 1px solid var(--line);
+    padding: 10px 0;
+    font-size: 15px;
+}
+.offer-vehicles li span:last-child {
+    font-weight: 600;
+    white-space: nowrap;
+}
 .rental-panel {
     background: #151618;
     border: 1px solid #414246;

@@ -134,6 +134,9 @@ async function copy(): Promise<void> {
                             'The customer opens the link, checks the booking, accepts the rental terms and confirms. Until then the vehicle stays available to others.',
                         )
                     }}
+                    <template v-if="booking.group">
+                        {{ t('The link covers all bikes in this booking.') }}
+                    </template>
                 </DialogDescription>
             </DialogHeader>
             <div class="grid gap-4">
