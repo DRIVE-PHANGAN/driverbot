@@ -1209,6 +1209,7 @@ const russianMessages: Record<string, string> = {
     'New request offered': 'Предложена новая заявка',
     'Another vehicle can be offered only for a request closed as unavailable or expired.':
         'Другую технику можно предложить только для заявки, закрытой как недоступная или истёкшая.',
+    'In the way on this bike': 'Мешает на этом байке',
     'Swap bike from a date': 'Сменить байк с даты',
     'Until the swap the customer rides the current bike, after it the new one. The return date stays the same; each part becomes its own booking linked to this one.':
         'До замены клиент катается на текущем байке, после — на новом. Дата возврата не меняется; каждая часть становится отдельной бронью, связанной с этой.',
