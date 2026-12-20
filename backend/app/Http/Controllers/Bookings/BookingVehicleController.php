@@ -89,4 +89,25 @@ class BookingVehicleController extends Controller
 
         return $this->bookingShowRedirect($request, $booking);
     }
+
+    /** A closed request gets a new pending request with another free vehicle; the admin lands on it. */
+    public function reoffer(UpdateBookingVehicleRequest $request, Booking $booking, BookingService $bookings): RedirectResponse
+    {
+        $data = $request->validated();
+
+        try {
+            $offer = $bookings->reofferWithVehicle(
+                $booking,
+                new ChangeBookingVehicleData((int) $data['vehicle_id'], $data['price_mode'] === 'new'),
+                BookingActor::admin($this->adminFrom($request)->id),
+                $this->requestId($request),
+            );
+        } catch (BookingException|PricingException $exception) {
+            $this->throwAsValidation($exception, 'vehicle');
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'New request created. Send the client a link to confirm it.']);
+
+        return redirect()->route('bookings.show', $offer);
+    }
 }

@@ -1190,6 +1190,19 @@ const russianMessages: Record<string, string> = {
     'New price accepted': 'Принята новая цена',
     'Price kept': 'Цена сохранена',
     'Booking vehicle changed.': 'Техника в брони изменена.',
+    'Offer another vehicle': 'Предложить другую технику',
+    'A new request is created for the same client, dates and delivery with the chosen vehicle. This closed request stays in history. Then send the client a link to confirm the new request.':
+        'Будет создана новая заявка на того же клиента, те же даты и доставку с выбранной техникой. Закрытая заявка останется в истории. Затем отправьте клиенту ссылку для подтверждения новой заявки.',
+    'Vehicle in the closed request': 'Техника в закрытой заявке',
+    'Price in the new request': 'Цена в новой заявке',
+    'Create new request': 'Создать новую заявку',
+    'New request created. Send the client a link to confirm it.':
+        'Новая заявка создана. Отправьте клиенту ссылку для подтверждения.',
+    'Offered instead of the closed request':
+        'Предложена взамен закрытой заявки',
+    'New request offered': 'Предложена новая заявка',
+    'Another vehicle can be offered only for a request closed as unavailable or expired.':
+        'Другую технику можно предложить только для заявки, закрытой как недоступная или истёкшая.',
     'Choose a different vehicle.': 'Выберите другую технику.',
     'This vehicle is not in service.': 'Эта техника не в работе.',
     'The vehicle cannot be changed in the current booking status.':

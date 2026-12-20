@@ -29,6 +29,9 @@ use InvalidArgumentException;
 
 class BookingService
 {
+    /** Closed requests that can be offered again with another vehicle. */
+    public const REOFFERABLE_STATUSES = [BookingStatus::CancelledUnavailable, BookingStatus::Expired];
+
     public function __construct(
         private readonly BookingStateMachine $stateMachine,
         private readonly BookingStatusMutationGuard $statusGuard,
@@ -548,6 +551,90 @@ class BookingService
             $this->availability->rethrowAsBookingConflict($exception, $data->vehicleId,
                 $this->dateValue($booking, 'starts_on'), $this->dateValue($booking, 'ends_on'));
         }
+    }
+
+    /**
+     * A request closed because its vehicle was taken gets a new pending request
+     * for the same client, dates and delivery with another free vehicle. The
+     * closed request keeps its history; the new one can be sent as an offer link.
+     */
+    public function reofferWithVehicle(
+        Booking $closed,
+        ChangeBookingVehicleData $data,
+        BookingActor $actor,
+        ?string $requestId = null,
+    ): Booking {
+        $this->assertActor($actor, ActorType::Admin);
+        $this->assertActor($actor, ActorType::Admin, 'create_bookings');
+
+        return DB::transaction(function () use ($closed, $data, $actor, $requestId): Booking {
+            $locked = $this->lockBooking($closed);
+            if (! in_array($locked->bookingStatus(), self::REOFFERABLE_STATUSES, true)) {
+                throw new BookingException('booking_reoffer_unavailable', 'Another vehicle can be offered only for a request closed as unavailable or expired.', 409, [
+                    'status' => $locked->bookingStatus()->value,
+                ]);
+            }
+            if ($data->vehicleId === (int) $locked->vehicle_id) {
+                throw new BookingException('booking_vehicle_unchanged', 'Choose a different vehicle.', 422);
+            }
+            $newVehicle = Vehicle::query()->find($data->vehicleId);
+            if (! $newVehicle instanceof Vehicle || $newVehicle->archived_at !== null || ! $newVehicle->is_active) {
+                throw new BookingException('vehicle_not_bookable', 'This vehicle is not in service.', 422);
+            }
+            $previousPrice = $locked->priceSnapshots()->first();
+            $keepPrice = ! $data->acceptNewPrice && $previousPrice !== null;
+            $dates = $this->bookingDateValues($locked);
+            $deliveryAddress = $this->nullableString($locked->delivery_address);
+
+            $offer = $this->create(new CreateBookingData(
+                customerId: (int) $locked->customer_id,
+                vehicleId: (int) $newVehicle->id,
+                startsOn: $dates['starts_on'],
+                endsOn: $dates['ends_on'],
+                source: $locked->source,
+                initialStatus: BookingStatus::Pending,
+                pickupTime: $dates['pickup_time'],
+                returnTime: $dates['return_time'],
+                clientComment: $this->nullableString($locked->client_comment),
+                helmetsQuantity: (int) $locked->helmets_quantity,
+                deliveryRequired: (bool) $locked->delivery_required && $deliveryAddress !== null,
+                deliveryAddress: $deliveryAddress,
+                manualTotal: $keepPrice ? (int) $previousPrice->final_total : null,
+                manualPriceReason: $keepPrice ? 'Same price as the closed request #'.$this->shortPublicId((string) $locked->public_id) : null,
+            ), $actor, $requestId);
+
+            $offer->forceFill([
+                'contact_name' => $locked->contact_name,
+                'contact_phone' => $locked->contact_phone,
+                'contact_telegram' => $locked->contact_telegram,
+                'contact_snapshot' => $locked->getAttribute('contact_snapshot'),
+            ])->save();
+
+            $currentPrice = $offer->priceSnapshots()->first();
+            AuditLog::query()->create([
+                'actor_type' => ActorType::Admin, 'actor_admin_id' => $actor->adminId,
+                'subject_type' => Booking::class, 'subject_id' => (string) $locked->public_id,
+                'action' => 'booking.reoffered',
+                'old_values' => [
+                    'vehicle_id' => (int) $locked->vehicle_id, 'vehicle_name' => (string) $locked->vehicle?->name,
+                    'final_total' => $previousPrice === null ? null : (int) $previousPrice->final_total,
+                ],
+                'new_values' => [
+                    'booking_public_id' => (string) $offer->public_id,
+                    'vehicle_id' => (int) $newVehicle->id, 'vehicle_name' => (string) $newVehicle->name,
+                    'price_mode' => $keepPrice ? 'keep' : 'new',
+                    'final_total' => $currentPrice === null ? null : (int) $currentPrice->final_total,
+                ],
+                'request_id' => $requestId,
+            ]);
+
+            return $offer->fresh(['priceSnapshots', 'occupancy', 'vehicle']) ?? $offer;
+        }, 3);
+    }
+
+    private function shortPublicId(string $publicId): string
+    {
+        return strtoupper(substr(str_replace('-', '', $publicId), -12));
     }
 
     public function updateAdminNote(

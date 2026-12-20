@@ -5,6 +5,7 @@ namespace App\Domain\Bookings\Presenters;
 use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Services\BookingExtensionService;
+use App\Domain\Bookings\Services\BookingService;
 use App\Domain\Customers\Enums\ContactType;
 use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Domain\Vehicles\Services\VehiclePhotoService;
@@ -52,7 +53,7 @@ class AdminBookingPresenter
                 'to_status' => $history->getRawOriginal('to_status'),
                 'created_at' => $this->dateTime($history->created_at),
             ])->values()->all(),
-            'actions' => array_fill_keys(['approve', 'offer_link', 'reject', 'activate', 'cancel', 'no_show', 'change_dates', 'change_vehicle', 'edit_note',
+            'actions' => array_fill_keys(['approve', 'offer_link', 'reject', 'activate', 'cancel', 'no_show', 'change_dates', 'change_vehicle', 'reoffer', 'edit_note',
                 'recalculate_price', 'override_price', 'extend', 'restore_completion'], false)
                 + ['complete' => $booking->bookingStatus() === BookingStatus::Active
                     && app(AdminCapabilityAuthorizer::class)->allows($this->authenticatedAdminId(), 'complete_rentals')],
@@ -257,6 +258,7 @@ class AdminBookingPresenter
                 'created_at' => $this->dateTime($document->created_at),
             ])->values()->all(),
             'vehicle_changes' => $this->vehicleChanges($booking),
+            'reoffers' => $this->reoffers($booking),
             'actions' => $this->actions($booking),
             'extension_context' => app(BookingExtensionService::class)->context($booking),
             'extensions' => $booking->extensions->map(fn (BookingExtension $extension): array => $this->extension($extension))->all(),
@@ -282,6 +284,33 @@ class AdminBookingPresenter
         ])->all());
     }
 
+    /**
+     * Links between a closed request and the new requests offered instead of it.
+     *
+     * @return array{offered: list<array{public_id: string, vehicle_name: string, actor_name: string|null, created_at: string|null}>, replaces: array{public_id: string, vehicle_name: string}|null}
+     */
+    private function reoffers(Booking $booking): array
+    {
+        $offered = AuditLog::query()->where('subject_type', Booking::class)->where('subject_id', (string) $booking->public_id)
+            ->where('action', 'booking.reoffered')->orderByDesc('id')->limit(20)->get();
+        $admins = User::query()->whereIn('id', $offered->pluck('actor_admin_id')->filter()->unique())->pluck('name', 'id');
+        $source = AuditLog::query()->where('subject_type', Booking::class)->where('action', 'booking.reoffered')
+            ->where('new_values->booking_public_id', (string) $booking->public_id)->latest('id')->first();
+
+        return [
+            'offered' => array_values($offered->map(fn (AuditLog $log): array => [
+                'public_id' => (string) ($log->new_values['booking_public_id'] ?? ''),
+                'vehicle_name' => (string) ($log->new_values['vehicle_name'] ?? ''),
+                'actor_name' => $log->actor_admin_id === null ? null : $this->nullableString($admins->get($log->actor_admin_id)),
+                'created_at' => $this->dateTime($log->created_at),
+            ])->all()),
+            'replaces' => $source === null ? null : [
+                'public_id' => (string) $source->subject_id,
+                'vehicle_name' => (string) ($source->old_values['vehicle_name'] ?? ''),
+            ],
+        ];
+    }
+
     /** @return array<string, bool> */
     private function actions(Booking $booking): array
     {
@@ -304,6 +333,8 @@ class AdminBookingPresenter
             'no_show' => $status === BookingStatus::Approved && ! now($this->timezone())->isBefore($this->startsAt($booking)),
             'change_dates' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
             'change_vehicle' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
+            'reoffer' => in_array($status, BookingService::REOFFERABLE_STATUSES, true)
+                && $booking->starts_on->format('Y-m-d') >= now($this->timezone())->format('Y-m-d'),
             'edit_note' => true,
             'recalculate_price' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
             'override_price' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
