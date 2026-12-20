@@ -34,6 +34,18 @@ export type ShareCardBooking = {
 
 export type ShareCardRow = { label: string; value: string };
 
+export type ShareCardContact = {
+    kind: 'whatsapp' | 'telegram' | 'maps';
+    label: string;
+    value: string;
+    url: string;
+};
+
+export type ShareCardLinks = {
+    telegram?: string | null;
+    maps?: string | null;
+};
+
 export type ShareCardData = {
     locale: ShareCardLocale;
     reference: string;
@@ -47,6 +59,7 @@ export type ShareCardData = {
     rows: ShareCardRow[];
     qrUrl: string | null;
     qrCaption: string;
+    contacts: ShareCardContact[];
     footer: string;
     labels: { badge: string; start: string; end: string; total: string };
 };
@@ -67,6 +80,9 @@ const TEXT = {
         note: 'Note',
         received: 'received',
         qr: 'Scan to message us on WhatsApp',
+        maps: 'Our office',
+        mapsValue: 'Ban Tai · Google Maps',
+        shareIntro: 'Your booking with Drive Phangan',
         greeting: 'Hi! My booking',
     },
     ru: {
@@ -84,6 +100,9 @@ const TEXT = {
         note: 'Заметка',
         received: 'получено',
         qr: 'Наведите камеру, чтобы написать нам в WhatsApp',
+        maps: 'Наш офис',
+        mapsValue: 'Бан Тай · Google Maps',
+        shareIntro: 'Ваша бронь в Drive Phangan',
         greeting: 'Здравствуйте! Моя бронь',
     },
 } as const;
@@ -200,9 +219,45 @@ export function shareCardData(
     booking: ShareCardBooking,
     locale: ShareCardLocale,
     whatsappUrl: string | null | undefined,
+    links: ShareCardLinks = {},
     footer = 'Ban Tai, Koh Phangan · drivephangan.com',
 ): ShareCardData {
     const text = TEXT[locale];
+    const contacts: ShareCardContact[] = [];
+    const chat = whatsappLink(whatsappUrl, booking.public_id, locale);
+    const phone = chat ? /wa\.me\/(\d+)/.exec(chat)?.[1] : undefined;
+
+    if (chat && phone) {
+        contacts.push({
+            kind: 'whatsapp',
+            label: 'WhatsApp',
+            value: `+${phone}`,
+            url: chat,
+        });
+    }
+
+    const telegram = links.telegram
+        ? /^https:\/\/t\.me\/([A-Za-z0-9_]{5,32})$/.exec(links.telegram)
+        : null;
+
+    if (telegram) {
+        contacts.push({
+            kind: 'telegram',
+            label: 'Telegram',
+            value: `@${telegram[1]}`,
+            url: links.telegram!,
+        });
+    }
+
+    if (links.maps && /^https:\/\//.test(links.maps)) {
+        contacts.push({
+            kind: 'maps',
+            label: text.maps,
+            value: text.mapsValue,
+            url: links.maps,
+        });
+    }
+
     const days = Math.max(1, Number(booking.total_days) || 1);
     const currency = booking.price?.currency ?? 'THB';
     const totalValue = booking.price?.final_total ?? null;
@@ -274,6 +329,7 @@ export function shareCardData(
         rows,
         qrUrl: whatsappLink(whatsappUrl, booking.public_id, locale),
         qrCaption: text.qr,
+        contacts,
         footer,
         labels: {
             badge: text.badge,
@@ -282,6 +338,18 @@ export function shareCardData(
             total: text.total,
         },
     };
+}
+
+/** Message sent together with the picture: the links stay clickable in chats. */
+export function shareText(data: ShareCardData): string {
+    const text = TEXT[data.locale];
+
+    return [
+        `${text.shareIntro}: ${data.vehicle}`,
+        `${data.start} → ${data.end} (${data.days})${data.total ? ` · ${data.total}` : ''}`,
+        '',
+        ...data.contacts.map((contact) => `${contact.label}: ${contact.url}`),
+    ].join('\n');
 }
 
 /** Same-origin path for a stored photo, so the canvas can still be saved. */
@@ -566,6 +634,63 @@ function drawQr(
     );
 }
 
+/** Small round badge per contact: WhatsApp green, Telegram blue, map pin red. */
+function contactIcon(
+    ctx: Ctx,
+    kind: ShareCardContact['kind'],
+    x: number,
+    y: number,
+): void {
+    const colors = {
+        whatsapp: '#25d366',
+        telegram: '#2aabee',
+        maps: '#ea4335',
+    };
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = colors[kind];
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    if (kind === 'telegram') {
+        // paper plane
+        ctx.beginPath();
+        ctx.moveTo(x - 4.5, y - 0.5);
+        ctx.lineTo(x + 4.5, y - 4);
+        ctx.lineTo(x + 2.5, y + 4.5);
+        ctx.lineTo(x - 0.5, y + 1.5);
+        ctx.closePath();
+        ctx.fill();
+    } else if (kind === 'maps') {
+        // pin
+        ctx.beginPath();
+        ctx.arc(x, y - 1.5, 3.6, Math.PI, 0);
+        ctx.lineTo(x, y + 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x, y - 1.6, 1.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#ea4335';
+        ctx.fill();
+    } else {
+        // phone handset in a bubble
+        ctx.beginPath();
+        ctx.arc(x, y, 4.6, 0.75 * Math.PI, 2.75 * Math.PI);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x - 3.3, y + 3.3);
+        ctx.lineTo(x - 5, y + 5);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
 /**
  * Draws the card and returns its logical height. Call once with a 2D context of
  * any size to measure, then again on a canvas of `WIDTH × height` (times scale).
@@ -788,22 +913,38 @@ export function drawShareCard(
         }
 
         y += boxH + 12;
-    } else {
-        const number = data.qrUrl
-            ? /wa\.me\/(\d+)/.exec(data.qrUrl)?.[1]
-            : undefined;
+    } else if (data.contacts.length) {
+        y += 4;
+        const rowH = 28;
+        const boxH = data.contacts.length * rowH + 12;
+        glass(ctx, PAD, y, INNER, boxH, 16);
+        data.contacts.forEach((contact, index) => {
+            const cy = y + 6 + index * rowH + rowH / 2;
 
-        if (number) {
-            y += 4;
+            if (index > 0) {
+                ctx.fillStyle = 'rgba(255,255,255,0.08)';
+                ctx.fillRect(PAD + 14, cy - rowH / 2, INNER - 28, 1);
+            }
+
+            contactIcon(ctx, contact.kind, PAD + 24, cy);
+            ctx.textBaseline = 'middle';
+            ctx.font = `500 12.5px ${FONT}`;
+            ctx.fillStyle = TEXT_SOFT;
+            ctx.fillText(contact.label, PAD + 42, cy);
             ctx.font = `700 13px ${FONT}`;
-            ctx.fillStyle = ORANGE_HI;
-            ctx.textAlign = 'center';
-            ctx.fillText(`WhatsApp +${number}`, WIDTH / 2, y + 12);
+            ctx.fillStyle = contact.kind === 'maps' ? TEXT_MAIN : ORANGE_HI;
+            ctx.textAlign = 'right';
+            ctx.fillText(
+                fitText(ctx, contact.value, INNER - 140),
+                WIDTH - PAD - 14,
+                cy,
+            );
             ctx.textAlign = 'left';
-            y += 22;
-        } else {
-            y += 4;
-        }
+            ctx.textBaseline = 'alphabetic';
+        });
+        y += boxH + 10;
+    } else {
+        y += 4;
     }
 
     ctx.font = `500 11.5px ${FONT}`;

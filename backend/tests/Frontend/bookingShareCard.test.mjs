@@ -7,6 +7,7 @@ import {
     shareDate,
     shareMoney,
     whatsappLink,
+    shareText,
 } from '../../resources/js/lib/bookingShareCard.ts';
 
 const booking = {
@@ -113,4 +114,35 @@ test('stored photos are loaded from the admin host itself', () => {
     );
     assert.equal(sameOriginPath('https://cdn.example.com/x.jpg', origin), null);
     assert.equal(sameOriginPath(null, origin), null);
+});
+
+test('contacts: WhatsApp with the booking typed, Telegram handle, office map; unsafe links dropped', () => {
+    const data = shareCardData(booking, 'en', 'https://wa.me/66971819946', {
+        telegram: 'https://t.me/KohPhanganDrive',
+        maps: 'https://maps.google.com/?q=9.7010743,100.0317646',
+    });
+
+    assert.deepEqual(
+        data.contacts.map((contact) => [contact.kind, contact.value]),
+        [
+            ['whatsapp', '+66971819946'],
+            ['telegram', '@KohPhanganDrive'],
+            ['maps', 'Ban Tai · Google Maps'],
+        ],
+    );
+    assert.match(
+        shareText(data),
+        /WhatsApp: https:\/\/wa\.me\/66971819946\?text=/,
+    );
+    assert.match(shareText(data), /Telegram: https:\/\/t\.me\/KohPhanganDrive/);
+    assert.match(
+        shareText(data),
+        /Our office: https:\/\/maps\.google\.com\/\?q=9\.7010743,100\.0317646/,
+    );
+
+    const unsafe = shareCardData(booking, 'ru', null, {
+        telegram: 'https://evil.example/x',
+        maps: 'javascript:alert(1)',
+    });
+    assert.deepEqual(unsafe.contacts, []);
 });

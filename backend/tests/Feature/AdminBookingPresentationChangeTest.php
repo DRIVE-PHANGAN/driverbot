@@ -120,6 +120,23 @@ class AdminBookingPresentationChangeTest extends TestCase
         $this->assertSame('https://wa.me/66971819946', $this->presentation($booking)['share_whatsapp_url']);
     }
 
+    public function test_share_card_telegram_and_map_use_the_site_settings_or_safe_defaults(): void
+    {
+        $booking = Booking::factory()->create();
+
+        config(['website.contacts.telegram' => null, 'website.contacts.maps' => null]);
+        $this->assertSame('https://t.me/KohPhanganDrive', $this->presentation($booking)['share_telegram_url']);
+        $this->assertSame('https://maps.google.com/?q=9.7010743,100.0317646', $this->presentation($booking)['share_maps_url']);
+
+        config(['website.contacts.telegram' => 'https://t.me/DrivePhanganOffice', 'website.contacts.maps' => 'https://maps.app.goo.gl/AbCdEf123']);
+        $this->assertSame('https://t.me/DrivePhanganOffice', $this->presentation($booking)['share_telegram_url']);
+        $this->assertSame('https://maps.app.goo.gl/AbCdEf123', $this->presentation($booking)['share_maps_url']);
+
+        config(['website.contacts.telegram' => 'https://evil.example/x', 'website.contacts.maps' => 'javascript:alert(1)']);
+        $this->assertSame('https://t.me/KohPhanganDrive', $this->presentation($booking)['share_telegram_url']);
+        $this->assertSame('https://maps.google.com/?q=9.7010743,100.0317646', $this->presentation($booking)['share_maps_url']);
+    }
+
     public function test_saved_price_days_use_the_snapshot_with_manual_total_and_payments_separate(): void
     {
         $booking = Booking::factory()->create(['starts_on' => '2026-11-06', 'ends_on' => '2026-11-11', 'prepayment_amount' => 1500, 'deposit_amount' => 5000]);

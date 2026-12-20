@@ -1170,6 +1170,8 @@ function deleteDocument(id: number): void {
                     <BookingShareCard
                         :booking="booking"
                         :whatsapp-url="booking.share_whatsapp_url ?? null"
+                        :telegram-url="booking.share_telegram_url ?? null"
+                        :maps-url="booking.share_maps_url ?? null"
                     />
                 </section>
                 <section

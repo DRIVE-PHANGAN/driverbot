@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Download, ImageIcon, Share2 } from '@lucide/vue';
+import { Check, Copy, Download, ImageIcon, Share2 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/composables/useLocale';
@@ -8,12 +8,15 @@ import {
     SHARE_CARD_WIDTH,
     sameOriginPath,
     shareCardData,
+    shareText,
 } from '@/lib/bookingShareCard';
 import type { ShareCardBooking, ShareCardLocale } from '@/lib/bookingShareCard';
 
 const props = defineProps<{
     booking: ShareCardBooking & { vehicle_photo_url: string | null };
     whatsappUrl: string | null;
+    telegramUrl?: string | null;
+    mapsUrl?: string | null;
 }>();
 
 const { t } = useLocale();
@@ -25,9 +28,13 @@ const canvas = ref<HTMLCanvasElement | null>(null);
 const busy = ref(false);
 const message = ref<string | null>(null);
 const canShareFiles = ref(false);
+const copied = ref(false);
 
 const data = computed(() =>
-    shareCardData(props.booking, cardLocale.value, props.whatsappUrl),
+    shareCardData(props.booking, cardLocale.value, props.whatsappUrl, {
+        telegram: props.telegramUrl,
+        maps: props.mapsUrl,
+    }),
 );
 const fileName = computed(
     () => `drive-phangan-booking-${props.booking.public_id}.png`,
@@ -163,11 +170,30 @@ async function share(): Promise<void> {
     const file = new File([blob], fileName.value, { type: 'image/png' });
 
     try {
-        await navigator.share({ files: [file], title: data.value.vehicle });
+        await navigator.share({
+            files: [file],
+            title: data.value.vehicle,
+            text: shareText(data.value),
+        });
     } catch (error) {
         if ((error as DOMException)?.name !== 'AbortError') {
             await download();
         }
+    }
+}
+
+// Links cannot be clicked in a picture: copy them as text to paste next to it.
+async function copyLinks(): Promise<void> {
+    message.value = null;
+
+    try {
+        await navigator.clipboard.writeText(shareText(data.value));
+        copied.value = true;
+        setTimeout(() => (copied.value = false), 2000);
+    } catch {
+        message.value = t(
+            'Could not copy. Select the text and copy it by hand.',
+        );
     }
 }
 
@@ -263,6 +289,18 @@ watch(data, () => void render(), { deep: true });
                 {{ t('Share') }}
             </Button>
         </div>
+        <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            class="mt-2 w-full"
+            data-booking-share-copy
+            @click="copyLinks"
+        >
+            <Check v-if="copied" class="size-4" />
+            <Copy v-else class="size-4" />
+            {{ copied ? t('Copied') : t('Copy text with links') }}
+        </Button>
         <p v-if="message" class="mt-2 text-sm text-destructive" role="alert">
             {{ message }}
         </p>
