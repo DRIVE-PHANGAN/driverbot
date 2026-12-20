@@ -44,6 +44,18 @@ class Booking extends Model
         return $this->belongsTo(BookingGroup::class, 'booking_group_id');
     }
 
+    /** @return BelongsTo<Booking, $this> */
+    public function swappedFrom(): BelongsTo
+    {
+        return $this->belongsTo(Booking::class, 'swapped_from_booking_id');
+    }
+
+    /** @return HasMany<Booking, $this> */
+    public function swappedTo(): HasMany
+    {
+        return $this->hasMany(Booking::class, 'swapped_from_booking_id')->orderBy('id');
+    }
+
     /** @return BelongsTo<Vehicle, $this> */
     public function vehicle(): BelongsTo
     {

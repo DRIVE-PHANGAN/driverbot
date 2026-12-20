@@ -9,6 +9,7 @@ use App\Domain\Bookings\Data\BookingActor;
 use App\Domain\Bookings\Data\ChangeBookingDatesData;
 use App\Domain\Bookings\Data\ChangeBookingVehicleData;
 use App\Domain\Bookings\Data\CreateBookingData;
+use App\Domain\Bookings\Data\SwapBookingVehicleData;
 use App\Domain\Bookings\Enums\BookingSource;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Exceptions\BookingException;
@@ -20,6 +21,7 @@ use App\Jobs\ExpireBookingRequest;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\Customer;
+use App\Models\User;
 use App\Models\Vehicle;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -556,6 +558,129 @@ class BookingService
         } catch (QueryException $exception) {
             $this->availability->rethrowAsBookingConflict($exception, $data->vehicleId,
                 $this->dateValue($booking, 'starts_on'), $this->dateValue($booking, 'ends_on'));
+        }
+    }
+
+    /**
+     * The customer moves to another bike in the middle of the rental. The booking
+     * is cut at the swap moment and a linked booking on the new bike continues it
+     * to the same end. The agreed total is split between the pieces by rental
+     * days; payments, deposit and documents stay on the first piece.
+     */
+    public function swapVehicleFromDate(
+        Booking $booking,
+        SwapBookingVehicleData $data,
+        BookingActor $actor,
+        ?string $requestId = null,
+    ): Booking {
+        $this->assertActor($actor, ActorType::Admin);
+        $this->assertActor($actor, ActorType::Admin, 'create_bookings');
+        $swapTime = $this->normalizeTime($data->swapTime);
+        if ($swapTime === null || preg_match('/^\d{4}-\d{2}-\d{2}$/D', $data->swapOn) !== 1) {
+            throw new BookingException('invalid_swap_moment', 'Choose the swap date and time.', 422);
+        }
+
+        try {
+            return DB::transaction(function () use ($booking, $data, $actor, $requestId, $swapTime): Booking {
+                $oldVehicleId = (int) $booking->vehicle_id;
+                if ($data->vehicleId === $oldVehicleId) {
+                    throw new BookingException('booking_vehicle_unchanged', 'Choose a different vehicle.', 422);
+                }
+                // Both vehicles in id order, then the booking: the lock order of every other mutation.
+                $vehicles = [];
+                foreach ([min($oldVehicleId, $data->vehicleId), max($oldVehicleId, $data->vehicleId)] as $vehicleId) {
+                    $vehicles[$vehicleId] = $this->availability->lockVehicle($vehicleId);
+                }
+                $locked = Booking::query()->lockForUpdate()->find($booking->id);
+                if (! $locked instanceof Booking) {
+                    throw new BookingException('booking_not_found', 'Booking was not found.', 404);
+                }
+                if ((int) $locked->vehicle_id !== $oldVehicleId) {
+                    throw new BookingException('booking_changed', 'The booking vehicle changed. Refresh before retrying.', 409);
+                }
+                $status = $locked->bookingStatus();
+                if (! in_array($status, [BookingStatus::Approved, BookingStatus::Active], true)) {
+                    throw new BookingException('booking_swap_locked', 'A bike can be swapped from a date only in a confirmed or active booking.', 409, [
+                        'status' => $status->value,
+                    ]);
+                }
+                $oldVehicle = $vehicles[$oldVehicleId];
+                $newVehicle = $vehicles[$data->vehicleId];
+                if ($newVehicle->archived_at !== null || ! $newVehicle->is_active) {
+                    throw new BookingException('vehicle_not_bookable', 'This vehicle is not in service.', 422);
+                }
+                $dates = $this->bookingDateValues($locked);
+                if ($data->swapOn <= $dates['starts_on'] || $data->swapOn >= $dates['ends_on']) {
+                    throw new BookingException('invalid_swap_date', 'The swap date must be after the pickup day and before the return day.', 422);
+                }
+                $timezone = $this->businessTimezone();
+                $swapAt = CarbonImmutable::createFromFormat('!Y-m-d H:i:s', "{$data->swapOn} {$swapTime}", $timezone);
+                $alreadyHappened = $swapAt instanceof CarbonImmutable && $swapAt->lte(CarbonImmutable::now($timezone));
+                if ($alreadyHappened && $status !== BookingStatus::Active) {
+                    throw new BookingException('booking_swap_not_started', 'Mark the bike as handed over before recording a swap in the past.', 409);
+                }
+                $this->availability->assertAvailable($newVehicle, $data->swapOn, $dates['ends_on'], null, $swapTime, $dates['return_time']);
+
+                $admin = User::query()->findOrFail($actor->adminId);
+                $previous = $locked->priceSnapshots()->first();
+                $firstDays = $this->period($dates['starts_on'], $data->swapOn)->totalDays();
+                $secondDays = $this->period($data->swapOn, $dates['ends_on'])->totalDays();
+                // [first piece, second piece]; together exactly the agreed total.
+                $split = null;
+                if ($previous !== null) {
+                    $total = (int) $previous->final_total;
+                    $first = (int) round($total * $firstDays / max(1, $firstDays + $secondDays));
+                    $split = [$first, $total - $first];
+                }
+                $reason = "Bike swap on {$data->swapOn}: the agreed total is split by days";
+
+                // 1. The current booking now ends at the swap moment on the old bike.
+                $attributes = ['ends_on' => $data->swapOn, 'return_time' => $swapTime];
+                if ($status === BookingStatus::Approved) {
+                    $attributes['reminder_version'] = (int) $locked->reminder_version + 1;
+                }
+                $locked->forceFill($attributes)->save();
+                $this->availability->syncBookingOccupancy($locked);
+                $this->snapshots->createAutomatic($locked,
+                    $this->pricing->quoteForPolicyOverride($oldVehicle, $this->period($dates['starts_on'], $data->swapOn), (int) $actor->adminId), $requestId);
+                if ($split !== null) {
+                    $this->snapshots->appendSwapSplit($locked, $split[0], $reason, $admin, $requestId);
+                }
+
+                // 2. The rest of the rental on the new bike, linked to the first piece.
+                $next = $this->create(new CreateBookingData(
+                    customerId: (int) $locked->customer_id,
+                    vehicleId: (int) $newVehicle->id,
+                    startsOn: $data->swapOn,
+                    endsOn: $dates['ends_on'],
+                    source: $locked->source,
+                    initialStatus: $alreadyHappened ? BookingStatus::Active : BookingStatus::Approved,
+                    pickupTime: $swapTime,
+                    returnTime: $dates['return_time'],
+                    helmetsQuantity: (int) $locked->helmets_quantity,
+                    entryMode: $alreadyHappened ? 'historical' : 'standard',
+                    historicalReason: $alreadyHappened ? 'Bike swap from booking #'.$this->shortPublicId((string) $locked->public_id) : null,
+                    historicalConfirmed: $alreadyHappened,
+                ), $actor, $requestId);
+                $next->forceFill([
+                    'swapped_from_booking_id' => $locked->id,
+                    'contact_name' => $locked->contact_name,
+                    'contact_phone' => $locked->contact_phone,
+                    'contact_telegram' => $locked->contact_telegram,
+                    'contact_snapshot' => $locked->getAttribute('contact_snapshot'),
+                ])->save();
+                if ($split !== null) {
+                    $this->snapshots->appendSwapSplit($next, $split[1], $reason, $admin, $requestId);
+                }
+
+                $this->events->recordVehicleSwapped($locked, $next, $actor, $dates, $this->bookingDateValues($locked), [
+                    'from_vehicle' => (string) $oldVehicle->name, 'to_vehicle' => (string) $newVehicle->name,
+                ], $requestId);
+
+                return $next->fresh(['priceSnapshots', 'occupancy', 'vehicle']) ?? $next;
+            }, 3);
+        } catch (QueryException $exception) {
+            $this->availability->rethrowAsBookingConflict($exception, $data->vehicleId, $data->swapOn, $this->dateValue($booking, 'ends_on'));
         }
     }
 

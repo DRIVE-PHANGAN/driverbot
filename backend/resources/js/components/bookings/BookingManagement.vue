@@ -31,6 +31,8 @@ import BookingVehiclePhotos from '@/components/bookings/BookingVehiclePhotos.vue
 import BookingVehicleChange from '@/components/bookings/BookingVehicleChange.vue';
 import BookingAddVehicle from '@/components/bookings/BookingAddVehicle.vue';
 import BookingGroupPanel from '@/components/bookings/BookingGroupPanel.vue';
+import BookingSwapChain from '@/components/bookings/BookingSwapChain.vue';
+import BookingSwapVehicle from '@/components/bookings/BookingSwapVehicle.vue';
 import BookingContacts from '@/components/bookings/BookingContacts.vue';
 import BookingOfferLink from '@/components/bookings/BookingOfferLink.vue';
 import BookingShareCard from '@/components/bookings/BookingShareCard.vue';
@@ -638,6 +640,13 @@ function deleteDocument(id: number): void {
                             )
                         "
                     />
+                    <BookingSwapVehicle
+                        v-if="booking.actions.swap_vehicle"
+                        :booking="booking"
+                        :submit-url="
+                            withReturnTo(`/bookings/${booking.public_id}/swap`)
+                        "
+                    />
                     <BookingAddVehicle
                         v-if="booking.actions.add_vehicle"
                         :booking="booking"
@@ -691,6 +700,10 @@ function deleteDocument(id: number): void {
                 {{ domainError(actionForm.errors, 'action') }}
             </p>
         </header>
+        <BookingSwapChain
+            v-if="booking.swap_chain"
+            :chain="booking.swap_chain"
+        />
         <BookingGroupPanel
             v-if="booking.group"
             :group="booking.group"

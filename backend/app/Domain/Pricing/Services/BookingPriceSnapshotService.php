@@ -79,6 +79,32 @@ class BookingPriceSnapshotService
         return $snapshot;
     }
 
+    /** Bike swap: the agreed total is split between the two pieces. Internal, so no customer message. */
+    public function appendSwapSplit(Booking $booking, int $total, string $reason, User $admin, ?string $requestId = null): BookingPriceSnapshot
+    {
+        $reason = trim($reason);
+        if ($total < 0 || $total > 99999999 || $reason === '' || mb_strlen($reason) > 1000) {
+            throw new PricingException('invalid_swap_price', 'A swap needs a valid split total and reason.');
+        }
+        $previous = $booking->priceSnapshots()->first();
+        if (! $previous instanceof BookingPriceSnapshot) {
+            throw new PricingException('price_snapshot_missing', 'Cannot split the price of a booking without a calculated price.', [
+                'booking_id' => $booking->id,
+            ]);
+        }
+        $snapshot = $booking->priceSnapshots()->create([
+            'version' => $this->nextVersion($booking), 'total_days' => $previous->total_days,
+            'tier_key' => $previous->getRawOriginal('tier_key'), 'calculated_total' => $previous->calculated_total,
+            'rounded_total' => $previous->rounded_total, 'manual_total' => $total,
+            'final_total' => $total, 'currency' => $previous->currency, 'breakdown' => $previous->breakdown,
+            'pricing_source' => PricingSource::ManualOverride, 'overridden_by_admin_id' => $admin->id,
+            'override_reason' => $reason, 'calculated_at' => now(),
+        ]);
+        $this->writeAudit($booking, 'booking.swap_price_split', $snapshot, ActorType::Admin, $requestId, $previous, $admin);
+
+        return $snapshot;
+    }
+
     public function createAutomatic(Booking $booking, PriceQuote $quote, ?string $requestId = null): BookingPriceSnapshot
     {
         if ($booking->vehicle_id !== $quote->vehicleId) {

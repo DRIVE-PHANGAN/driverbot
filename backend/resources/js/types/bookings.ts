@@ -274,8 +274,30 @@ export type BookingDetail = BookingListItem & {
         offer_link?: boolean;
         add_vehicle?: boolean;
         approve_group?: boolean;
+        swap_vehicle?: boolean;
     };
     group?: BookingGroupSummary | null;
+    swap_chain?: BookingSwapChain | null;
+};
+
+/** One rental split by bike swaps: each piece is its own booking with its own bike and dates. */
+export type BookingSwapChain = {
+    total: { final_total: number; currency: string } | null;
+    starts_on: string | null;
+    ends_on: string | null;
+    bookings: Array<{
+        public_id: string;
+        vehicle_name: string;
+        status: BookingStatus;
+        starts_on: string;
+        ends_on: string;
+        pickup_time: string | null;
+        return_time: string | null;
+        final_total: number | null;
+        currency: string | null;
+        current: boolean;
+        removed: boolean;
+    }>;
 };
 
 /** Several bikes booked together: each is its own booking sharing one offer. */

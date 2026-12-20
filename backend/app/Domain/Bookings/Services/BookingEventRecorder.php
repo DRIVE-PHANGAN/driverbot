@@ -135,6 +135,40 @@ class BookingEventRecorder
         $this->calendarSync->recordVehicleChange($booking, $requestId);
     }
 
+    /**
+     * Bike swap: the first piece got a new end, the next piece continues on another
+     * bike. Audit and calendar only; the next piece's own status messages were sent
+     * when it was created, and the cut end is not sent as a "dates changed" message.
+     *
+     * @param  array<string, mixed>  $oldValues
+     * @param  array<string, mixed>  $newValues
+     * @param  array<string, string>  $vehicles
+     */
+    public function recordVehicleSwapped(
+        Booking $first,
+        Booking $next,
+        BookingActor $actor,
+        array $oldValues,
+        array $newValues,
+        array $vehicles,
+        ?string $requestId = null,
+    ): void {
+        AuditLog::query()->create([
+            ...$this->auditActor($actor),
+            'subject_type' => Booking::class,
+            'subject_id' => (string) $first->public_id,
+            'action' => 'booking.vehicle_swapped',
+            'old_values' => [...$oldValues, 'vehicle_name' => $vehicles['from_vehicle'] ?? null],
+            'new_values' => [...$newValues, 'next_booking_public_id' => (string) $next->public_id, 'next_vehicle_name' => $vehicles['to_vehicle'] ?? null],
+            'request_id' => $requestId,
+        ]);
+
+        if ($first->bookingStatus() === BookingStatus::Approved) {
+            $this->outbox->schedulePickupReminders($first);
+        }
+        $this->calendarSync->recordDateChanges($first, $oldValues, $newValues, $requestId);
+    }
+
     public function recordPriceChanged(Booking $booking, BookingPriceSnapshot $snapshot): void
     {
         $this->outbox->enqueueCustomer(
