@@ -747,7 +747,16 @@ export function drawShareCard(
     y += 30 + 14;
 
     // Photo with a glass rim.
-    const photoH = 210;
+    // Follow the photo's own shape (190–280 px tall) so the mirrors and wheels stay in.
+    const photoSize = images.photo ? imageSize(images.photo) : null;
+    const photoH = photoSize
+        ? Math.round(
+              Math.min(
+                  280,
+                  Math.max(190, (INNER * photoSize.height) / photoSize.width),
+              ),
+          )
+        : 210;
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.45)';
     ctx.shadowBlur = 22;
@@ -761,7 +770,7 @@ export function drawShareCard(
     ctx.clip();
 
     if (images.photo) {
-        drawCover(ctx, images.photo, PAD, y, INNER, photoH, 0.4);
+        drawCover(ctx, images.photo, PAD, y, INNER, photoH, 0.5);
     }
 
     const shine = ctx.createLinearGradient(0, y, 0, y + photoH);
