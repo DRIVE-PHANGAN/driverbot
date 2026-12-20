@@ -602,7 +602,11 @@ export function drawShareCard(
     }
 
     ctx.font = `700 11px ${FONT}`;
-    const badge = `${data.labels.badge.toUpperCase()} #${data.reference}`;
+    // A UUID is too long for the pill: its first block is enough to find the booking.
+    const shortRef = /^[0-9a-f]{8}-/i.test(data.reference)
+        ? data.reference.slice(0, 8).toUpperCase()
+        : data.reference;
+    const badge = `${data.labels.badge.toUpperCase()} #${shortRef}`;
     const badgeW = Math.min(INNER * 0.62, ctx.measureText(badge).width + 22);
     const badgeX = WIDTH - PAD - badgeW;
     glass(ctx, badgeX, y + 2, badgeW, 26, 13, 'rgba(255,122,26,0.78)');
@@ -723,15 +727,24 @@ export function drawShareCard(
         }
 
         y += 12;
+        const label = data.perDay
+            ? `${data.labels.total} (${data.perDay})`
+            : data.labels.total;
+        ctx.font = `800 28px ${FONT}`;
+        const totalText = fitText(ctx, data.total, INNER);
+        const priceW = ctx.measureText(totalText).width;
         ctx.font = `500 13px ${FONT}`;
         ctx.fillStyle = TEXT_SOFT;
-        ctx.fillText(
-            data.perDay
-                ? `${data.labels.total} (${data.perDay})`
-                : data.labels.total,
-            PAD,
-            y + 26,
-        );
+        // Phones draw wider glyphs: when the label would touch the price, put it on its own line.
+        const stacked = ctx.measureText(label).width > INNER - priceW - 14;
+
+        if (stacked) {
+            ctx.fillText(fitText(ctx, label, INNER), PAD, y + 12);
+            y += 22;
+        } else {
+            ctx.fillText(label, PAD, y + 26);
+        }
+
         ctx.textAlign = 'right';
         ctx.font = `800 28px ${FONT}`;
         const totalGradient = ctx.createLinearGradient(
@@ -743,7 +756,7 @@ export function drawShareCard(
         totalGradient.addColorStop(0, ORANGE);
         totalGradient.addColorStop(1, ORANGE_HI);
         ctx.fillStyle = totalGradient;
-        ctx.fillText(data.total, WIDTH - PAD, y + 28);
+        ctx.fillText(totalText, WIDTH - PAD, y + 28);
         ctx.textAlign = 'left';
         y += 40;
     }
@@ -776,7 +789,21 @@ export function drawShareCard(
 
         y += boxH + 12;
     } else {
-        y += 4;
+        const number = data.qrUrl
+            ? /wa\.me\/(\d+)/.exec(data.qrUrl)?.[1]
+            : undefined;
+
+        if (number) {
+            y += 4;
+            ctx.font = `700 13px ${FONT}`;
+            ctx.fillStyle = ORANGE_HI;
+            ctx.textAlign = 'center';
+            ctx.fillText(`WhatsApp +${number}`, WIDTH / 2, y + 12);
+            ctx.textAlign = 'left';
+            y += 22;
+        } else {
+            y += 4;
+        }
     }
 
     ctx.font = `500 11.5px ${FONT}`;
