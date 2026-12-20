@@ -73,6 +73,7 @@ import {
 } from '@/lib/bookings';
 import type {
     BookingDetail,
+    BookingStatus,
     PriceQuote,
     TimelineOccupancyStatus,
     TimelineStatusColors,
@@ -288,6 +289,22 @@ const documentForm = useForm<{ document: File | null; type: string }>({
 
 const dateQuote = ref<PriceQuote | null>(null);
 const dateAvailable = ref<boolean | null>(null);
+type DateConflict = {
+    type: string;
+    booking_public_id: string | null;
+    customer_name: string | null;
+    status: BookingStatus | null;
+    label: string | null;
+    starts_at: string | null;
+    ends_at: string | null;
+};
+const dateConflicts = ref<DateConflict[]>([]);
+
+function conflictMoment(value: string | null): string {
+    return value
+        ? `${formatDate(value.slice(0, 10))} ${value.slice(11, 16)}`
+        : '';
+}
 const dateQuoteError = ref('');
 const dateQuoteLoading = ref(false);
 let quoteTimer: ReturnType<typeof setTimeout> | undefined;
@@ -298,12 +315,19 @@ function domainError(errors: object, key: string): string | undefined {
 }
 
 watch(
-    () => [datesForm.starts_on, datesForm.ends_on, datesOpen.value],
+    () => [
+        datesForm.starts_on,
+        datesForm.ends_on,
+        datesForm.pickup_time,
+        datesForm.return_time,
+        datesOpen.value,
+    ],
     () => {
         clearTimeout(quoteTimer);
         quoteRequest?.abort();
         dateQuote.value = null;
         dateAvailable.value = null;
+        dateConflicts.value = [];
         dateQuoteError.value = '';
 
         if (!datesOpen.value || !datesForm.starts_on || !datesForm.ends_on) {
@@ -331,6 +355,16 @@ async function loadDateQuote(): Promise<void> {
             starts_on: datesForm.starts_on,
             ends_on: datesForm.ends_on,
         });
+
+        // Check with the real hand-over times, not whole days.
+        if (/^\d{2}:\d{2}/.test(datesForm.pickup_time)) {
+            params.set('pickup_time', datesForm.pickup_time.slice(0, 5));
+        }
+
+        if (/^\d{2}:\d{2}/.test(datesForm.return_time)) {
+            params.set('return_time', datesForm.return_time.slice(0, 5));
+        }
+
         const response = await fetch(
             `/bookings/${props.booking.public_id}/quote?${params}`,
             {
@@ -350,6 +384,7 @@ async function loadDateQuote(): Promise<void> {
 
         dateQuote.value = payload.quote;
         dateAvailable.value = payload.available;
+        dateConflicts.value = payload.conflicts ?? [];
     } catch (error) {
         if ((error as Error).name !== 'AbortError') {
             dateQuoteError.value = t(
@@ -1592,6 +1627,43 @@ function deleteDocument(id: number): void {
                                 )
                             }}</strong>
                         </div>
+                        <ul
+                            v-if="!dateAvailable && dateConflicts.length"
+                            class="space-y-1 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm"
+                            data-date-conflicts
+                        >
+                            <li class="font-medium">
+                                {{ t('In the way on this bike') }}:
+                            </li>
+                            <li
+                                v-for="(conflict, index) in dateConflicts"
+                                :key="conflict.booking_public_id ?? index"
+                                class="flex flex-wrap items-center gap-x-2"
+                                data-date-conflict
+                            >
+                                <template v-if="conflict.booking_public_id">
+                                    <Link
+                                        :href="`/bookings/${conflict.booking_public_id}`"
+                                        class="font-medium underline underline-offset-2"
+                                        >{{
+                                            conflict.customer_name ||
+                                            `#${shortBookingId(conflict.booking_public_id)}`
+                                        }}</Link
+                                    >
+                                    <BookingStatusBadge
+                                        v-if="conflict.status"
+                                        :status="conflict.status"
+                                    />
+                                </template>
+                                <span v-else class="font-medium">{{
+                                    conflict.label || t('Maintenance')
+                                }}</span>
+                                <span class="text-muted-foreground tabular-nums"
+                                    >{{ conflictMoment(conflict.starts_at) }} —
+                                    {{ conflictMoment(conflict.ends_at) }}</span
+                                >
+                            </li>
+                        </ul>
                         <BookingDailyAverage
                             :total="dateQuote.final_total"
                             :days="dateQuote.total_days"

@@ -51,10 +51,15 @@ class BookingQuoteController extends Controller
                 (int) $request->user()->id,
             );
 
+            $pickupTime = $request->validated('pickup_time');
+            $returnTime = $request->validated('return_time');
+            $available = $availability->isAvailable($vehicle, $startsOn, $endsOn, $excludeBookingId, $pickupTime, $returnTime);
+
             return response()->json([
                 'quote' => $quote->toArray(),
-                'available' => $availability->isAvailable($vehicle, $startsOn, $endsOn, $excludeBookingId,
-                    $request->validated('pickup_time'), $request->validated('return_time')),
+                'available' => $available,
+                // Who is in the way, so the admin does not have to search the timeline.
+                'conflicts' => $available ? [] : $availability->conflicts($vehicle, $startsOn, $endsOn, $excludeBookingId, $pickupTime, $returnTime),
             ]);
         } catch (BookingException|PricingException $exception) {
             return response()->json([

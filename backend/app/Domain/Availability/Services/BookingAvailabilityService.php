@@ -76,6 +76,50 @@ class BookingAvailabilityService
     }
 
     /**
+     * What blocks the period, for the admin to see who is in the way: other
+     * bookings (customer, status, exact times) and maintenance blocks.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function conflicts(
+        Vehicle $vehicle,
+        string $startsOn,
+        string $endsOn,
+        ?int $excludeBookingId = null,
+        ?string $pickupTime = null,
+        ?string $returnTime = null,
+    ): array {
+        $interval = RentalInterval::fromDates($startsOn, $endsOn, $pickupTime, $returnTime);
+        $query = VehicleOccupancy::query()->with('booking.customer')
+            ->where('vehicle_id', $vehicle->id)
+            ->where('blocks_availability', true);
+        $this->overlapping($query, $interval);
+        if ($excludeBookingId !== null) {
+            $query->where(function ($query) use ($excludeBookingId): void {
+                $query->whereNull('booking_id')->orWhere('booking_id', '!=', $excludeBookingId);
+            });
+        }
+        $timezone = (string) config('business.timezone');
+
+        return $query->orderBy('starts_at')->limit(5)->get()->map(function (VehicleOccupancy $occupancy) use ($timezone): array {
+            $booking = $occupancy->booking;
+            $name = $booking instanceof Booking
+                ? (trim((string) $booking->contact_name) !== '' ? (string) $booking->contact_name : (string) $booking->customer?->name)
+                : null;
+
+            return [
+                'type' => $occupancy->type->value,
+                'booking_public_id' => $booking?->public_id,
+                'customer_name' => $name,
+                'status' => $booking instanceof Booking ? (string) $booking->getRawOriginal('status') : null,
+                'label' => $occupancy->label,
+                'starts_at' => $occupancy->starts_at?->setTimezone($timezone)->format('Y-m-d H:i'),
+                'ends_at' => $occupancy->ends_at?->setTimezone($timezone)->format('Y-m-d H:i'),
+            ];
+        })->values()->all();
+    }
+
+    /**
      * Shared physical-overlap predicate; endpoint dates are never both inclusive.
      *
      * @param  Builder<VehicleOccupancy>  $query
