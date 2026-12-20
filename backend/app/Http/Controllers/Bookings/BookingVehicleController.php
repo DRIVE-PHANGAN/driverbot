@@ -71,7 +71,7 @@ class BookingVehicleController extends Controller
         return $this->bookingShowRedirect($request, $next);
     }
 
-    /** @return list<array<string, mixed>> */
+    /** @return array<int, array<string, mixed>> */
     private function freeVehicles(Request $request, Booking $booking, BookingAvailabilityService $availability, PricingService $pricing,
         string $startsOn, ?string $pickupTime, ?int $excludeBookingId): array
     {

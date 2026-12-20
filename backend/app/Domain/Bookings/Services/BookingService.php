@@ -625,8 +625,13 @@ class BookingService
                 $previous = $locked->priceSnapshots()->first();
                 $firstDays = $this->period($dates['starts_on'], $data->swapOn)->totalDays();
                 $secondDays = $this->period($data->swapOn, $dates['ends_on'])->totalDays();
-                $total = $previous === null ? null : (int) $previous->final_total;
-                $firstTotal = $total === null ? null : (int) round($total * $firstDays / max(1, $firstDays + $secondDays));
+                // [first piece, second piece]; together exactly the agreed total.
+                $split = null;
+                if ($previous !== null) {
+                    $total = (int) $previous->final_total;
+                    $first = (int) round($total * $firstDays / max(1, $firstDays + $secondDays));
+                    $split = [$first, $total - $first];
+                }
                 $reason = "Bike swap on {$data->swapOn}: the agreed total is split by days";
 
                 // 1. The current booking now ends at the swap moment on the old bike.
@@ -638,8 +643,8 @@ class BookingService
                 $this->availability->syncBookingOccupancy($locked);
                 $this->snapshots->createAutomatic($locked,
                     $this->pricing->quoteForPolicyOverride($oldVehicle, $this->period($dates['starts_on'], $data->swapOn), (int) $actor->adminId), $requestId);
-                if ($firstTotal !== null) {
-                    $this->snapshots->appendSwapSplit($locked, $firstTotal, $reason, $admin, $requestId);
+                if ($split !== null) {
+                    $this->snapshots->appendSwapSplit($locked, $split[0], $reason, $admin, $requestId);
                 }
 
                 // 2. The rest of the rental on the new bike, linked to the first piece.
@@ -664,8 +669,8 @@ class BookingService
                     'contact_telegram' => $locked->contact_telegram,
                     'contact_snapshot' => $locked->getAttribute('contact_snapshot'),
                 ])->save();
-                if ($total !== null && $firstTotal !== null) {
-                    $this->snapshots->appendSwapSplit($next, $total - $firstTotal, $reason, $admin, $requestId);
+                if ($split !== null) {
+                    $this->snapshots->appendSwapSplit($next, $split[1], $reason, $admin, $requestId);
                 }
 
                 $this->events->recordVehicleSwapped($locked, $next, $actor, $dates, $this->bookingDateValues($locked), [
