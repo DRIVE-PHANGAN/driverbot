@@ -17,7 +17,8 @@ class StoreManualBookingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'customer_mode' => ['required', Rule::in(['existing', 'new'])],
+            // link: the customer types their own name and contacts on the confirmation link.
+            'customer_mode' => ['required', Rule::in(['existing', 'new', 'link'])],
             'customer_id' => ['nullable', 'required_if:customer_mode,existing', 'integer', 'exists:customers,id'],
             'customer_name' => ['nullable', 'required_if:customer_mode,new', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:40'],
@@ -34,7 +35,9 @@ class StoreManualBookingRequest extends FormRequest
                 BookingSource::AdminManual->value,
                 BookingSource::Telegram->value,
             ])],
-            'initial_status' => ['required', Rule::in([BookingStatus::Pending->value, BookingStatus::Approved->value, BookingStatus::Active->value, BookingStatus::Completed->value])],
+            'initial_status' => ['required', $this->input('customer_mode') === 'link'
+                ? Rule::in([BookingStatus::Pending->value])
+                : Rule::in([BookingStatus::Pending->value, BookingStatus::Approved->value, BookingStatus::Active->value, BookingStatus::Completed->value])],
             'entry_mode' => ['sometimes', Rule::in(['standard', 'historical'])],
             'historical_reason' => ['nullable', 'required_if:entry_mode,historical', 'string', 'max:1000'],
             'historical_confirmed' => ['required_if:entry_mode,historical', 'boolean', 'accepted_if:entry_mode,historical'],

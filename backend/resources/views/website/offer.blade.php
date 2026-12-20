@@ -11,7 +11,7 @@
     @if(session('offer_confirmed'))<p class="notice-panel" role="status">{{ $t('offer_confirmed_body') }}</p>@endif
     @if($errors->has('offer'))<p class="field-error" role="alert">{{ $errors->first('offer') }}</p>@endif
     <div class="status-panel">
-        @if($offer['state'] === 'open')<p>{{ $t('offer_intro', ['name' => $offer['customer_name']]) }}</p>@endif
+        @if($offer['state'] === 'open')<p>{{ $offer['needs_details'] ? $t('offer_intro_guest') : $t('offer_intro', ['name' => $offer['customer_name']]) }}</p>@endif
         @if($offer['state'] === 'closed')<p>{{ $t('offer_closed_body') }}</p>@endif
         @if(count($offer['vehicles']) > 1)
             <h2>{{ $t('offer_vehicles_heading', ['count' => count($offer['vehicles'])]) }}</h2>
@@ -46,6 +46,14 @@
                 @csrf
                 <input type="hidden" name="terms_version" value="{{ $website['terms_version'] }}">
                 <input type="hidden" name="offer_revision" value="{{ $offer['revision'] }}">
+                @if($offer['needs_details'])
+                    <fieldset class="offer-details" data-offer-details>
+                        <legend>{{ $t('offer_details_heading') }}</legend>
+                        <div class="field"><label for="offer-name">{{ $t('name') }}</label><input id="offer-name" name="name" autocomplete="name" maxlength="120" required value="{{ old('name') }}" @error('name') aria-invalid="true" aria-describedby="offer-name-error" @enderror>@error('name')<p id="offer-name-error" class="field-error">{{ $message }}</p>@enderror</div>
+                        <div class="field"><label for="offer-phone">{{ $t('contact_phone_required') }}</label><input id="offer-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="40" required placeholder="+66" value="{{ old('phone') }}" aria-describedby="offer-phone-help @error('phone') offer-phone-error @enderror" @error('phone') aria-invalid="true" @enderror><p id="offer-phone-help" class="field-help">{{ $t('offer_phone_help') }}</p>@error('phone')<p id="offer-phone-error" class="field-error">{{ $message }}</p>@enderror</div>
+                        <div class="field"><label for="offer-telegram">{{ $t('contact_telegram_optional') }}</label><input id="offer-telegram" name="telegram_username" autocomplete="off" maxlength="64" placeholder="@username" value="{{ old('telegram_username') }}" @error('telegram_username') aria-invalid="true" aria-describedby="offer-telegram-error" @enderror>@error('telegram_username')<p id="offer-telegram-error" class="field-error">{{ $message }}</p>@enderror</div>
+                    </fieldset>
+                @endif
                 <label class="terms-check"><input type="checkbox" name="terms_accepted" value="1" required><span>{{ $t('terms_accept') }}. <a href="{{ $navigation['terms'] }}" target="_blank" rel="noopener">{{ $t('terms') }}</a>@if($website['privacy_available']) · <a href="{{ $navigation['privacy'] }}" target="_blank" rel="noopener">{{ $t('privacy') }}</a>@endif</span></label>
                 @if($errors->has('terms_accepted'))<p class="field-error" role="alert">{{ $errors->first('terms_accepted') }}</p>@endif
                 <button type="submit" class="button button-primary" data-offer-confirm>{{ $t('offer_confirm') }}</button>

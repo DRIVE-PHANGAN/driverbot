@@ -1088,6 +1088,9 @@ const russianMessages: Record<string, string> = {
         'Неактивную технику нельзя забронировать.',
     'new customer': 'Новый клиент',
     'existing customer': 'Существующий клиент',
+    'customer fills in': 'Клиент впишет сам',
+    'The request is saved as pending without a name. Send the customer the link from the booking page: they type their name and phone there and confirm.':
+        'Заявка сохранится как «Ожидает» без имени. Отправьте клиенту ссылку со страницы брони: он сам впишет имя и телефон и подтвердит.',
     'Change customer': 'Сменить клиента',
     'Name, phone or Telegram': 'Имя, телефон или Telegram',
     'Searching...': 'Поиск...',

@@ -9,6 +9,7 @@ use App\Domain\Bookings\Enums\BookingSource;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Services\BookingService;
 use App\Domain\Customers\Enums\IdentityProvider;
+use App\Domain\Customers\Services\ManualCustomerService;
 use App\Domain\Pricing\Enums\PricingSeasonKey;
 use App\Domain\Pricing\Enums\PricingTier;
 use App\Models\Booking;
@@ -416,6 +417,23 @@ class AdminBookingManagementTest extends TestCase
     }
 
     /** @return array<string, mixed> */
+    public function test_admin_creates_a_pending_request_without_a_customer_name(): void
+    {
+        $payload = [...$this->manualBookingPayload(), 'customer_mode' => 'link', 'customer_name' => ''];
+
+        // Only a pending request gets a confirmation link, so other statuses are refused.
+        $this->actingAs($this->admin)->post(route('bookings.store'), $payload)->assertSessionHasErrors('initial_status');
+        $this->assertSame(0, Booking::query()->count());
+
+        $this->actingAs($this->admin)->post(route('bookings.store'), [...$payload, 'initial_status' => BookingStatus::Pending->value])
+            ->assertSessionHasNoErrors();
+        $booking = Booking::query()->sole();
+        $this->assertSame(BookingStatus::Pending, $booking->bookingStatus());
+        $this->assertSame(ManualCustomerService::PLACEHOLDER_NAME, $booking->customer->name);
+        $this->assertTrue(ManualCustomerService::awaitsDetails($booking->customer));
+        $this->assertSame(0, $booking->customer->contacts()->count());
+    }
+
     private function manualBookingPayload(): array
     {
         return [

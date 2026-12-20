@@ -161,8 +161,14 @@ watch(customerSearch, () => {
 watch(
     () => form.customer_mode,
     (mode) => {
-        if (mode === 'new') {
+        if (mode === 'new' || mode === 'link') {
             clearCustomer();
+        }
+
+        if (mode === 'link') {
+            // Only a pending request has a link the customer can confirm.
+            form.entry_mode = 'standard';
+            form.initial_status = 'pending';
         }
     },
 );
@@ -350,7 +356,7 @@ function domainError(key: string): string | undefined {
                         class="mb-5 inline-flex rounded-md border bg-muted/30 p-0.5"
                     >
                         <button
-                            v-for="mode in ['new', 'existing']"
+                            v-for="mode in ['new', 'existing', 'link']"
                             :key="mode"
                             type="button"
                             class="h-8 rounded px-3 text-sm font-medium capitalize"
@@ -361,7 +367,13 @@ function domainError(key: string): string | undefined {
                             "
                             @click="form.customer_mode = mode"
                         >
-                            {{ t(mode + ' customer') }}
+                            {{
+                                t(
+                                    mode === 'link'
+                                        ? 'customer fills in'
+                                        : mode + ' customer',
+                                )
+                            }}
                         </button>
                     </div>
 
@@ -468,7 +480,21 @@ function domainError(key: string): string | undefined {
                         />
                     </div>
 
-                    <div v-else class="grid max-w-3xl gap-4 sm:grid-cols-2">
+                    <div
+                        v-else-if="form.customer_mode === 'link'"
+                        class="max-w-xl rounded-md border border-dashed px-4 py-3 text-sm text-muted-foreground"
+                        data-link-customer
+                    >
+                        {{
+                            t(
+                                'The request is saved as pending without a name. Send the customer the link from the booking page: they type their name and phone there and confirm.',
+                            )
+                        }}
+                    </div>
+                    <div
+                        v-else-if="form.customer_mode === 'new'"
+                        class="grid max-w-3xl gap-4 sm:grid-cols-2"
+                    >
                         <div class="sm:col-span-2">
                             <Label for="customer_name">{{
                                 t('Full name')

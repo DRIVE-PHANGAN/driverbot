@@ -8,6 +8,10 @@ use App\Models\Customer;
 
 class ManualCustomerService
 {
+    public const PLACEHOLDER_NAME = 'Клиент по ссылке (Link customer)';
+
+    private const DETAILS_VIA_LINK = 'details_via_link';
+
     public function resolve(
         ?int $customerId,
         ?string $name,
@@ -39,6 +43,36 @@ class ManualCustomerService
         $this->addContact($customer, ContactType::TelegramUsername, $telegramUsername);
 
         return $customer;
+    }
+
+    /**
+     * A customer the team does not know yet: the booking link asks them for their name and
+     * phone (BookingOfferController). The placeholder name shows in the admin until then.
+     */
+    public function placeholder(): Customer
+    {
+        return Customer::query()->create([
+            'name' => self::PLACEHOLDER_NAME,
+            'locale' => 'en',
+            'private_data' => ['name_completed' => false, self::DETAILS_VIA_LINK => true],
+        ]);
+    }
+
+    public static function awaitsDetails(Customer $customer): bool
+    {
+        $private = $customer->privateData();
+
+        return ($private[self::DETAILS_VIA_LINK] ?? false) === true && ($private['name_completed'] ?? true) === false;
+    }
+
+    /** The customer filled in the booking link: their name and contacts replace the placeholder. */
+    public function completeFromLink(Customer $customer, string $name, string $phone, ?string $telegramUsername): void
+    {
+        $customer->name = trim($name);
+        $customer->replacePrivateData([...$customer->privateData(), 'name_completed' => true]);
+        $customer->save();
+        $this->addContact($customer, ContactType::Phone, $phone);
+        $this->addContact($customer, ContactType::TelegramUsername, $telegramUsername);
     }
 
     private function addContact(Customer $customer, ContactType $type, ?string $value): void
