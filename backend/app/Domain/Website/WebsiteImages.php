@@ -59,6 +59,9 @@ class WebsiteImages
         // The logo has no phone picture: "detail" is the 3x file, "card" the 2x file.
         'logo' => ['fit' => 'contain', 'phone' => false, 'variants' => [
             'detail' => [876, 231, 'brand-logo-3x'], 'card' => [583, 154, 'brand-logo-2x']]],
+        // The picture messengers (WhatsApp, Telegram, Facebook) show when a link to the site is shared.
+        'share' => ['fit' => 'cover', 'phone' => false, 'variants' => [
+            'detail' => [1200, 630, 'share-preview']]],
     ];
 
     /** @var array<string, string> footer picture choice => slot */
