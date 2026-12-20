@@ -109,8 +109,8 @@ html .finance-page[data-fin-theme='graphite'] {
     --fin-page-surface:
         linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px) 0 0 /
             100% 120px,
-        linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px)
-            0 0 / 120px 100%,
+        linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px) 0
+            0 / 120px 100%,
         radial-gradient(
             800px 400px at 20% -100px,
             rgb(255 255 255 / 0.05),
@@ -269,10 +269,10 @@ html .finance-page[data-fin-theme='silver'] {
 }
 
 :is(
-        .finance-page[data-fin-theme='neon'],
-        .finance-page[data-fin-theme='graphite'],
-        .finance-page[data-fin-theme='silver']
-    ) {
+    .finance-page[data-fin-theme='neon'],
+    .finance-page[data-fin-theme='graphite'],
+    .finance-page[data-fin-theme='silver']
+) {
     & .fin-header h1 {
         font-size: 30px;
         font-weight: var(--fin-heading-weight);
@@ -393,7 +393,8 @@ html .finance-page[data-fin-theme='silver'] {
     }
     & .fin-months i[data-season='high'] {
         background: var(--fin-bar-hot);
-        box-shadow: var(--fin-glow) color-mix(in srgb, var(--fin-accent) 70%, transparent);
+        box-shadow: var(--fin-glow)
+            color-mix(in srgb, var(--fin-accent) 70%, transparent);
     }
     & .fin-months i[data-season='middle'] {
         background: linear-gradient(

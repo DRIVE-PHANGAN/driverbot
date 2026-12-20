@@ -72,7 +72,9 @@ function showAll(): void {
                                     ? 'up'
                                     : 'down'
                             "
-                            >{{ vehicle.utilization >= utilization ? '▲' : '▼' }}
+                            >{{
+                                vehicle.utilization >= utilization ? '▲' : '▼'
+                            }}
                             {{ Math.round(vehicle.utilization) }}%</span
                         >
                     </li>

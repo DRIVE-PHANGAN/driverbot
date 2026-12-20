@@ -380,7 +380,6 @@ function monthLetter(month: number): string {
                     <span><i data-season="low" />{{ t('low season') }}</span>
                 </div>
             </section>
-
         </div>
 
         <div class="fin-grid-3">

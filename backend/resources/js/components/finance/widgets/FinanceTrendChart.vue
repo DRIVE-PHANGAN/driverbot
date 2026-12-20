@@ -138,7 +138,10 @@ const active = computed(() => {
         return list[hovered.value] ?? null;
     }
 
-    return list.find((point) => point.month === latest.value) ?? list[list.length - 1];
+    return (
+        list.find((point) => point.month === latest.value) ??
+        list[list.length - 1]
+    );
 });
 watch(range, () => (hovered.value = null));
 
@@ -200,15 +203,30 @@ function onMove(event: PointerEvent): void {
                 @pointerleave="hovered = null"
             >
                 <defs>
-                    <linearGradient id="fin-trend-fill" x1="0" y1="0" x2="0" y2="1">
+                    <linearGradient
+                        id="fin-trend-fill"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                    >
                         <stop offset="0%" class="fin-trend-stop-top" />
                         <stop offset="100%" class="fin-trend-stop-bottom" />
                     </linearGradient>
                 </defs>
                 <g class="fin-trend-grid">
                     <template v-for="tick in ticks" :key="tick.y">
-                        <line :x1="PAD.left" :x2="W - PAD.right" :y1="tick.y" :y2="tick.y" />
-                        <text :x="PAD.left - 8" :y="tick.y + 4" text-anchor="end">
+                        <line
+                            :x1="PAD.left"
+                            :x2="W - PAD.right"
+                            :y1="tick.y"
+                            :y2="tick.y"
+                        />
+                        <text
+                            :x="PAD.left - 8"
+                            :y="tick.y + 4"
+                            text-anchor="end"
+                        >
                             {{ tick.label }}
                         </text>
                     </template>
@@ -218,7 +236,9 @@ function onMove(event: PointerEvent): void {
                         :x="point.x"
                         :y="H - 6"
                         text-anchor="middle"
-                        :data-on="active?.month === point.month ? '' : undefined"
+                        :data-on="
+                            active?.month === point.month ? '' : undefined
+                        "
                     >
                         {{ financeMonthName(point.month, locale) }}
                     </text>
@@ -233,8 +253,18 @@ function onMove(event: PointerEvent): void {
                         :y1="PAD.top"
                         :y2="PAD.top + plotH"
                     />
-                    <circle class="fin-trend-halo" :cx="active.x" :cy="active.y" r="11" />
-                    <circle class="fin-trend-dot" :cx="active.x" :cy="active.y" r="5" />
+                    <circle
+                        class="fin-trend-halo"
+                        :cx="active.x"
+                        :cy="active.y"
+                        r="11"
+                    />
+                    <circle
+                        class="fin-trend-dot"
+                        :cx="active.x"
+                        :cy="active.y"
+                        r="5"
+                    />
                 </g>
             </svg>
             <div
@@ -245,7 +275,9 @@ function onMove(event: PointerEvent): void {
                     top: `${(active.y / H) * 100}%`,
                 }"
             >
-                <small>{{ financeMonthName(active.month, locale, 'long') }}</small>
+                <small>{{
+                    financeMonthName(active.month, locale, 'long')
+                }}</small>
                 <b>{{ money(active.revenue) }}</b>
             </div>
         </div>

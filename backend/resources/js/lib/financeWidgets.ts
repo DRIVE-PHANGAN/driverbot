@@ -54,7 +54,10 @@ export function financeCompact(value: number, locale: FinanceLocale): string {
  * The month the period ends in, when it belongs to the shown year; otherwise December.
  * Widgets compare this month with the one before it.
  */
-export function financeLatestMonth(period: FinancePeriod, year: number): number {
+export function financeLatestMonth(
+    period: FinancePeriod,
+    year: number,
+): number {
     const [toYear, toMonth] = period.to.split('-').map(Number);
 
     if (toYear === year) {
@@ -65,7 +68,10 @@ export function financeLatestMonth(period: FinancePeriod, year: number): number 
 }
 
 /** Change in percent, or null when there is nothing to compare with. */
-export function financeChange(current: number, previous: number): number | null {
+export function financeChange(
+    current: number,
+    previous: number,
+): number | null {
     if (previous <= 0) {
         return null;
     }

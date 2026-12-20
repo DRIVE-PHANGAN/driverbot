@@ -15,13 +15,18 @@ const slices = computed(() => {
     const byModel = new Map<string, number>();
 
     for (const vehicle of props.vehicles) {
-        byModel.set(vehicle.name, (byModel.get(vehicle.name) ?? 0) + vehicle.revenue);
+        byModel.set(
+            vehicle.name,
+            (byModel.get(vehicle.name) ?? 0) + vehicle.revenue,
+        );
     }
 
     const sorted = [...byModel.entries()]
         .filter(([, value]) => value > 0)
         .sort((a, b) => b[1] - a[1]);
-    const list = sorted.slice(0, TOP).map(([label, value]) => ({ label, value }));
+    const list = sorted
+        .slice(0, TOP)
+        .map(([label, value]) => ({ label, value }));
     const rest = sorted.slice(TOP).reduce((sum, [, value]) => sum + value, 0);
 
     if (rest > 0) {

@@ -53,7 +53,11 @@ const sparkline = computed(() => {
 const recent = computed(() => {
     const list: Array<{ month: number; value: number }> = [];
 
-    for (let month = Math.max(1, latest.value - 3); month <= latest.value; month++) {
+    for (
+        let month = Math.max(1, latest.value - 3);
+        month <= latest.value;
+        month++
+    ) {
         list.push({ month, value: revenueOf(month) });
     }
 
@@ -201,9 +205,7 @@ function signed(value: number): string {
                     <div v-for="item in recent" :key="item.month">
                         <i
                             :style="{ height: `${item.height}%` }"
-                            :data-on="
-                                item.month === latest ? '' : undefined
-                            "
+                            :data-on="item.month === latest ? '' : undefined"
                         />
                         <span>{{ item.label }}</span>
                     </div>
@@ -292,7 +294,10 @@ function signed(value: number): string {
     filter: var(--fin-line-glow, none);
 }
 .fin-kpi-spark polygon {
-    fill: var(--fin-chart-area, color-mix(in srgb, var(--fin-income) 18%, transparent));
+    fill: var(
+        --fin-chart-area,
+        color-mix(in srgb, var(--fin-income) 18%, transparent)
+    );
 }
 .fin-kpi-split {
     display: flex;
@@ -348,7 +353,8 @@ function signed(value: number): string {
 }
 .fin-kpi-columns i[data-on] {
     background: var(--fin-bar-hot, var(--fin-accent));
-    box-shadow: var(--fin-glow, 0 0 0) color-mix(in srgb, var(--fin-accent) 60%, transparent);
+    box-shadow: var(--fin-glow, 0 0 0)
+        color-mix(in srgb, var(--fin-accent) 60%, transparent);
 }
 .fin-kpi-columns span {
     color: var(--fin-muted);
