@@ -113,7 +113,7 @@ class TimelineColors
         $setting = TimelineColorSetting::query()->findOrFail(TimelineColorSetting::ID);
 
         return [
-            'colors' => array_replace(self::DEFAULTS, $this->classicOverrides(is_array($setting->colors) ? $setting->colors : [])),
+            'colors' => array_replace(self::DEFAULTS, $this->classicOverrides($setting->colors)),
             'revision' => $setting->revision,
         ];
     }
@@ -137,7 +137,7 @@ class TimelineColors
                 ]);
             }
 
-            $stored = is_array($setting->colors) ? $setting->colors : [];
+            $stored = $setting->colors;
             $classic = $this->classicOverrides($stored);
             $themes = $this->themeOverrides($stored);
             $defaults = $theme === null ? self::DEFAULTS : self::THEME_DEFAULTS[$theme];
@@ -176,9 +176,7 @@ class TimelineColors
     /** @return array<string, mixed> */
     private function stored(): array
     {
-        $colors = TimelineColorSetting::query()->findOrFail(TimelineColorSetting::ID)->colors;
-
-        return is_array($colors) ? $colors : [];
+        return TimelineColorSetting::query()->findOrFail(TimelineColorSetting::ID)->colors;
     }
 
     /**
