@@ -794,8 +794,98 @@ const selectionPreview = computed(() => {
     };
 });
 
+// Where the timeline was scrolled, so coming back from a booking lands on
+// the same days and vehicles. Only for the same period and filters, and only
+// for a while: an old position would be a surprise.
+const positionKey = 'timeline-position';
+type TimelinePosition = {
+    href: string;
+    left: number;
+    top: number;
+    page: number;
+    window: number;
+    savedAt: number;
+};
+
+function timelineScrollParent(): HTMLElement | null {
+    return timelineContainer.value?.closest('main') ?? null;
+}
+
+function rememberTimelinePosition(): void {
+    const body = timelineBody.value;
+
+    if (!body) {
+        return;
+    }
+
+    const position: TimelinePosition = {
+        href: appliedTimelineHref.value,
+        left: body.scrollLeft,
+        top: body.scrollTop,
+        page: timelineScrollParent()?.scrollTop ?? 0,
+        window: window.scrollY,
+        savedAt: Date.now(),
+    };
+
+    try {
+        sessionStorage.setItem(positionKey, JSON.stringify(position));
+    } catch {
+        // Private mode or full storage: just start at the default position.
+    }
+}
+
+function restoreTimelinePosition(): void {
+    let position: TimelinePosition | null = null;
+
+    try {
+        position = JSON.parse(
+            sessionStorage.getItem(positionKey) ?? 'null',
+        ) as TimelinePosition | null;
+    } catch {
+        return;
+    }
+
+    if (
+        !position ||
+        position.href !== appliedTimelineHref.value ||
+        Date.now() - position.savedAt > 30 * 60_000
+    ) {
+        return;
+    }
+
+    const saved = position;
+    const apply = (): void => {
+        const body = timelineBody.value;
+
+        if (!body) {
+            return;
+        }
+
+        body.scrollLeft = saved.left;
+        body.scrollTop = saved.top;
+
+        if (timelineHead.value) {
+            timelineHead.value.scrollLeft = saved.left;
+        }
+
+        const parent = timelineScrollParent();
+
+        if (parent) {
+            parent.scrollTop = saved.page;
+        }
+
+        window.scrollTo(0, saved.window);
+    };
+
+    // Inertia resets scroll positions after a visit: apply again after it.
+    requestAnimationFrame(apply);
+    window.setTimeout(apply, 120);
+    window.setTimeout(apply, 400);
+}
+
 onMounted(() => {
     document.addEventListener('keydown', onTimelineKeydown);
+    restoreTimelinePosition();
 
     if (window.matchMedia('(max-width: 640px)').matches) {
         zoom.value = 0.7;
@@ -825,6 +915,7 @@ watch([viewportWidth, isFullscreen], () => {
     pinchOwned = false;
 });
 onBeforeUnmount(() => {
+    rememberTimelinePosition();
     document.removeEventListener('keydown', onTimelineKeydown);
     releaseBodyScroll?.();
     resizeObserver?.disconnect();
@@ -1238,6 +1329,33 @@ function cellSelectionLabel(
     return row.partial_day_indices?.includes(index)
         ? `${label}. ${t('Partly occupied. Select actual times to check availability.')}`
         : label;
+}
+
+// Booking dates shown inside a bar ("18 Dec – 18 Mar"), when it is wide
+// enough to keep the name readable.
+const barDateFormat = computed(
+    () =>
+        new Intl.DateTimeFormat(
+            getActiveLocale() === 'ru' ? 'ru-RU' : 'en-GB',
+            {
+                day: 'numeric',
+                month: 'short',
+                timeZone: 'UTC',
+            },
+        ),
+);
+
+function occupancyDates(occupancy: TimelineOccupancy): string {
+    if (occupancy.span_days * dayWidth.value < 150) {
+        return '';
+    }
+
+    const start = parseIsoDate(occupancy.starts_on);
+    const end = parseIsoDate(occupancy.ends_on);
+
+    return start && end
+        ? `${barDateFormat.value.format(start)} – ${barDateFormat.value.format(end)}`
+        : '';
 }
 
 function bookingHref(publicId: string): string {
@@ -2674,9 +2792,14 @@ function formatRange(startsOn: string, endsOn: string): string {
                                 :data-booking-id="occupancy.booking_public_id"
                                 :tabindex="maintenanceMode ? -1 : undefined"
                             >
-                                <span class="truncate">{{
+                                <span class="min-w-0 shrink truncate">{{
                                     timelineEntryLabel(occupancy, t)
                                 }}</span>
+                                <span
+                                    v-if="occupancyDates(occupancy)"
+                                    class="timeline-occupancy-dates"
+                                    >{{ occupancyDates(occupancy) }}</span
+                                >
                             </Link>
                             <button
                                 v-else-if="canManage"
@@ -2693,9 +2816,14 @@ function formatRange(startsOn: string, endsOn: string): string {
                                 :tabindex="maintenanceMode ? -1 : undefined"
                                 @click="openMaintenance(row, occupancy)"
                             >
-                                <span class="truncate">{{
+                                <span class="min-w-0 shrink truncate">{{
                                     occupancy.label
                                 }}</span>
+                                <span
+                                    v-if="occupancyDates(occupancy)"
+                                    class="timeline-occupancy-dates"
+                                    >{{ occupancyDates(occupancy) }}</span
+                                >
                             </button>
                             <div
                                 v-else
@@ -2706,9 +2834,14 @@ function formatRange(startsOn: string, endsOn: string): string {
                                 :data-timeline-status="occupancy.status"
                                 data-maintenance-readonly
                             >
-                                <span class="truncate">{{
+                                <span class="min-w-0 shrink truncate">{{
                                     occupancy.label
                                 }}</span>
+                                <span
+                                    v-if="occupancyDates(occupancy)"
+                                    class="timeline-occupancy-dates"
+                                    >{{ occupancyDates(occupancy) }}</span
+                                >
                             </div>
                         </template>
                     </div>
@@ -3018,6 +3151,24 @@ main:has(> .timeline-page) {
     border-color: rgb(0 0 0 / 0.35);
     background: rgb(0 0 0 / 0.55);
     color: #ffffff;
+}
+/* Dates inside a booking bar: lighter than the name and the first to give
+   way when the bar is short. */
+.timeline-occupancy-dates {
+    margin-left: 0.6em;
+    min-width: 0;
+    flex-shrink: 100;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.72;
+}
+.timeline-occupancy-dates::before {
+    content: '·';
+    margin-right: 0.6em;
+    opacity: 0.6;
 }
 /* The free cell under the pointer: an accent ring and an outer glow, raised
    above its neighbours so they do not cover the glow. */

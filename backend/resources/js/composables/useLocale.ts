@@ -59,6 +59,8 @@ const russianMessages: Record<string, string> = {
         'Эти цвета статусов увидят все, у кого есть доступ к таймлайну.',
     'Choose a color for :status': 'Выбрать цвет для статуса «:status»',
     'Use color :color': 'Выбрать цвет :color',
+    'Any color (RGB)': 'Любой цвет (RGB)',
+    'Any color for :status': 'Любой цвет для :status',
     'Use six hexadecimal digits after #.':
         'Введите # и шесть символов от 0 до 9 или от A до F.',
     'Timeline colors changed. Load the current colors before saving.':
