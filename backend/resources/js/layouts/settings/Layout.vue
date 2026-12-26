@@ -24,7 +24,7 @@ const sidebarNavItems: NavItem[] = [
         href: editSecurity(),
     },
     {
-        title: 'Appearance',
+        title: 'Design & colors',
         href: editAppearance(),
     },
     {
@@ -33,7 +33,9 @@ const sidebarNavItems: NavItem[] = [
     },
 ];
 
-const { isCurrentOrParentUrl } = useCurrentUrl();
+const { isCurrentOrParentUrl, isCurrentUrl } = useCurrentUrl();
+// Design & colors uses the free width on the right for its live timeline preview.
+const wide = computed(() => isCurrentUrl(editAppearance()));
 const { t } = useLocale();
 const { canManage } = useAdminCapabilities();
 const visibleItems = computed(() =>
@@ -41,7 +43,6 @@ const visibleItems = computed(() =>
         ? [
               ...sidebarNavItems,
               { title: 'Bot texts', href: '/settings/bot-texts' },
-              { title: 'Timeline colors', href: '/settings/timeline-colors' },
           ]
         : sidebarNavItems,
 );
@@ -80,8 +81,8 @@ const visibleItems = computed(() =>
 
             <Separator class="my-6 lg:hidden" />
 
-            <div class="flex-1 md:max-w-2xl">
-                <section class="max-w-xl space-y-12">
+            <div :class="wide ? 'min-w-0 flex-1' : 'flex-1 md:max-w-2xl'">
+                <section :class="wide ? 'space-y-12' : 'max-w-xl space-y-12'">
                     <slot />
                 </section>
             </div>

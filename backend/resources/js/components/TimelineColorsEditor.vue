@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Check, ChevronDown, RotateCcw, Save } from '@lucide/vue';
 import {
     PopoverClose,
@@ -8,8 +8,7 @@ import {
     PopoverRoot,
     PopoverTrigger,
 } from 'reka-ui';
-import { computed, ref } from 'vue';
-import Heading from '@/components/Heading.vue';
+import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,22 +24,27 @@ import type { TimelineOccupancyStatus } from '@/types';
 
 type Colors = Record<TimelineOccupancyStatus, string>;
 
+// Editor of one timeline palette: the classic one (theme null) or the palette
+// of a dark admin design style. All palettes share one revision counter.
 const props = defineProps<{
     colors: Colors;
     defaults: Colors;
     revision: number;
+    theme: string | null;
 }>();
 
-defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Settings', href: '/settings' },
-            { title: 'Timeline colors', href: '/settings/timeline-colors' },
-        ],
-    },
-});
-
 const { t } = useLocale();
+
+// Design style palettes have no CSS class fallback: always paint inline.
+function previewStyle(status: TimelineOccupancyStatus) {
+    const color = form.colors[status];
+    const style =
+        props.theme !== null || color.toUpperCase() !== props.defaults[status]
+            ? timelineColorStyle(color)
+            : undefined;
+
+    return isTimelineColor(color) ? { ...style, '--admin-glow': color } : style;
+}
 const statuses = Object.keys(props.defaults) as TimelineOccupancyStatus[];
 const swatches = [
     '#FDE68A',
@@ -56,8 +60,33 @@ const swatches = [
     '#1E293B',
     '#FFFFFF',
 ];
-const form = useForm({ colors: { ...props.colors }, revision: props.revision });
+const form = useForm({
+    colors: { ...props.colors },
+    revision: props.revision,
+    theme: props.theme,
+});
 const reloading = ref(false);
+
+const emit = defineEmits<{ preview: [colors: Colors] }>();
+
+// Live colours for the timeline preview: unsaved edits, while a hex code
+// being typed is incomplete the saved colour stays.
+watch(
+    () => ({ ...form.colors }),
+    (colors) =>
+        emit(
+            'preview',
+            Object.fromEntries(
+                statuses.map((status) => [
+                    status,
+                    isTimelineColor(colors[status])
+                        ? colors[status]
+                        : props.colors[status],
+                ]),
+            ) as Colors,
+        ),
+    { immediate: true },
+);
 const validColors = computed(() =>
     statuses.every((status) => isTimelineColor(form.colors[status])),
 );
@@ -73,14 +102,32 @@ function colorError(status: TimelineOccupancyStatus): string | undefined {
 }
 
 function syncSavedColors(): void {
-    form.defaults({ colors: { ...props.colors }, revision: props.revision });
+    form.defaults({
+        colors: { ...props.colors },
+        revision: props.revision,
+        theme: props.theme,
+    });
     form.resetAndClearErrors();
 }
+
+// Saving another palette raises the shared revision: follow it, and keep
+// unsaved edits of this palette (palettes never overwrite each other).
+watch(
+    () => props.revision,
+    (revision) => {
+        if (form.isDirty) {
+            form.revision = revision;
+            form.clearErrors('revision');
+        } else {
+            syncSavedColors();
+        }
+    },
+);
 
 function loadCurrentColors(): void {
     reloading.value = true;
     router.reload({
-        only: ['colors', 'revision'],
+        only: ['timeline_colors'],
         onSuccess: syncSavedColors,
         onFinish: () => {
             reloading.value = false;
@@ -105,14 +152,11 @@ function saveColors(): void {
 </script>
 
 <template>
-    <Head :title="t('Timeline colors')" />
-    <div class="space-y-6" data-timeline-colors-settings>
-        <Heading
-            variant="small"
-            title="Timeline colors"
-            description="Choose the status colors shown to everyone who uses the timeline."
-        />
-
+    <div
+        class="space-y-6"
+        data-timeline-colors-settings
+        :data-timeline-theme="theme ?? 'classic'"
+    >
         <form class="space-y-5" novalidate @submit.prevent="saveColors">
             <fieldset
                 :disabled="form.processing || reloading"
@@ -145,16 +189,7 @@ function saveColors(): void {
                                     <span
                                         class="size-5 rounded border transition-colors duration-[350ms] motion-reduce:transition-none"
                                         :class="timelineStatusClasses[status]"
-                                        :style="
-                                            timelineColorStyle(
-                                                form.colors[
-                                                    status
-                                                ].toUpperCase() !==
-                                                    defaults[status]
-                                                    ? form.colors[status]
-                                                    : undefined,
-                                            )
-                                        "
+                                        :style="previewStyle(status)"
                                         aria-hidden="true"
                                     />
                                     <ChevronDown aria-hidden="true" />
@@ -225,16 +260,9 @@ function saveColors(): void {
                             "
                         />
                         <span
-                            class="inline-flex min-h-7 items-center rounded-sm border px-2 text-xs font-semibold transition-colors duration-[350ms] motion-reduce:transition-none"
+                            class="timeline-occupancy-preview inline-flex min-h-7 items-center rounded-sm border px-2 text-xs font-semibold transition-colors duration-[350ms] motion-reduce:transition-none"
                             :class="timelineStatusClasses[status]"
-                            :style="
-                                timelineColorStyle(
-                                    form.colors[status].toUpperCase() !==
-                                        defaults[status]
-                                        ? form.colors[status]
-                                        : undefined,
-                                )
-                            "
+                            :style="previewStyle(status)"
                             :data-timeline-color-preview="status"
                         >
                             {{ t(timelineStatusLabels[status]) }}

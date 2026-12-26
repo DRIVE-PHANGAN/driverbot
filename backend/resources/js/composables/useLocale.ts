@@ -569,6 +569,52 @@ const russianMessages: Record<string, string> = {
     'Appearance settings': 'Настройки оформления',
     'Update the appearance settings for your account':
         'Настройте оформление своего аккаунта',
+    'Design style': 'Стиль оформления',
+    'Choose how the admin panel looks. Every style except Classic is always dark.':
+        'Выберите, как выглядит админка. Все стили, кроме классического, всегда тёмные.',
+    Classic: 'Классический',
+    'The original look, follows Light / Dark / System':
+        'Исходный вид, следует выбору Светлая / Тёмная / Системная',
+    'Midnight blue': 'Полночный синий',
+    'Deep navy with indigo glow': 'Глубокий тёмно-синий с индиго-свечением',
+    'Silver grey': 'Серебристо-серый',
+    'Graphite and brushed silver, soft light':
+        'Графит и матовое серебро, мягкий свет',
+    'Black style': 'Чёрный',
+    'Pure black, hairlines, warm amber details':
+        'Чистый чёрный, тонкие линии, тёплые янтарные акценты',
+    'This style is always dark': 'Этот стиль всегда тёмный',
+    'Design & colors': 'Дизайн и цвета',
+    'The look of the admin panel for your account: theme, style and fonts.':
+        'Как выглядит админка в вашем аккаунте: тема, стиль и шрифты.',
+    Fonts: 'Шрифты',
+    'Saved in this browser, for your account only.':
+        'Сохраняется в этом браузере, только для вас.',
+    'Each style has its own status colors. They are shared with everyone who uses the timeline in that style.':
+        'У каждого стиля свои цвета статусов. Их видят все, кто открывает таймлайн в этом стиле.',
+    'in use': 'выбран',
+    'Panel text': 'Текст админки',
+    'Menus, tables, forms and buttons.': 'Меню, таблицы, формы и кнопки.',
+    'Timeline text': 'Текст таймлайна',
+    'Vehicle names and booking bars on the timeline.':
+        'Названия транспорта и брони на таймлайне.',
+    original: 'исходный',
+    'no Cyrillic': 'без кириллицы',
+    'Finance Blue': 'Финансы: синий',
+    'Finance Black': 'Финансы: чёрный',
+    'Finance Silver': 'Финансы: серебро',
+    'Finance look: navy, neon blue and violet glass':
+        'Как в финансах: тёмно-синий, неоново-синее и фиолетовое стекло',
+    'Finance look: hairline grid, sharp corners, no glow':
+        'Как в финансах: тонкая сетка, острые углы, без свечения',
+    'Finance look: blue-grey steel, light from the top':
+        'Как в финансах: сине-серая сталь, свет сверху',
+    'Timeline preview': 'Превью таймлайна',
+    Palette: 'Палитра',
+    'Changes show here at once. Colors apply to the timeline after saving; style and fonts right away.':
+        'Изменения видны здесь сразу. Цвета попадут на таймлайн после сохранения, стиль и шрифты — сразу.',
+    INT: 'ВНУТР',
+    OFF: 'ВЫКЛ',
     'Profile settings': 'Настройки профиля',
     'Update your name and email address':
         'Измените имя и адрес электронной почты',
