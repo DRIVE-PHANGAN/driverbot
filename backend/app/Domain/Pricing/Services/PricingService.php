@@ -39,6 +39,20 @@ class PricingService
         });
     }
 
+    /**
+     * Display-only tariff for public listings, such as the 1-day price on a
+     * catalog card. It skips the minimum rental duration and must never be
+     * used to admit or price a booking: use quoteCustomer() for that.
+     */
+    public function quoteDisplayTariff(Vehicle $vehicle, RentalPeriod $period): PriceQuote
+    {
+        return DB::transaction(function () use ($vehicle, $period): PriceQuote {
+            $snapshot = Vehicle::query()->whereKey($vehicle->getKey())->sharedLock()->firstOrFail();
+
+            return $this->quoteSnapshot($snapshot, $period, true, false);
+        });
+    }
+
     /** Full-admin calculations may describe an exception or an existing historical period. */
     public function quoteForPolicyOverride(Vehicle $vehicle, RentalPeriod $period, int $adminId): PriceQuote
     {
