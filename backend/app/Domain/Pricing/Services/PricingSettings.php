@@ -49,7 +49,7 @@ class PricingSettings
             'algorithm' => ['required', Rule::in(['calculator-v1'])],
             'rules' => ['required', 'array:step,mode,holdDays,cap,monthly,monthlyStart,avg'],
             'rules.step' => ['required', 'integer', 'min:1', 'max:100000'],
-            'rules.mode' => ['required', Rule::in(['linear', 'delayed'])],
+            'rules.mode' => ['required', Rule::in(PricingCalculator::MODES)],
             'rules.holdDays' => ['required', 'integer', 'min:0', 'max:30'],
             'rules.monthlyStart' => ['required', 'integer', 'min:1', 'max:30'],
             'prefs' => ['required', 'array:linkMiddle,linkLow,roundSteps,discounts,seasonCalendar'],

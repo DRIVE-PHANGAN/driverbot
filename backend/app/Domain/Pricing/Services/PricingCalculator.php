@@ -14,6 +14,9 @@ class PricingCalculator
 
     public const DAYS = [1, 7, 14, 21, 30];
 
+    /** Interpolation modes for days between two package anchors. */
+    public const MODES = ['linear', 'delayed', 'daily_rate', 'package_rate', 'late_discount', 'early_discount'];
+
     private const PREVIEW_MONTH_DAYS = 31;
 
     /** @return array<string, mixed> */
@@ -59,19 +62,35 @@ class PricingCalculator
         [$left, $right, $p1, $p2] = [self::DAYS[$index - 1], self::DAYS[$index], $p[$index - 1], $p[$index]];
         $span = max(1, $right - $left);
         $elapsed = $days - $left;
-        if ($cfg['mode'] === 'delayed') {
-            $hold = min($cfg['holdDays'], $span - 1);
-            $daily = $p1 / $left;
-            $price = $elapsed <= $hold
-                ? $p1 + $daily * $elapsed
-                : $p1 + $daily * $hold + ($p2 - $p1 - $daily * $hold) * (($elapsed - $hold) / max(1, $span - $hold));
-        } else {
-            $price = $p1 + ($p2 - $p1) * ($elapsed / $span);
-        }
+        $share = $elapsed / $span;
+        $daily = $p1 / $left;
+        $price = match ($cfg['mode']) {
+            'delayed' => (function () use ($cfg, $span, $elapsed, $daily, $p1, $p2): float {
+                $hold = min($cfg['holdDays'], $span - 1);
+
+                return $elapsed <= $hold
+                    ? $p1 + $daily * $elapsed
+                    : $p1 + $daily * $hold + ($p2 - $p1 - $daily * $hold) * (($elapsed - $hold) / max(1, $span - $hold));
+            })(),
+            // The price per day moves evenly from one package's daily rate to the next.
+            'daily_rate' => $days * ($daily + ($p2 / $right - $daily) * $share),
+            // Extra days cost the previous package's daily rate until the next package is cheaper.
+            'package_rate' => $p1 + $daily * $elapsed,
+            // Most of the step to the next package is charged in the first extra days.
+            'late_discount' => $p1 + ($p2 - $p1) * sqrt($share),
+            // The first extra days are cheap; the total approaches the next package later.
+            'early_discount' => $p1 + ($p2 - $p1) * $share * $share,
+            default => $p1 + ($p2 - $p1) * $share,
+        };
         $step = $cfg['step'];
         // All values are nonnegative; PHP HalfUp is JavaScript Math.round here.
         $price = round($price / $step, 0, PHP_ROUND_HALF_UP) * $step;
-        if ($cfg['cap']) {
+        if (! in_array($cfg['mode'], ['linear', 'delayed'], true)) {
+            // Newer modes always stay between the two packages they connect,
+            // so totals never drop as the rental gets longer. The original
+            // modes keep their exact historical behaviour.
+            $price = max($p1, min($price, max($p1, $p2)));
+        } elseif ($cfg['cap']) {
             $price = min($price, $p2);
         }
         if ($cfg['monthly'] && $days >= $cfg['monthlyStart']) {

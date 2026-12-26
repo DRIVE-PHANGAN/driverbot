@@ -2,6 +2,14 @@ import type { PricingCalculationSettings, PricingPresetPrices } from '@/types';
 
 export const pricingSeasons = ['high', 'middle', 'low'] as const;
 export const pricingTiers = ['1d', '7d', '14d', '21d', 'month'] as const;
+/** Anchor days of each package, matching PricingCalculator::DAYS. */
+export const pricingTierDays = {
+    '1d': 1,
+    '7d': 7,
+    '14d': 14,
+    '21d': 21,
+    month: 30,
+} as const;
 export const pricingTierLabels = {
     '1d': '1 day',
     '7d': '7 days',

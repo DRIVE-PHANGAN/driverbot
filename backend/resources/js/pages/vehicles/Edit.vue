@@ -21,6 +21,7 @@ defineProps<{
     categories: CategoryOption[];
     pricing_templates: PricingTemplateOption[];
     pricing_presets: PricingPreset[];
+    pricing_calendar_revision?: string | null;
 }>();
 
 defineOptions({
@@ -135,6 +136,7 @@ const { t } = useLocale();
             :pricing-preset="vehicle.pricing_preset"
             :pricing-presets="pricing_presets"
             :pricing-revision="vehicle.pricing_revision"
+            :calendar-revision="pricing_calendar_revision ?? null"
             :vehicle-type="vehicle.type"
             :vehicle-name="vehicle.name"
         />

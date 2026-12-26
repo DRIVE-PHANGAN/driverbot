@@ -59,6 +59,7 @@ function updateValue(event: Event): void {
             :min="min"
             :max="max"
             :required="required"
+            :class="{ 'text-muted-foreground': !modelValue }"
             class="admin-date-input h-9 w-full cursor-pointer rounded-md border border-input bg-background py-1 pr-10 pl-3 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
             @click="openPicker"
             @keydown.down.prevent="openPicker"

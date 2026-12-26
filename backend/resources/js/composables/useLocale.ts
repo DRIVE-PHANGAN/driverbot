@@ -682,6 +682,11 @@ const russianMessages: Record<string, string> = {
     'The 1-day tariff equals the seasonal base price. Packages from 7 days are calculated by the discount formula and rounded down to 50 THB.':
         'Тариф на 1 день равен базовой цене сезона. Пакеты от 7 дней рассчитываются по формуле скидок и округляются вниз до 50 бат.',
     'Price must be a multiple of 50 THB.': 'Цена должна быть кратна 50 бат.',
+    'Base prices must be multiples of 50 THB.':
+        'Базовые цены должны быть кратны 50 бат.',
+    'Select a discount template.': 'Выберите шаблон скидок.',
+    'Package totals in THB. Amounts are saved exactly as entered, without rounding.':
+        'Итоговые цены за период в THB. Суммы сохраняются точно как введены, без округления.',
     'Price must be a positive whole number.':
         'Цена должна быть положительным целым числом.',
     'Price must be a positive whole number divisible by 50 THB.':
@@ -716,6 +721,25 @@ const russianMessages: Record<string, string> = {
     'Interpolation mode': 'Способ интерполяции',
     'Linear between packages': 'Линейно между пакетами',
     'Delayed discount': 'Отложенная скидка',
+    'Smooth daily rate': 'Плавная цена за день',
+    'Package daily rate': 'Цена дня из пакета',
+    'Late discount (curve)': 'Поздняя скидка (кривая)',
+    'Early discount (curve)': 'Ранняя скидка (кривая)',
+    'Every extra day adds the same amount until the next package price is reached.':
+        'Каждый дополнительный день добавляет одинаковую сумму, пока не будет достигнута цена следующего пакета.',
+    'The first extra days cost the full package daily rate, then the price moves evenly to the next package.':
+        'Первые дополнительные дни стоят по полной дневной цене пакета, затем цена равномерно идёт к следующему пакету.',
+    'The price per day decreases evenly from one package daily rate to the next.':
+        'Цена за день равномерно снижается от дневной цены одного пакета к дневной цене следующего.',
+    'Each extra day costs the daily rate of the previous package, never more than the next package.':
+        'Каждый дополнительный день стоит по дневной цене предыдущего пакета, но не дороже следующего пакета.',
+    'Extra days are expensive at first and get cheaper closer to the next package.':
+        'Сначала дополнительные дни дорогие, ближе к следующему пакету они дешевеют.',
+    'The first extra days are cheap; the price climbs faster closer to the next package.':
+        'Первые дополнительные дни дешёвые, ближе к следующему пакету цена растёт быстрее.',
+    'Used only by Delayed discount.':
+        'Используется только в режиме «Отложенная скидка».',
+    ':amount/day': ':amount/день',
     'Rounding increment, THB': 'Шаг округления, THB',
     'Days before discount starts': 'Дней до начала скидки',
     'Cap at next package': 'Ограничивать следующим пакетом',
