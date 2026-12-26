@@ -123,7 +123,9 @@ test("only the button for the displayed published terms can accept that version"
     await sendConditions(ctx, "en", deps);
     const oldButton = rendered.replyMarkup.inline_keyboard[0][0].callback_data;
     assert.match(oldButton, /^conditions:accept:[a-f0-9]{24}$/);
-    assert.equal(rendered.text, "First copy");
+    // From «Подтвердить» the terms start with one bold line saying why.
+    assert.ok(rendered.text.startsWith("<b>Last step:"));
+    assert.ok(rendered.text.endsWith("\n\nFirst copy"));
 
     configuration = {terms_version: "v2", bot_texts: {en: {conditions_info: "<Updated> & exact"}}};
     ctx.callbackQuery = {data: oldButton};
@@ -135,17 +137,19 @@ test("only the button for the displayed published terms can accept that version"
 
     await handleConditionsActionWithDeps(ctx, deps);
     assert.deepEqual(accepted, []);
-    const bookDraft = require("../handlers/book_draft");
-    const showBookingDraft = bookDraft.showBookingDraft;
-    let returned = 0;
-    bookDraft.showBookingDraft = async () => { returned += 1; };
+    // Accepting from the booking sends the request right away (book_confirm), not back to the draft.
+    const confirmPath = require.resolve("../handlers/book_confirm");
+    require(confirmPath);
+    const confirm = require.cache[confirmPath].exports;
+    let submitted = 0;
+    require.cache[confirmPath].exports = async () => { submitted += 1; };
     try {
       ctx.callbackQuery = {data: currentButton};
       await handleConditionsActionWithDeps(ctx, deps);
       assert.deepEqual(accepted, [{telegramId: 1, version: "v2"}]);
-      assert.equal(returned, 1);
+      assert.equal(submitted, 1);
     } finally {
-      bookDraft.showBookingDraft = showBookingDraft;
+      require.cache[confirmPath].exports = confirm;
     }
   });
 });
@@ -195,7 +199,7 @@ test("a publication during the accept request displays the new terms and keeps t
     assert.equal(ctx.session.acceptTerms, null);
     assert.equal(ctx.session.booking, booking);
     assert.equal(ctx.session.termsOrigin, "booking_confirmation");
-    assert.equal(rendered.text, "After");
+    assert.ok(rendered.text.endsWith("\n\nAfter"));
     assert.notEqual(rendered.replyMarkup.inline_keyboard[0][0].callback_data, oldButton);
   });
 });

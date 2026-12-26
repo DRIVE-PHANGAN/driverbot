@@ -135,12 +135,12 @@ module.exports = {
   account_profile_hint: "Choose what you want to update:",
   conditions_info:
     "<b>📝 Rental terms</b>\n\n🪪 <b>Passport + driving licence</b>, age 18+\n💵 <b>Deposit</b> — passport or cash, the amount depends on the model\n💳 <b>Cash or online</b> — no hidden fees\n📍 <b>Pick-up in Ban Tai</b> — free delivery within Ban Tai, island-wide delivery available\n🔧 <b>Damage</b> — charged at the real cost of original parts and labour\n⏱ <b>Book at least 3 days ahead</b> — 5-day minimum rental, we confirm within 48 hours max, usually within a few hours\n\n<i>Tap a section to open it:</i>\n<blockquote expandable><b>1. How booking works</b>\n• Book <b>at least 3 days</b> before your rental starts. The minimum rental period is <b>5 days</b>.\n• We confirm your request within <b>48 hours</b> at most — usually within a few hours.\n• Prepayment and deposit are agreed separately.</blockquote>\n<blockquote expandable><b>2. Documents</b>\nPlease bring on pick-up:\n• Passport\n• Driving licence (an International Driving Permit is recommended)\n• You must be <b>18 or older</b>\nEvery rental comes with a <b>signed rental agreement</b>.</blockquote>\n<blockquote expandable><b>3. Deposit &amp; payment</b>\n<b>Deposit</b> — your passport or a cash deposit. The amount depends on the model:\n• Regular scooters (110–160cc) — $100–300\n• Maxi scooters (300–350cc) — from $400\n• Cars — from $400\n\n<b>Payment</b>\n• Booking prepayment — <b>from 1,500 ฿</b>, non-refundable\n• We accept: cash, Visa / Mastercard, bank transfer, USDT\nAll prices are agreed in advance, with no hidden fees.</blockquote>\n<blockquote expandable><b>4. Returning early</b>\n• <b>Daily rental:</b> returning less than 3 days before the end of the agreement — the unused days are not refunded.\n• <b>Monthly rental:</b> returning less than 7 days before the end of the agreement — the rental price is not recalculated.\n• <b>In all other cases:</b> the price is recalculated at the standard rate for the actual period of use.\n<b>Early return service fee — 300 ฿.</b> Covers processing the early return and the lost chance to pre-book the vehicle online for the freed-up period.</blockquote>\n<blockquote expandable><b>5. Extending your rental</b>\n• Tell us about an extension <b>well in advance</b> — in high season vehicles are often booked for the very next day.\n• <b>Half-day extension</b> (e.g. afternoon to evening) is possible by arrangement, usually about <b>50% of the daily price</b>.</blockquote>\n<blockquote expandable><b>6. Damage &amp; responsibility</b>\n• Before the rental we take <b>photos and a video</b> of the scooter together with you.\n• Damage is paid at the <b>real cost of original parts and labour</b>. In rare cases, downtime during repairs may also be charged.\n• In most cases the deposit is enough to cover it.\n\nThe renter is responsible for:\n• <b>Fines and damage to third parties</b> — covered in full\n• <b>Flat tyre</b> — fixed by the renter at the nearest repair shop (~100–200 ฿)\n• <b>Dead battery from lights left on</b> — service fee 100–400 ฿, depends on location</blockquote>\n<blockquote expandable><b>7. Pick-up &amp; delivery</b>\n• Our office in Ban Tai — <b>free</b>\n• Delivery within Ban Tai — <b>free</b>\n• Thong Sala pier — 200 ฿ one way, 300 ฿ round trip\n• Around the island — 100–400 ฿ one way (depends on the distance)</blockquote>",
-  conditions_accept_btn: "✅ Accept rental terms",
+  conditions_accept_btn: "☑️ I have read and accept the terms",
   conditions_accepted_label: "✅ Terms accepted",
   conditions_book_btn: "📅 Book now",
   conditions_view_btn: "📄 Rental terms",
   conditions_accept_required:
-    "To confirm your booking, please accept the rental terms. Tap “Accept rental terms”.",
+    "Last step: read the rental terms below and tap “I have read and accept the terms”. You only need to do this once — your request is sent right after.",
   conditions_version_changed:
     "The rental terms have changed. Please review and accept the current version before confirming your booking.",
   conditions_terms_link:
@@ -391,7 +391,7 @@ module.exports = {
   skip_registration_reply: "Okay. If you change your mind, send /start again.",
 
   booking_options_title:
-    "⚙️ Options:\n• Start time: {start_time}\n• End time: {end_time}\n• Helmets: {helmets}\n• Delivery: {delivery}\n• Delivery address: {address}\n• Notes: {notes}",
+    "⚙️ Options:\n• Start time: {start_time}\n• End time: {end_time}\n• Helmets: {helmets}\n• Delivery: {delivery}\n• Delivery address: {address}",
   booking_options_btn: "⚙️ Options",
   booking_options_delivery_on: "on",
   booking_options_delivery_off: "off",
