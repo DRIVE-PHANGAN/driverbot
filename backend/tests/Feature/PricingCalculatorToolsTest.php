@@ -15,6 +15,7 @@ use App\Models\RentalPolicy;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
@@ -212,6 +213,53 @@ class PricingCalculatorToolsTest extends TestCase
         $this->assertSame(7200, $calculator->quote($data['prices'], $settings, days: 33, season: 'high')['total']);
         $this->assertSame(9999, $calculator->quote($data['prices'], $settings, days: 60, season: 'high')['total']);
         $this->assertSame(10450, $calculator->quote($data['prices'], $settings, days: 45, season: 'high')['total']);
+    }
+
+    public function test_additional_interpolation_modes_keep_anchors_and_shape_the_days_between(): void
+    {
+        $prices = ['1d' => 800, '7d' => 5500, '14d' => 10000, '21d' => 13500, 'month' => 17000];
+        $settings = PricingCalculator::defaults();
+        $settings['rules'] = ['step' => 50, 'mode' => 'linear', 'holdDays' => 2, 'cap' => false, 'monthly' => false, 'monthlyStart' => 28, 'avg' => false];
+        $calculator = app(PricingCalculator::class);
+        $day = function (string $mode, int $days) use ($calculator, $prices, $settings): int {
+            $settings['rules']['mode'] = $mode;
+
+            return $calculator->daily($days, $prices, $settings, 'high');
+        };
+
+        foreach (PricingCalculator::MODES as $mode) {
+            // Package anchors stay exact in every mode.
+            foreach ([1 => 800, 7 => 5500, 14 => 10000, 21 => 13500, 30 => 17000] as $days => $total) {
+                $this->assertSame($total, $day($mode, $days), "{$mode} anchor {$days}");
+            }
+            // Totals never decrease as the rental gets longer.
+            $previous = 0;
+            foreach (range(1, 30) as $days) {
+                $this->assertGreaterThanOrEqual($previous, $day($mode, $days), "{$mode} day {$days}");
+                $previous = $day($mode, $days);
+            }
+        }
+
+        // 7 -> 14 days, 10 days is 3/7 of the way between 5500 and 10000.
+        $this->assertSame(7450, $day('linear', 10));
+        $this->assertSame(7550, $day('daily_rate', 10)); // 10 * (785.7 + (714.3 - 785.7) * 3/7) = 7551
+        $this->assertSame(7850, $day('package_rate', 10)); // 5500 + 3 * 785.7
+        $this->assertSame(8450, $day('late_discount', 10)); // 5500 + 4500 * sqrt(3/7)
+        $this->assertSame(6350, $day('early_discount', 10)); // 5500 + 4500 * (3/7)^2
+
+        // Package rate stops at the next package when capped.
+        $settings['rules']['cap'] = true;
+        $settings['rules']['mode'] = 'package_rate';
+        $this->assertSame(6000, $calculator->daily(13, ['1d' => 800, '7d' => 5500, '14d' => 6000, '21d' => 13500, 'month' => 17000], $settings, 'high'));
+    }
+
+    public function test_unknown_interpolation_mode_is_rejected(): void
+    {
+        $settings = PricingCalculator::defaults();
+        $settings['rules']['mode'] = 'exponential';
+
+        $this->expectException(ValidationException::class);
+        app(PricingSettings::class)->validate($settings);
     }
 
     public function test_bot_and_admin_use_same_calculator_path_and_detach_preserves_settings(): void

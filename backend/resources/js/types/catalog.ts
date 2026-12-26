@@ -106,11 +106,19 @@ export type PricingPreset = PricingPresetSummary & {
     updated_at: string | null;
 };
 
+export type PricingInterpolationMode =
+    | 'linear'
+    | 'delayed'
+    | 'daily_rate'
+    | 'package_rate'
+    | 'late_discount'
+    | 'early_discount';
+
 export type PricingCalculationSettings = {
     algorithm: 'calculator-v1';
     rules: {
         step: number;
-        mode: 'linear' | 'delayed';
+        mode: PricingInterpolationMode;
         holdDays: number;
         cap: boolean;
         monthly: boolean;

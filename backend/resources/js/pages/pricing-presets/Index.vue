@@ -18,6 +18,7 @@ import {
     ref,
     watch,
 } from 'vue';
+import PerDayHint from '@/components/pricing/PerDayHint.vue';
 import PricingRulesEditor from '@/components/pricing/PricingRulesEditor.vue';
 import PricingWorkbench from '@/components/pricing/PricingWorkbench.vue';
 import {
@@ -26,6 +27,7 @@ import {
     linkedPricing,
     pricingRequest,
     PricingRequestError,
+    pricingTierDays,
 } from '@/lib/pricingTools';
 import AdminSelect from '@/components/AdminSelect.vue';
 import InputError from '@/components/InputError.vue';
@@ -1035,47 +1037,61 @@ onMounted(() => {
                                     :key="tier.key"
                                     class="px-3 py-3 align-top"
                                 >
-                                    <Input
-                                        v-model="
-                                            draft.prices[season.key][tier.key]
-                                        "
-                                        type="number"
-                                        min="1"
-                                        max="100000000"
-                                        step="1"
-                                        inputmode="numeric"
-                                        class="text-base tabular-nums md:text-base"
-                                        :disabled="
-                                            processing ||
-                                            mode === 'copy' ||
-                                            (season.key === 'middle' &&
+                                    <div class="relative">
+                                        <Input
+                                            v-model="
+                                                draft.prices[season.key][
+                                                    tier.key
+                                                ]
+                                            "
+                                            type="number"
+                                            min="1"
+                                            max="100000000"
+                                            step="1"
+                                            inputmode="numeric"
+                                            class="pr-20 text-base tabular-nums md:text-base"
+                                            :disabled="
+                                                processing ||
+                                                mode === 'copy' ||
+                                                (season.key === 'middle' &&
+                                                    Boolean(
+                                                        draft
+                                                            .calculation_settings
+                                                            ?.prefs.linkMiddle,
+                                                    )) ||
+                                                (season.key === 'low' &&
+                                                    Boolean(
+                                                        draft
+                                                            .calculation_settings
+                                                            ?.prefs.linkLow,
+                                                    ))
+                                            "
+                                            :aria-label="`${t(season.label)}, ${packageLabel(tier, Boolean(draft.calculation_settings))}, THB`"
+                                            :aria-invalid="
                                                 Boolean(
-                                                    draft.calculation_settings
-                                                        ?.prefs.linkMiddle,
-                                                )) ||
-                                            (season.key === 'low' &&
-                                                Boolean(
-                                                    draft.calculation_settings
-                                                        ?.prefs.linkLow,
-                                                ))
-                                        "
-                                        :aria-label="`${t(season.label)}, ${packageLabel(tier, Boolean(draft.calculation_settings))}, THB`"
-                                        :aria-invalid="
-                                            Boolean(
-                                                fieldErrors[
-                                                    pricePath(
-                                                        season.key,
-                                                        tier.key,
-                                                    )
-                                                ],
-                                            )
-                                        "
-                                        :aria-describedby="`preset_${season.key}_${tier.key}_error`"
-                                        @change="
-                                            season.key === 'high' &&
-                                            recalculateLinked()
-                                        "
-                                    />
+                                                    fieldErrors[
+                                                        pricePath(
+                                                            season.key,
+                                                            tier.key,
+                                                        )
+                                                    ],
+                                                )
+                                            "
+                                            :aria-describedby="`preset_${season.key}_${tier.key}_error`"
+                                            @change="
+                                                season.key === 'high' &&
+                                                recalculateLinked()
+                                            "
+                                        />
+                                        <PerDayHint
+                                            :total="
+                                                draft.prices[season.key][
+                                                    tier.key
+                                                ]
+                                            "
+                                            :days="pricingTierDays[tier.key]"
+                                        />
+                                    </div>
                                     <InputError
                                         :id="`preset_${season.key}_${tier.key}_error`"
                                         class="mt-1"
@@ -1125,6 +1141,7 @@ onMounted(() => {
                         :disabled="processing || !calendarState.revision"
                         :errors="{ ...fieldErrors, ...previewErrors }"
                         :auto-matrix="autoMatrix"
+                        :prices="draft.prices"
                         :auto-long-total="autoLongTotal"
                         @preview-period="longPreview = $event"
                         :preview-pending="previewPending"

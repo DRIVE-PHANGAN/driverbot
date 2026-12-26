@@ -44,6 +44,7 @@ const props = defineProps<{
     pricingRevision: number;
     vehicleType: string;
     vehicleName: string;
+    calendarRevision?: string | null;
 }>();
 const { t } = useLocale();
 
@@ -94,11 +95,13 @@ const form = useForm<{
     enabled: Enabled;
     template: string | null;
     expected_vehicle_pricing_revision: number;
+    calendar_revision: string | null;
 }>({
     prices,
     enabled,
     template: null,
     expected_vehicle_pricing_revision: props.pricingRevision,
+    calendar_revision: props.calendarRevision ?? null,
 });
 const templateKey = ref(
     props.templates.some((template) => template.key === props.pricingProfile)
@@ -139,11 +142,13 @@ const assignmentForm = useForm({
     expected_pricing_preset_id:
         props.pricingPreset?.id ?? (null as number | null),
     expected_vehicle_pricing_revision: props.pricingRevision,
+    calendar_revision: props.calendarRevision ?? null,
 });
 const detachForm = useForm({
     preset_version: props.pricingPreset?.version ?? 0,
     expected_pricing_preset_id: props.pricingPreset?.id ?? 0,
     expected_vehicle_pricing_revision: props.pricingRevision,
+    calendar_revision: props.calendarRevision ?? null,
 });
 const completeCount = computed(() => {
     let count = 0;
@@ -172,6 +177,7 @@ const pricingError = computed(() => {
 
     return (
         errors.template ??
+        errors.calendar_revision ??
         errors.expected_vehicle_pricing_revision ??
         errors.prices ??
         errors.enabled ??
@@ -236,6 +242,7 @@ function submit(): void {
     }
 
     const submittedDraft = captureSubmittedDraft();
+    form.calendar_revision = props.calendarRevision ?? null;
 
     // Keep the revision captured with this draft. A failed stale request may
     // refresh page props while preserving these edited prices.
@@ -250,9 +257,11 @@ async function generatePrices(): Promise<void> {
     generatorValidationAttempted.value = true;
 
     if (!templateKey.value || hasGeneratorValidationErrors.value) {
-        generatorError.value = t(
-            'Select a template and enter all three base prices.',
-        );
+        // Invalid base prices already show their own field messages; only a
+        // missing template needs a panel-level message.
+        generatorError.value = templateKey.value
+            ? ''
+            : t('Select a discount template.');
         void focusFirstInvalid(generatorPanel.value);
 
         return;
@@ -405,6 +414,7 @@ function assignPreset(): void {
     assignmentForm.preset_version = preset.version;
     assignmentForm.expected_pricing_preset_id = props.pricingPreset?.id ?? null;
     assignmentForm.expected_vehicle_pricing_revision = props.pricingRevision;
+    assignmentForm.calendar_revision = props.calendarRevision ?? null;
     assignmentForm.put(`/vehicles/${props.vehicleId}/pricing-preset`, {
         preserveScroll: true,
         onSuccess: () => {
@@ -437,6 +447,7 @@ function detachPreset(): void {
     detachForm.preset_version = props.pricingPreset.version;
     detachForm.expected_pricing_preset_id = props.pricingPreset.id;
     detachForm.expected_vehicle_pricing_revision = props.pricingRevision;
+    detachForm.calendar_revision = props.calendarRevision ?? null;
     detachForm.delete(`/vehicles/${props.vehicleId}/pricing-preset`, {
         preserveScroll: true,
         onSuccess: () => {
@@ -551,6 +562,7 @@ async function syncSavedPricing(
         enabled: savedEnabled,
         template: null,
         expected_vehicle_pricing_revision: props.pricingRevision,
+        calendar_revision: props.calendarRevision ?? null,
     });
     assignmentForm.clearErrors();
     detachForm.clearErrors();
@@ -694,7 +706,8 @@ async function preview(): Promise<void> {
                     assignmentForm.errors.preset_id ||
                     assignmentForm.errors.preset_version ||
                     assignmentForm.errors.expected_pricing_preset_id ||
-                    assignmentForm.errors.expected_vehicle_pricing_revision
+                    assignmentForm.errors.expected_vehicle_pricing_revision ||
+                    assignmentForm.errors.calendar_revision
                 "
                 role="alert"
             />
@@ -748,11 +761,11 @@ async function preview(): Promise<void> {
                     }}
                 </p>
                 <p class="text-xs font-medium text-muted-foreground">
-                    {{ t('Price must be a multiple of 50 THB.') }}
+                    {{ t('Base prices must be multiples of 50 THB.') }}
                 </p>
             </div>
             <div
-                class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(180px,1.35fr)_repeat(3,minmax(120px,1fr))_auto] lg:items-end"
+                class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1.35fr)_repeat(3,minmax(120px,1fr))_auto] xl:items-start"
             >
                 <div>
                     <Label for="pricing_template">{{
@@ -798,14 +811,23 @@ async function preview(): Promise<void> {
                         role="alert"
                     />
                 </div>
-                <Button
-                    type="button"
-                    variant="secondary"
-                    :disabled="generating"
-                    @click="generatePrices"
-                >
-                    <Calculator />{{ t('Fill table') }}
-                </Button>
+                <div class="sm:col-span-2 xl:col-span-1">
+                    <!-- Same label row as the fields, so the button lines up with the inputs. -->
+                    <Label
+                        class="invisible hidden select-none xl:block"
+                        aria-hidden="true"
+                        >&nbsp;</Label
+                    >
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="w-full xl:mt-2"
+                        :disabled="generating"
+                        @click="generatePrices"
+                    >
+                        <Calculator />{{ t('Fill table') }}
+                    </Button>
+                </div>
             </div>
             <p
                 v-if="generatorError"
@@ -831,7 +853,11 @@ async function preview(): Promise<void> {
             @submit.prevent="submit"
         >
             <p class="mb-3 text-xs text-muted-foreground">
-                {{ t('Package totals in THB. No automatic rounding.') }}
+                {{
+                    t(
+                        'Package totals in THB. Amounts are saved exactly as entered, without rounding.',
+                    )
+                }}
             </p>
             <div class="overflow-x-auto rounded-md border">
                 <table class="w-full min-w-[850px] table-fixed text-sm">
@@ -989,7 +1015,7 @@ async function preview(): Promise<void> {
                 }}
             </p>
             <form
-                class="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+                class="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
                 @submit.prevent="preview"
             >
                 <div>
@@ -1124,7 +1150,8 @@ async function preview(): Promise<void> {
                 :message="
                     detachForm.errors.preset_version ||
                     detachForm.errors.expected_pricing_preset_id ||
-                    detachForm.errors.expected_vehicle_pricing_revision
+                    detachForm.errors.expected_vehicle_pricing_revision ||
+                    detachForm.errors.calendar_revision
                 "
                 role="alert"
             />

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Vehicles;
 
+use App\Domain\Pricing\Exceptions\PricingCalendarException;
 use App\Domain\Pricing\Presenters\PricingPresetPresenter;
+use App\Domain\Pricing\Services\PricingCalendarAuthority;
 use App\Domain\Pricing\Services\PricingTemplateService;
 use App\Domain\Shared\Services\AdminAuditService;
 use App\Domain\Vehicles\Enums\VehicleType;
@@ -145,6 +147,7 @@ class VehicleController extends Controller
             'types' => array_column(VehicleType::cases(), 'value'),
             'categories' => $this->categoryOptions(),
             'pricing_templates' => $pricingTemplates->options($vehicle->type),
+            'pricing_calendar_revision' => $this->pricingCalendarRevision(),
             'pricing_presets' => PricingPreset::query()
                 ->with(['prices.season', 'vehicles:id,pricing_preset_id'])
                 ->where(fn (Builder $query) => $query
@@ -349,5 +352,15 @@ class VehicleController extends Controller
         };
 
         throw ValidationException::withMessages([$field => $exception->getMessage()]);
+    }
+
+    /** Pricing mutations on this page must echo the global calendar revision they were made against. */
+    private function pricingCalendarRevision(): ?string
+    {
+        try {
+            return app(PricingCalendarAuthority::class)->snapshot(false)['revision'];
+        } catch (PricingCalendarException) {
+            return null;
+        }
     }
 }

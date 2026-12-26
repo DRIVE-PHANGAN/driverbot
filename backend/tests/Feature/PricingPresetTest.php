@@ -13,6 +13,7 @@ use App\Domain\Pricing\Imports\Data\ImportedVehicle;
 use App\Domain\Pricing\Imports\Data\PricingWorkbookData;
 use App\Domain\Pricing\Imports\PricingWorkbookImporter;
 use App\Domain\Pricing\Services\BookingPriceSnapshotService;
+use App\Domain\Pricing\Services\PricingCalendarAuthority;
 use App\Domain\Pricing\Services\PricingPresetService;
 use App\Domain\Pricing\Services\VehiclePricingService;
 use App\Domain\Shared\Services\AdminAuditService;
@@ -681,6 +682,28 @@ class PricingPresetTest extends TestCase
                 ->where('vehicle.pricing_revision', $vehicle->pricing_version)
                 ->has('pricing_presets', 1)
                 ->where('pricing_presets.0.id', $preset->id));
+    }
+
+    public function test_vehicle_edit_gives_the_pricing_editor_the_calendar_revision_its_mutations_require(): void
+    {
+        $preset = $this->createPreset('Revision preset', $this->matrix(450));
+        $vehicle = Vehicle::factory()->create()->refresh();
+        $revision = app(PricingCalendarAuthority::class)->snapshot()['revision'];
+
+        $this->actingAs($this->admin)->get(route('vehicles.edit', $vehicle))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('pricing_calendar_revision', $revision));
+
+        // The page payload alone is enough for the vehicle editor to assign a preset.
+        $this->actingAs($this->admin)->put(route('vehicles.pricing-preset.attach', $vehicle), [
+            'preset_id' => $preset->id,
+            'preset_version' => $preset->version,
+            'expected_pricing_preset_id' => null,
+            'expected_vehicle_pricing_revision' => $vehicle->pricing_version,
+            'calendar_revision' => $revision,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame($preset->id, (int) $vehicle->refresh()->pricing_preset_id);
     }
 
     /** @param array<string, array<string, int>>|null $prices */

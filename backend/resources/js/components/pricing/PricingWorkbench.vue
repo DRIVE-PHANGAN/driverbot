@@ -1414,7 +1414,7 @@ onMounted(() => {
                                     <td
                                         v-for="(amount, index) in matrix[s]"
                                         :key="index"
-                                        :title="`${format(amount / (index + 1))} THB/${t('day')}`"
+                                        :title="`${format(Math.round(amount / (index + 1)))} THB/${t('day')}`"
                                     >
                                         {{ format(amount) }}
                                     </td>
