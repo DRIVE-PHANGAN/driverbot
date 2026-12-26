@@ -16,7 +16,7 @@ class RequireAdminCapability
             && $authorizer->allows($request->user()?->id, 'review_bookings')) {
             return redirect()->route('bookings.index');
         }
-        $capability = $request->routeIs('bookings.index', 'bookings.show')
+        $capability = $request->routeIs('bookings.index', 'bookings.show', 'timeline.bookings.show')
             ? 'review_bookings' : 'manage';
         if ($request->routeIs('bookings.create', 'bookings.store', 'bookings.customers.search')) {
             $capability = 'create_bookings';

@@ -3,6 +3,10 @@ export const timelineQuickRangeDays = [30, 45, 60, 90, 180] as const;
 // Quick ranges open one week before today, so the latest pickups stay in view.
 export const timelineDaysBeforeToday = 7;
 
+// 30 and 60 days show whole calendar months from the 1st: the current month,
+// or the current and the next one. The period arrows then move by months.
+const timelineMonthRanges: Partial<Record<number, number>> = { 30: 1, 60: 2 };
+
 export type TimelineQuickRangeDays = (typeof timelineQuickRangeDays)[number];
 
 export type TimelinePeriodDirection = -1 | 1;
@@ -15,6 +19,27 @@ export function timelineRangeFromToday(
 
     if (!start) {
         return null;
+    }
+
+    const months = timelineMonthRanges[days];
+
+    if (months !== undefined) {
+        const first = new Date(
+            Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1),
+        );
+
+        return {
+            startsOn: toIsoDate(first),
+            endsOn: toIsoDate(
+                new Date(
+                    Date.UTC(
+                        first.getUTCFullYear(),
+                        first.getUTCMonth() + months,
+                        0,
+                    ),
+                ),
+            ),
+        };
     }
 
     start.setUTCDate(start.getUTCDate() - timelineDaysBeforeToday);
