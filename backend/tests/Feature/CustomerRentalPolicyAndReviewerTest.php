@@ -398,4 +398,22 @@ class CustomerRentalPolicyAndReviewerTest extends TestCase
             $this->assertSame($code, $exception->errorCode);
         }
     }
+
+    public function test_timeline_booking_window_uses_the_booking_page_projection(): void
+    {
+        $booking = $this->create();
+        $booking->forceFill(['prepayment_amount' => 778899])->save();
+
+        $this->actingAs($this->owner)->getJson(route('timeline.bookings.show', $booking))->assertOk()
+            ->assertJsonPath('can_manage', true)
+            ->assertJsonPath('booking.public_id', (string) $booking->public_id)
+            ->assertJsonPath('booking.payments.prepayment.amount', '778899.00')
+            ->assertJsonStructure(['booking' => ['customer' => ['name', 'phone'], 'vehicle' => ['name'], 'starts_on', 'ends_on', 'price']]);
+
+        $this->actingAs($this->reviewer)->getJson(route('timeline.bookings.show', $booking))->assertOk()
+            ->assertJsonPath('can_manage', false)
+            ->assertJsonMissingPath('booking.price')
+            ->assertJsonMissingPath('booking.payments')
+            ->assertDontSee('778899');
+    }
 }

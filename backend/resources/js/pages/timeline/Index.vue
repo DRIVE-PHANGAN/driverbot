@@ -27,6 +27,7 @@ import {
 import AdminDateInput from '@/components/AdminDateInput.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import TimelineBookingSheet from '@/components/timeline/TimelineBookingSheet.vue';
+import TimelineBookingPeek from '@/components/timeline/TimelineBookingPeek.vue';
 import TimelineMaintenanceDialog from '@/components/timeline/TimelineMaintenanceDialog.vue';
 import TimelineVehicleName from '@/components/timeline/TimelineVehicleName.vue';
 import TimelineVehicleInfo from '@/components/timeline/TimelineVehicleInfo.vue';
@@ -731,16 +732,20 @@ function handleDateClick(
 const rangeLabel = computed(() =>
     formatRange(props.timeline.range.starts_on, props.timeline.range.ends_on),
 );
-const activeQuickRangeDays = computed(() => {
-    if (filterState.starts_on !== props.timeline.range.today) {
-        return null;
-    }
+const activeQuickRangeDays = computed(
+    () =>
+        timelineQuickRangeDays.find((days) => {
+            const range = timelineRangeFromToday(
+                props.timeline.range.today,
+                days,
+            );
 
-    const start = parseIsoDate(filterState.starts_on);
-    const end = parseIsoDate(filterState.ends_on);
-
-    return start && end ? inclusiveDays(start, end) : null;
-});
+            return (
+                range?.startsOn === filterState.starts_on &&
+                range.endsOn === filterState.ends_on
+            );
+        }) ?? null,
+);
 const filteredCategories = computed(() =>
     props.options.categories.filter(
         (category) =>
@@ -1356,6 +1361,31 @@ function occupancyDates(occupancy: TimelineOccupancy): string {
     return start && end
         ? `${barDateFormat.value.format(start)} – ${barDateFormat.value.format(end)}`
         : '';
+}
+
+// A plain click on a booking bar opens the booking over the timeline;
+// Ctrl / Cmd / Shift / middle click keep the browser's own link behaviour.
+const peekOpen = ref(false);
+const peekBookingId = ref<string | null>(null);
+
+function openBookingPeek(
+    event: MouseEvent,
+    occupancy: TimelineOccupancy,
+): void {
+    if (
+        !occupancy.booking_public_id ||
+        event.button !== 0 ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey
+    ) {
+        return;
+    }
+
+    event.preventDefault();
+    peekBookingId.value = occupancy.booking_public_id;
+    peekOpen.value = true;
 }
 
 function bookingHref(publicId: string): string {
@@ -2200,12 +2230,12 @@ function formatRange(startsOn: string, endsOn: string): string {
                                         activeQuickRangeDays === days
                                     "
                                     :aria-label="
-                                        t('Show :count days from today', {
+                                        t('Show :count days', {
                                             count: days,
                                         })
                                     "
                                     :title="
-                                        t('Show :count days from today', {
+                                        t('Show :count days', {
                                             count: days,
                                         })
                                     "
@@ -2777,9 +2807,10 @@ function formatRange(startsOn: string, endsOn: string): string {
                             )"
                             :key="occupancy.id"
                         >
-                            <Link
+                            <a
                                 v-if="occupancy.booking_public_id"
                                 :href="bookingHref(occupancy.booking_public_id)"
+                                @click="openBookingPeek($event, occupancy)"
                                 class="timeline-occupancy absolute z-10 flex items-center overflow-hidden rounded-sm border px-2 text-xs font-semibold shadow-xs transition-colors duration-[350ms] hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
                                 :class="[
                                     occupancyClass(occupancy),
@@ -2800,7 +2831,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                                     class="timeline-occupancy-dates"
                                     >{{ occupancyDates(occupancy) }}</span
                                 >
-                            </Link>
+                            </a>
                             <button
                                 v-else-if="canManage"
                                 type="button"
@@ -2856,6 +2887,11 @@ function formatRange(startsOn: string, endsOn: string): string {
         :return-to="appliedTimelineHref"
         :status-colors="statusColors"
         @update:open="handleBookingSheetOpen"
+    />
+    <TimelineBookingPeek
+        v-model:open="peekOpen"
+        :public-id="peekBookingId"
+        :href="peekBookingId ? bookingHref(peekBookingId) : null"
     />
     <TimelineMaintenanceDialog
         :open="maintenanceSheetOpen"
