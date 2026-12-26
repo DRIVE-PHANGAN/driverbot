@@ -1,4 +1,4 @@
-require("dotenv").config();
+require("dotenv").config({quiet: true});
 process.env.TZ = process.env.BOOKING_TZ || "Asia/Bangkok";
 const {Bot} = require("grammy");
 const fs = require("fs");

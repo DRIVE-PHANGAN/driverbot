@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-require("dotenv").config();
+require("dotenv").config({quiet: true});
 const {requireExplicitLaravelMode} = require("../config/runtime");
 const {BotApiClient} = require("../services/botApiClient");
 
