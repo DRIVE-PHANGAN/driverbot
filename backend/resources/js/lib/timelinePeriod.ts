@@ -1,5 +1,8 @@
 export const timelineQuickRangeDays = [30, 45, 60, 90, 180] as const;
 
+// Quick ranges open one week before today, so the latest pickups stay in view.
+export const timelineDaysBeforeToday = 7;
+
 export type TimelineQuickRangeDays = (typeof timelineQuickRangeDays)[number];
 
 export type TimelinePeriodDirection = -1 | 1;
@@ -14,39 +17,13 @@ export function timelineRangeFromToday(
         return null;
     }
 
+    start.setUTCDate(start.getUTCDate() - timelineDaysBeforeToday);
     const end = new Date(start);
     end.setUTCDate(end.getUTCDate() + days - 1);
 
     return {
-        startsOn: today,
+        startsOn: toIsoDate(start),
         endsOn: toIsoDate(end),
-    };
-}
-
-export function timelineTwoMonthRange(
-    today: string,
-): { startsOn: string; endsOn: string } | null {
-    const current = parseIsoDate(today);
-
-    if (!current) {
-        return null;
-    }
-
-    return {
-        startsOn: toIsoDate(
-            new Date(
-                Date.UTC(current.getUTCFullYear(), current.getUTCMonth(), 1),
-            ),
-        ),
-        endsOn: toIsoDate(
-            new Date(
-                Date.UTC(
-                    current.getUTCFullYear(),
-                    current.getUTCMonth() + 2,
-                    0,
-                ),
-            ),
-        ),
     };
 }
 

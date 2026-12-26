@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"  @class(['dark' => ($appearance ?? 'system') == 'dark'])>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"  @class(['dark' => ($appearance ?? 'system') == 'dark' || ($adminStyle ?? 'classic') !== 'classic']) @if (($adminStyle ?? 'classic') !== 'classic') data-admin-style="{{ $adminStyle }}" @endif>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,6 +17,27 @@
                         document.documentElement.classList.add('dark');
                     }
                 }
+
+                // Personal admin fonts (resources/js/lib/adminFonts.ts), before the first paint.
+                try {
+                    const root = document.documentElement;
+                    const safe = /^[A-Za-z0-9 ]{2,40}$/;
+                    const panel = localStorage.getItem('admin_font');
+                    const panelFamily = localStorage.getItem('admin_font_family');
+                    const timeline = localStorage.getItem('admin_timeline_font');
+                    const timelineFamily = localStorage.getItem('admin_timeline_font_family');
+
+                    if (panel && panel !== 'default' && /^[a-z0-9-]{2,30}$/.test(panel) && panelFamily && safe.test(panelFamily)) {
+                        root.dataset.adminFont = panel;
+                        root.style.setProperty('--admin-panel-font', "'" + panelFamily + "'");
+                    }
+
+                    if (timeline && timeline !== 'default' && timelineFamily && safe.test(timelineFamily)) {
+                        root.style.setProperty('--admin-timeline-font', "'" + timelineFamily + "'");
+                    }
+                } catch (error) {
+                    // Storage can be unavailable (private mode); the default fonts stay.
+                }
             })();
         </script>
 
@@ -29,6 +50,13 @@
             html.dark {
                 background-color: oklch(0.145 0 0);
             }
+
+            html[data-admin-style='midnight'] { background-color: #060918; }
+            html[data-admin-style='silver'] { background-color: #151922; }
+            html[data-admin-style='obsidian'] { background-color: #0b0b0b; }
+            html[data-admin-style='fin-neon'] { background-color: #070b1f; }
+            html[data-admin-style='fin-graphite'] { background-color: #0a0a0b; }
+            html[data-admin-style='fin-silver'] { background-color: #1b2030; }
 
             /* Date buttons remain interactive; their add markers are decorative. */
             .timeline-day > [data-partial-day-select],

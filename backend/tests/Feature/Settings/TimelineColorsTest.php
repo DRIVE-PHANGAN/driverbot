@@ -19,16 +19,19 @@ class TimelineColorsTest extends TestCase
         $this->withoutVite();
         $owner = User::factory()->create();
         $otherAdmin = User::factory()->create();
-        $this->actingAs($owner)->get(route('timeline-colors.edit'))->assertInertia(fn (Assert $page) => $page
-            ->component('settings/TimelineColors')
-            ->where('revision', 0)
-            ->where('colors', TimelineColors::DEFAULTS)
-            ->where('defaults', TimelineColors::DEFAULTS));
+        $this->actingAs($owner)->get(route('timeline-colors.edit'))
+            ->assertRedirect(route('appearance.edit').'#timeline-colors');
+        $this->get(route('appearance.edit'))->assertInertia(fn (Assert $page) => $page
+            ->component('settings/Appearance')
+            ->where('timeline_colors.revision', 0)
+            ->where('timeline_colors.colors', TimelineColors::DEFAULTS)
+            ->where('timeline_colors.defaults', TimelineColors::DEFAULTS)
+            ->where('timeline_colors.themes', TimelineColors::THEME_DEFAULTS));
 
         $colors = array_replace(TimelineColors::DEFAULTS, ['completed' => '#123abc']);
         $this->patch(route('timeline-colors.update'), ['colors' => $colors, 'revision' => 0])
             ->assertSessionHasNoErrors()
-            ->assertRedirectToRoute('timeline-colors.edit');
+            ->assertRedirectToRoute('appearance.edit');
 
         $this->actingAs($otherAdmin)->get(route('timeline.index'))->assertInertia(fn (Assert $page) => $page
             ->component('timeline/Index')
@@ -45,6 +48,47 @@ class TimelineColorsTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertSame([], app(TimelineColors::class)->overrides());
         $this->assertSame(['colors' => TimelineColors::DEFAULTS, 'revision' => 2], app(TimelineColors::class)->configuration());
+    }
+
+    public function test_each_design_style_keeps_its_own_palette(): void
+    {
+        $this->withoutVite();
+        $owner = User::factory()->create();
+        $midnight = array_replace(TimelineColors::THEME_DEFAULTS['midnight'], ['active' => '#00ffaa']);
+
+        $this->actingAs($owner)
+            ->patch(route('timeline-colors.update'), ['colors' => $midnight, 'revision' => 0, 'theme' => 'midnight'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirectToRoute('appearance.edit');
+
+        $classic = array_replace(TimelineColors::DEFAULTS, ['pending' => '#111111']);
+        $this->patch(route('timeline-colors.update'), ['colors' => $classic, 'revision' => 1])
+            ->assertSessionHasNoErrors();
+
+        $service = app(TimelineColors::class);
+        $this->assertSame(['pending' => '#111111'], $service->overrides());
+        $this->assertSame('#00FFAA', $service->themeColors()['midnight']['active']);
+        $this->assertSame(TimelineColors::THEME_DEFAULTS['silver'], $service->themeColors()['silver']);
+
+        $this->get(route('timeline.index'))->assertInertia(fn (Assert $page) => $page
+            ->component('timeline/Index')
+            ->where('status_colors.pending', '#111111')
+            ->missing('status_colors.themes')
+            ->where('theme_status_colors.midnight.active', '#00FFAA')
+            ->where('theme_status_colors.obsidian', TimelineColors::THEME_DEFAULTS['obsidian']));
+
+        $audit = AuditLog::query()->where('action', 'timeline_colors_updated')->orderBy('id')->first();
+        $this->assertSame('midnight', $audit->new_values['theme']);
+
+        // Restoring a style's starting palette removes its stored overrides.
+        $this->patch(route('timeline-colors.update'), [
+            'colors' => TimelineColors::THEME_DEFAULTS['midnight'], 'revision' => 2, 'theme' => 'midnight',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(['pending' => '#111111'], TimelineColorSetting::query()->sole()->colors);
+
+        $this->patch(route('timeline-colors.update'), [
+            'colors' => TimelineColors::DEFAULTS, 'revision' => 3, 'theme' => 'neon',
+        ])->assertSessionHasErrors('theme');
     }
 
     public function test_invalid_payload_and_stale_edits_do_not_change_colors(): void
