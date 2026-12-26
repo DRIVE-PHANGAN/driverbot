@@ -13,6 +13,12 @@ class TimelineRequest extends FormRequest
 {
     private const MAX_RANGE_DAYS = 186;
 
+    // Without a period the timeline shows 90 days from one week before today
+    // (the "90 days" button, resources/js/lib/timelinePeriod.ts).
+    private const DEFAULT_RANGE_DAYS = 90;
+
+    private const DEFAULT_DAYS_BEFORE_TODAY = 7;
+
     protected function prepareForValidation(): void
     {
         $timezone = (string) config('business.timezone', 'Asia/Bangkok');
@@ -24,13 +30,13 @@ class TimelineRequest extends FormRequest
         if (! $hasStartsOn) {
             $startsOn = is_string($endsOn) && $endsOn !== ''
                 ? $endsOn
-                : $today->startOfMonth()->toDateString();
+                : $today->subDays(self::DEFAULT_DAYS_BEFORE_TODAY)->toDateString();
         }
 
         if (! is_string($endsOn) || trim($endsOn) === '') {
             $endsOn = $hasStartsOn
                 ? $startsOn
-                : $today->addMonthNoOverflow()->endOfMonth()->toDateString();
+                : $today->subDays(self::DEFAULT_DAYS_BEFORE_TODAY)->addDays(self::DEFAULT_RANGE_DAYS - 1)->toDateString();
         }
 
         $this->merge([

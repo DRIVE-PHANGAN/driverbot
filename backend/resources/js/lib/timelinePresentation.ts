@@ -173,7 +173,11 @@ export function timelineMonthBands(
         const month = day.date.slice(0, 7);
         const previous = bands.at(-1);
 
-        if (previous && previous.month === month && previous.span < 7) {
+        // A band per week (Monday to Sunday), cut at month changes, so the
+        // month name repeats over every week.
+        const monday = new Date(`${day.date}T00:00:00Z`).getUTCDay() === 1;
+
+        if (previous && previous.month === month && !monday) {
             previous.span += 1;
         } else {
             bands.push({ start: index, span: 1, label: day.month, month });
@@ -358,4 +362,46 @@ export function occupancyLanes<T extends OccupancyRange>(
             display_span_days: bounds.end - bounds.start,
         };
     });
+}
+
+// Hues that tint finished bookings in the dark admin design styles, so
+// neighbouring history bars are told apart instead of one flat grey.
+const historyHues = [
+    '#6366F1',
+    '#0EA5E9',
+    '#14B8A6',
+    '#22C55E',
+    '#EAB308',
+    '#F97316',
+    '#EC4899',
+    '#A855F7',
+];
+
+export function timelineHistoryColor(
+    base: string,
+    id: number | string,
+    amount = 0.42,
+): string {
+    if (!/^#[0-9a-f]{6}$/i.test(base)) {
+        return base;
+    }
+
+    const key = String(id);
+    let hash = 0;
+
+    for (let index = 0; index < key.length; index += 1) {
+        hash = (hash * 31 + key.charCodeAt(index)) >>> 0;
+    }
+
+    const hue = historyHues[hash % historyHues.length];
+    const mix = [1, 3, 5].map((offset) => {
+        const from = Number.parseInt(base.slice(offset, offset + 2), 16);
+        const to = Number.parseInt(hue.slice(offset, offset + 2), 16);
+
+        return Math.round(from + (to - from) * amount)
+            .toString(16)
+            .padStart(2, '0');
+    });
+
+    return `#${mix.join('')}`.toUpperCase();
 }

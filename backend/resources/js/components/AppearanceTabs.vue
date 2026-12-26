@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { Monitor, Moon, Sun } from '@lucide/vue';
+import { computed } from 'vue';
+import { useAdminStyle } from '@/composables/useAdminStyle';
 import { useAppearance } from '@/composables/useAppearance';
+import { isDarkOnlyStyle } from '@/lib/adminStyles';
 import { useLocale } from '@/composables/useLocale';
 
 const { appearance, updateAppearance } = useAppearance();
+const { adminStyle } = useAdminStyle();
 const { t } = useLocale();
+// Blue, silver and black styles are dark designs: Light / System do not apply.
+const darkOnly = computed(() => isDarkOnlyStyle(adminStyle.value));
 
 const tabs = [
     { value: 'light', Icon: Sun, label: 'Light' },
@@ -16,14 +22,17 @@ const tabs = [
 <template>
     <div
         class="inline-flex gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800"
+        :class="darkOnly ? 'pointer-events-none opacity-50' : ''"
+        :title="darkOnly ? t('This style is always dark') : undefined"
     >
         <button
             v-for="{ value, Icon, label } in tabs"
             :key="value"
+            :disabled="darkOnly"
             @click="updateAppearance(value)"
             :class="[
                 'flex items-center rounded-md px-3.5 py-1.5 transition-colors',
-                appearance === value
+                (darkOnly ? value === 'dark' : appearance === value)
                     ? 'bg-white shadow-xs dark:bg-neutral-700 dark:text-neutral-100'
                     : 'text-neutral-500 hover:bg-neutral-200/60 hover:text-black dark:text-neutral-400 dark:hover:bg-neutral-700/60',
             ]"

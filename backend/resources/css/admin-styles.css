@@ -1,0 +1,1459 @@
+/*
+  Admin panel design styles, chosen in Settings → Appearance.
+
+  "classic" is the original look and has no rules here. The other styles
+  (midnight, silver, obsidian and the three finance looks) are dark designs: the page always carries the
+  `dark` class while one is active, and these selectors (html + attribute)
+  outrank the `.dark` variables.
+
+  Layout of this file:
+    1. Per-style tokens: the shadcn colour variables plus --admin-* variables
+       that describe the effects (panel glass, buttons, tiles, glow colours).
+    2. Per-style page background and active sidebar item.
+    3. Shared effects, driven only by the --admin-* variables, so all three
+       styles get the same set: glass panels, lit buttons, icon tiles, silver
+       gradient text, glowing badges, timeline bars and today column.
+    4. Pointer glow: a light that follows the mouse over panels, buttons and
+       menu items. resources/js/lib/adminPointerGlow.ts writes the pointer
+       position into --admin-mx / --admin-my on the hovered elements.
+*/
+
+/* ===========================================================================
+   1. Tokens
+=========================================================================== */
+
+/* Midnight blue: deep navy, blue-indigo glow (CryptoVista, RWA, timeline). */
+html[data-admin-style='midnight'] {
+    --background: #070a1c;
+    --foreground: #e8ebff;
+    --card: #0d1230;
+    --card-foreground: #e8ebff;
+    --popover: #0d1230;
+    --popover-foreground: #e8ebff;
+    --primary: #5b74ff;
+    --primary-foreground: #ffffff;
+    --secondary: #151b3f;
+    --secondary-foreground: #e8ebff;
+    --muted: #121838;
+    --muted-foreground: #8b94c4;
+    --accent: #182050;
+    --accent-foreground: #ffffff;
+    --destructive: #f2546b;
+    --destructive-foreground: #ffffff;
+    --border: #1b2350;
+    --input: #212a5c;
+    --ring: #5b74ff;
+    --chart-1: #5b74ff;
+    --chart-2: #3fb8f5;
+    --chart-3: #34d399;
+    --chart-4: #fbbf24;
+    --chart-5: #f472b6;
+    --sidebar-background: #080c22;
+    --sidebar: #080c22;
+    --sidebar-foreground: #c9cff2;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #141b42;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #151c44;
+    --sidebar-ring: #5b74ff;
+    --scrollbar-track: #080c22;
+    --scrollbar-thumb: #2a336b;
+    --scrollbar-thumb-hover: #3d4890;
+
+    --admin-accent: #4d6bff;
+    --admin-accent-text: #ffffff;
+    --admin-panel-fill: rgb(13 18 48 / 0.78);
+    --admin-panel-image:
+        radial-gradient(
+            120% 90% at 0% 0%,
+            rgb(91 116 255 / 0.16),
+            transparent 55%
+        ),
+        radial-gradient(
+            90% 70% at 100% 100%,
+            rgb(56 120 255 / 0.08),
+            transparent 60%
+        ),
+        linear-gradient(180deg, rgb(255 255 255 / 0.035), transparent 45%);
+    --admin-panel-border: rgb(110 125 255 / 0.2);
+    --admin-panel-border-hover: rgb(130 145 255 / 0.5);
+    --admin-panel-shadow:
+        inset 0 1px 0 rgb(170 182 255 / 0.14), 0 0 0 1px rgb(91 116 255 / 0.05),
+        0 14px 36px rgb(2 4 22 / 0.65);
+    --admin-panel-shadow-hover:
+        inset 0 1px 0 rgb(190 200 255 / 0.22),
+        0 0 0 1px rgb(110 125 255 / 0.25), 0 0 28px rgb(91 116 255 / 0.28),
+        0 18px 44px rgb(2 4 22 / 0.7);
+    --admin-panel-blur: blur(10px);
+    --admin-bar: linear-gradient(180deg, #9fb0ff, #5b74ff 65%, #3b4ef0);
+    --admin-bar-glow: 0 0 12px rgb(91 116 255 / 0.55);
+    --admin-strip: linear-gradient(
+        180deg,
+        rgb(91 116 255 / 0.08),
+        transparent 80%
+    );
+
+    --admin-btn-bg: linear-gradient(180deg, #6f88ff, #3f55f2);
+    --admin-btn-fg: #ffffff;
+    --admin-btn-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.3), 0 0 0 1px rgb(130 150 255 / 0.45),
+        0 0 18px rgb(77 107 255 / 0.45), 0 6px 16px rgb(0 0 0 / 0.5);
+    --admin-btn-shadow-hover:
+        inset 0 1px 0 rgb(255 255 255 / 0.35),
+        0 0 0 1px rgb(150 170 255 / 0.65), 0 0 30px rgb(77 107 255 / 0.7),
+        0 8px 20px rgb(0 0 0 / 0.55);
+    --admin-btn2-bg: linear-gradient(180deg, #1a2252, #0e1434);
+    --admin-btn2-bg-hover: linear-gradient(180deg, #212b66, #121a42);
+    --admin-btn2-fg: #e3e7ff;
+    --admin-btn2-border: rgb(120 135 255 / 0.24);
+    --admin-btn2-border-hover: rgb(140 160 255 / 0.6);
+    --admin-btn2-glow: rgb(77 107 255 / 0.3);
+
+    --admin-tile-bg: linear-gradient(160deg, #1d2660, #0b1030);
+    --admin-tile-border: rgb(130 145 255 / 0.28);
+    --admin-text: linear-gradient(
+        175deg,
+        #ffffff 20%,
+        #d3d8ff 60%,
+        #8f98e0 100%
+    );
+    --admin-field-bg: rgb(4 6 22 / 0.55);
+    --admin-field-border: rgb(120 135 255 / 0.2);
+    --admin-label: #6f78a8;
+
+    --admin-spot: rgb(110 130 255 / 0.22);
+    --admin-spot-border: rgb(160 175 255 / 0.95);
+}
+
+/* Silver grey: graphite and brushed silver, light from above. */
+html[data-admin-style='silver'] {
+    --background: #151922;
+    --foreground: #eef1f6;
+    --card: #1d222c;
+    --card-foreground: #eef1f6;
+    --popover: #1f2530;
+    --popover-foreground: #eef1f6;
+    --primary: #dce1ea;
+    --primary-foreground: #12161d;
+    --secondary: #262c38;
+    --secondary-foreground: #eef1f6;
+    --muted: #232934;
+    --muted-foreground: #9aa3b3;
+    --accent: #2a313d;
+    --accent-foreground: #ffffff;
+    --destructive: #ef5b5b;
+    --destructive-foreground: #ffffff;
+    --border: #2c333f;
+    --input: #343b48;
+    --ring: #aab4c6;
+    --chart-1: #8fa8ff;
+    --chart-2: #cfd6e2;
+    --chart-3: #6ee7b7;
+    --chart-4: #fcd34d;
+    --chart-5: #f9a8d4;
+    --sidebar-background: #181c25;
+    --sidebar: #181c25;
+    --sidebar-foreground: #c3cad6;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #272d39;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #262c37;
+    --sidebar-ring: #aab4c6;
+    --scrollbar-track: #181c25;
+    --scrollbar-thumb: #3a4250;
+    --scrollbar-thumb-hover: #555e6e;
+
+    --admin-accent: #7f9cff;
+    --admin-accent-text: #ffffff;
+    --admin-panel-fill: rgb(34 40 51 / 0.7);
+    --admin-panel-image:
+        radial-gradient(
+            90% 70% at 50% -25%,
+            rgb(232 238 250 / 0.12),
+            transparent 60%
+        ),
+        linear-gradient(
+            160deg,
+            rgb(255 255 255 / 0.075),
+            rgb(255 255 255 / 0.015) 45%,
+            rgb(0 0 0 / 0.1)
+        );
+    --admin-panel-border: rgb(255 255 255 / 0.1);
+    --admin-panel-border-hover: rgb(255 255 255 / 0.26);
+    --admin-panel-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -1px 0 rgb(0 0 0 / 0.3),
+        0 14px 34px rgb(0 0 0 / 0.42);
+    --admin-panel-shadow-hover:
+        inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 -1px 0 rgb(0 0 0 / 0.3),
+        0 0 24px rgb(210 220 240 / 0.12), 0 20px 44px rgb(0 0 0 / 0.5);
+    --admin-panel-blur: blur(16px) saturate(1.15);
+    --admin-bar: linear-gradient(180deg, #f4f7fb, #aab3c2 60%, #7c8596);
+    --admin-bar-glow: 0 0 10px rgb(220 228 245 / 0.3);
+    --admin-strip: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 0.035),
+        transparent 80%
+    );
+
+    --admin-btn-bg: linear-gradient(180deg, #f6f8fb, #bfc7d4);
+    --admin-btn-fg: #12161d;
+    --admin-btn-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(0 0 0 / 0.18),
+        0 0 0 1px rgb(255 255 255 / 0.2), 0 0 16px rgb(220 228 245 / 0.18),
+        0 6px 16px rgb(0 0 0 / 0.45);
+    --admin-btn-shadow-hover:
+        inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(0 0 0 / 0.18),
+        0 0 0 1px rgb(255 255 255 / 0.4), 0 0 26px rgb(220 228 245 / 0.32),
+        0 8px 20px rgb(0 0 0 / 0.5);
+    --admin-btn2-bg: linear-gradient(180deg, #363d4b, #232833);
+    --admin-btn2-bg-hover: linear-gradient(180deg, #414959, #29303c);
+    --admin-btn2-fg: #eef1f6;
+    --admin-btn2-border: rgb(255 255 255 / 0.14);
+    --admin-btn2-border-hover: rgb(255 255 255 / 0.32);
+    --admin-btn2-glow: rgb(220 228 245 / 0.12);
+
+    --admin-tile-bg: linear-gradient(160deg, #3d4554, #1e232c);
+    --admin-tile-border: rgb(255 255 255 / 0.16);
+    --admin-text: linear-gradient(
+        175deg,
+        #ffffff 15%,
+        #e1e6ee 55%,
+        #9ba5b6 100%
+    );
+    --admin-field-bg: rgb(10 12 18 / 0.35);
+    --admin-field-border: rgb(255 255 255 / 0.11);
+    --admin-label: #7d8697;
+
+    --admin-spot: rgb(235 241 252 / 0.14);
+    --admin-spot-border: rgb(255 255 255 / 0.8);
+}
+
+/* Black: charcoal lit from the top left, film grain, silver text and warm
+   amber details (Aurex / Nexa). */
+html[data-admin-style='obsidian'] {
+    --background: #0b0b0b;
+    --foreground: #f2f2f2;
+    --card: #0b0b0b;
+    --card-foreground: #f2f2f2;
+    --popover: #0e0e0e;
+    --popover-foreground: #f2f2f2;
+    --primary: #f5f5f5;
+    --primary-foreground: #0a0a0a;
+    --secondary: #141414;
+    --secondary-foreground: #f2f2f2;
+    --muted: #111111;
+    --muted-foreground: #8c8c8c;
+    --accent: #171717;
+    --accent-foreground: #ffffff;
+    --destructive: #f05252;
+    --destructive-foreground: #ffffff;
+    --border: #1e1e1e;
+    --input: #242424;
+    --ring: #f5a65b;
+    --chart-1: #f5a65b;
+    --chart-2: #e5e5e5;
+    --chart-3: #4ade80;
+    --chart-4: #7c8cff;
+    --chart-5: #f472b6;
+    --sidebar-background: #0b0b0b;
+    --sidebar: #0b0b0b;
+    --sidebar-foreground: #b5b5b5;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #141414;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #161616;
+    --sidebar-ring: #f5a65b;
+    --scrollbar-track: #0b0b0b;
+    --scrollbar-thumb: #2a2a2a;
+    --scrollbar-thumb-hover: #444444;
+
+    --admin-accent: #f5a65b;
+    --admin-accent-text: #120a02;
+    --admin-tick: rgb(255 255 255 / 0.22);
+    --admin-panel-fill: rgb(18 18 18 / 0.82);
+    /* Small corner marks, like the framed panels of the references. */
+    --admin-panel-image:
+        linear-gradient(var(--admin-tick), var(--admin-tick)),
+        linear-gradient(var(--admin-tick), var(--admin-tick)),
+        linear-gradient(var(--admin-tick), var(--admin-tick)),
+        linear-gradient(var(--admin-tick), var(--admin-tick)),
+        linear-gradient(var(--admin-tick), var(--admin-tick)),
+        linear-gradient(var(--admin-tick), var(--admin-tick)),
+        linear-gradient(var(--admin-tick), var(--admin-tick)),
+        linear-gradient(var(--admin-tick), var(--admin-tick)),
+        radial-gradient(
+            110% 80% at 0% 0%,
+            rgb(255 255 255 / 0.07),
+            transparent 55%
+        ),
+        linear-gradient(
+            160deg,
+            rgb(255 255 255 / 0.04),
+            rgb(255 255 255 / 0) 40%,
+            rgb(0 0 0 / 0.25)
+        );
+    --admin-panel-position:
+        top 6px left 6px, top 6px left 6px, top 6px right 6px,
+        top 6px right 6px, bottom 6px left 6px, bottom 6px left 6px,
+        bottom 6px right 6px, bottom 6px right 6px, 0 0, 0 0;
+    --admin-panel-size:
+        8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px, 8px 1px, 1px 8px,
+        100% 100%, 100% 100%;
+    --admin-panel-border: rgb(255 255 255 / 0.08);
+    --admin-panel-border-hover: rgb(255 255 255 / 0.2);
+    --admin-panel-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.09), inset 0 -1px 0 rgb(0 0 0 / 0.5),
+        0 18px 44px rgb(0 0 0 / 0.7);
+    --admin-panel-shadow-hover:
+        inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 -1px 0 rgb(0 0 0 / 0.5),
+        0 0 0 1px rgb(245 166 91 / 0.14), 0 0 32px rgb(245 166 91 / 0.07),
+        0 22px 52px rgb(0 0 0 / 0.8);
+    --admin-panel-blur: blur(12px);
+    --admin-bar: linear-gradient(180deg, #ffffff, #9a9a9a 65%, #4a4a4a);
+    --admin-bar-glow: 0 0 10px rgb(255 255 255 / 0.18);
+    --admin-strip: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 0.02),
+        transparent 80%
+    );
+
+    --admin-btn-bg: linear-gradient(180deg, #ffffff, #d9d9d9);
+    --admin-btn-fg: #0a0a0a;
+    --admin-btn-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(0 0 0 / 0.15),
+        0 0 0 1px rgb(255 255 255 / 0.15), 0 0 18px rgb(255 255 255 / 0.12),
+        0 6px 16px rgb(0 0 0 / 0.5);
+    --admin-btn-shadow-hover:
+        inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(0 0 0 / 0.15),
+        0 0 0 1px rgb(255 255 255 / 0.3), 0 0 26px rgb(255 255 255 / 0.22),
+        0 8px 20px rgb(0 0 0 / 0.55);
+    --admin-btn2-bg: linear-gradient(180deg, #1c1c1c, #101010);
+    --admin-btn2-bg-hover: linear-gradient(180deg, #242424, #141414);
+    --admin-btn2-fg: #ededed;
+    --admin-btn2-border: rgb(255 255 255 / 0.12);
+    --admin-btn2-border-hover: rgb(255 255 255 / 0.28);
+    --admin-btn2-glow: rgb(255 255 255 / 0.07);
+
+    --admin-tile-bg: linear-gradient(160deg, #222222, #0e0e0e);
+    --admin-tile-border: rgb(255 255 255 / 0.12);
+    --admin-text: linear-gradient(
+        175deg,
+        #ffffff 15%,
+        #d4d4d4 55%,
+        #8f8f8f 100%
+    );
+    --admin-field-bg: rgb(0 0 0 / 0.35);
+    --admin-field-border: rgb(255 255 255 / 0.1);
+    --admin-label: #6f6f6f;
+
+    --admin-spot: rgb(255 255 255 / 0.1);
+    --admin-spot-border: rgb(245 166 91 / 0.9);
+}
+
+/* Finance looks, taken from the finance page presets
+   (resources/js/components/finance/financeThemes.css, PR #104) so they can be
+   compared with the styles above across the whole admin panel. */
+
+/* Finance Blue (finance "neon"): deep navy, neon blue and violet, glass cards
+   with a glowing top edge. */
+html[data-admin-style='fin-neon'] {
+    --background: #070b1f;
+    --foreground: #f5f7ff;
+    --card: #0d1330;
+    --card-foreground: #f5f7ff;
+    --popover: #0d1330;
+    --popover-foreground: #f5f7ff;
+    --primary: #3d5cff;
+    --primary-foreground: #ffffff;
+    --secondary: #141c46;
+    --secondary-foreground: #f5f7ff;
+    --muted: #10173a;
+    --muted-foreground: #8a93bd;
+    --accent: #17204e;
+    --accent-foreground: #ffffff;
+    --destructive: #ff5470;
+    --destructive-foreground: #ffffff;
+    --border: rgb(110 130 255 / 0.22);
+    --input: rgb(110 130 255 / 0.25);
+    --ring: #3d5cff;
+    --chart-1: #3d5cff;
+    --chart-2: #8b5cf6;
+    --chart-3: #22c3ff;
+    --chart-4: #3ee07f;
+    --chart-5: #5a6390;
+    --sidebar-background: #060a1c;
+    --sidebar: #060a1c;
+    --sidebar-foreground: #c9d1ff;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #121a44;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: rgb(120 140 255 / 0.14);
+    --sidebar-ring: #3d5cff;
+    --scrollbar-track: #060a1c;
+    --scrollbar-thumb: #26306a;
+    --scrollbar-thumb-hover: #3a4794;
+
+    --admin-accent: #3d5cff;
+    --admin-accent-text: #ffffff;
+    --admin-panel-fill: rgb(12 17 45 / 0.75);
+    /* Glowing top edge + the finance card gradient. */
+    --admin-panel-image:
+        linear-gradient(
+            90deg,
+            transparent,
+            rgb(90 120 255 / 0.95),
+            transparent
+        ),
+        linear-gradient(
+            180deg,
+            rgb(30 40 100 / 0.55) 0%,
+            rgb(12 17 45 / 0.75) 100%
+        );
+    --admin-panel-position: top 0 left 12%, 0 0;
+    --admin-panel-size: 76% 1px, 100% 100%;
+    --admin-panel-border: rgb(110 130 255 / 0.22);
+    --admin-panel-border-hover: rgb(120 145 255 / 0.6);
+    --admin-panel-shadow:
+        0 20px 50px -20px rgb(0 0 0 / 0.7),
+        inset 0 1px 0 rgb(255 255 255 / 0.05);
+    --admin-panel-shadow-hover:
+        0 20px 50px -20px rgb(0 0 0 / 0.75),
+        inset 0 1px 0 rgb(255 255 255 / 0.08),
+        0 0 0 1px rgb(120 145 255 / 0.35), 0 0 26px rgb(61 92 255 / 0.3);
+    --admin-panel-blur: blur(14px);
+    --admin-bar: linear-gradient(180deg, #5b7bff, #2b3fd6);
+    --admin-bar-glow: 0 0 14px rgb(91 123 255 / 0.75);
+    --admin-strip: linear-gradient(
+        180deg,
+        rgb(61 92 255 / 0.1),
+        transparent 80%
+    );
+
+    --admin-btn-bg: linear-gradient(135deg, #3d5cff, #6a4dff);
+    --admin-btn-fg: #ffffff;
+    --admin-btn-shadow: 0 8px 24px -6px rgb(61 92 255 / 0.7);
+    --admin-btn-shadow-hover:
+        0 10px 30px -6px rgb(61 92 255 / 0.9), 0 0 0 1px rgb(140 160 255 / 0.5);
+    --admin-btn2-bg: rgb(20 28 70 / 0.7);
+    --admin-btn2-bg-hover: rgb(28 38 92 / 0.8);
+    --admin-btn2-fg: #dfe4ff;
+    --admin-btn2-border: rgb(110 130 255 / 0.25);
+    --admin-btn2-border-hover: rgb(120 145 255 / 0.6);
+    --admin-btn2-glow: rgb(61 92 255 / 0.3);
+
+    --admin-tile-bg: linear-gradient(160deg, #1b2566, #0b1030);
+    --admin-tile-border: rgb(120 145 255 / 0.3);
+    --admin-text: linear-gradient(
+        175deg,
+        #ffffff 20%,
+        #c9d1ff 70%,
+        #8b5cf6 120%
+    );
+    --admin-field-bg: rgb(5 8 26 / 0.6);
+    --admin-field-border: rgb(110 130 255 / 0.25);
+    --admin-label: #8a93bd;
+
+    --admin-spot: rgb(61 92 255 / 0.22);
+    --admin-spot-border: rgb(139 92 246 / 0.95);
+}
+
+/* Finance Black (finance "graphite"): near black, hairline grid, sharp
+   corners, light figures, one amber accent and no glow. */
+html[data-admin-style='fin-graphite'] {
+    --background: #0a0a0b;
+    --foreground: #ededed;
+    --card: #111113;
+    --card-foreground: #ededed;
+    --popover: #111113;
+    --popover-foreground: #ededed;
+    --primary: #f2f2f2;
+    --primary-foreground: #0a0a0b;
+    --secondary: #151517;
+    --secondary-foreground: #ededed;
+    --muted: #131315;
+    --muted-foreground: #7c7c80;
+    --accent: #18181b;
+    --accent-foreground: #ffffff;
+    --destructive: #ef6b5b;
+    --destructive-foreground: #ffffff;
+    --border: rgb(255 255 255 / 0.08);
+    --input: rgb(255 255 255 / 0.14);
+    --ring: #f0a04b;
+    --chart-1: #f0a04b;
+    --chart-2: #f2f2f2;
+    --chart-3: #9a9a9e;
+    --chart-4: #5c5c61;
+    --chart-5: #2f2f33;
+    --sidebar-background: #0a0a0b;
+    --sidebar: #0a0a0b;
+    --sidebar-foreground: #9a9a9e;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #151517;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: rgb(255 255 255 / 0.06);
+    --sidebar-ring: #f0a04b;
+    --scrollbar-track: #0a0a0b;
+    --scrollbar-thumb: #2a2a2d;
+    --scrollbar-thumb-hover: #3f3f44;
+
+    --admin-accent: #f0a04b;
+    --admin-accent-text: #0a0a0b;
+    --admin-panel-fill: #111113;
+    --admin-panel-image: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 0.025),
+        rgb(255 255 255 / 0.01)
+    );
+    --admin-panel-border: rgb(255 255 255 / 0.08);
+    --admin-panel-border-hover: rgb(255 255 255 / 0.18);
+    --admin-panel-shadow: none;
+    --admin-panel-shadow-hover: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+    --admin-panel-blur: none;
+    /* Dashed bars, like the finance charts. */
+    --admin-bar: repeating-linear-gradient(
+        0deg,
+        #f0a04b 0 6px,
+        transparent 6px 9px
+    );
+    --admin-bar-glow: none;
+    --admin-strip: none;
+
+    --admin-btn-bg: #f2f2f2;
+    --admin-btn-fg: #0a0a0b;
+    --admin-btn-shadow: none;
+    --admin-btn-shadow-hover: 0 0 0 1px rgb(255 255 255 / 0.35);
+    --admin-btn2-bg: rgb(255 255 255 / 0.03);
+    --admin-btn2-bg-hover: rgb(255 255 255 / 0.07);
+    --admin-btn2-fg: #d6d6d6;
+    --admin-btn2-border: rgb(255 255 255 / 0.14);
+    --admin-btn2-border-hover: rgb(255 255 255 / 0.28);
+    --admin-btn2-glow: transparent;
+
+    --admin-tile-bg: rgb(255 255 255 / 0.03);
+    --admin-tile-border: rgb(255 255 255 / 0.1);
+    --admin-text: linear-gradient(#ededed, #ededed);
+    --admin-field-bg: rgb(255 255 255 / 0.02);
+    --admin-field-border: rgb(255 255 255 / 0.12);
+    --admin-label: #7c7c80;
+
+    --admin-spot: rgb(255 255 255 / 0.05);
+    --admin-spot-border: rgb(240 160 75 / 0.75);
+}
+
+/* Finance Silver (finance "silver"): blue-grey steel, light falling from the
+   top, soft glass with a white top edge, light-blue main button. */
+html[data-admin-style='fin-silver'] {
+    --background: #1b2030;
+    --foreground: #f3f5fa;
+    --card: #222839;
+    --card-foreground: #f3f5fa;
+    --popover: #232a3b;
+    --popover-foreground: #f3f5fa;
+    --primary: #5b8cff;
+    --primary-foreground: #0d1424;
+    --secondary: #283044;
+    --secondary-foreground: #f3f5fa;
+    --muted: #252c3e;
+    --muted-foreground: #9aa3b8;
+    --accent: #2b3348;
+    --accent-foreground: #ffffff;
+    --destructive: #ff8b8b;
+    --destructive-foreground: #0d1424;
+    --border: rgb(220 228 245 / 0.16);
+    --input: rgb(220 228 245 / 0.18);
+    --ring: #5b8cff;
+    --chart-1: #5b8cff;
+    --chart-2: #dfe5f1;
+    --chart-3: #8fa2c4;
+    --chart-4: #7fe0b0;
+    --chart-5: #4b5570;
+    --sidebar-background: #181c2a;
+    --sidebar: #181c2a;
+    --sidebar-foreground: #c9d1e3;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #262d40;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: rgb(200 210 235 / 0.12);
+    --sidebar-ring: #5b8cff;
+    --scrollbar-track: #181c2a;
+    --scrollbar-thumb: #3a4258;
+    --scrollbar-thumb-hover: #4e5873;
+
+    --admin-accent: #5b8cff;
+    --admin-accent-text: #0d1424;
+    --admin-panel-fill: rgb(34 40 57 / 0.72);
+    --admin-panel-image:
+        linear-gradient(
+            90deg,
+            transparent,
+            rgb(255 255 255 / 0.55),
+            transparent
+        ),
+        linear-gradient(
+            180deg,
+            rgb(255 255 255 / 0.07) 0%,
+            rgb(255 255 255 / 0.02) 40%,
+            rgb(10 14 24 / 0.25) 100%
+        );
+    --admin-panel-position: top 0 left 12%, 0 0;
+    --admin-panel-size: 76% 1px, 100% 100%;
+    --admin-panel-border: rgb(220 228 245 / 0.16);
+    --admin-panel-border-hover: rgb(255 255 255 / 0.32);
+    --admin-panel-shadow:
+        0 18px 40px -18px rgb(0 0 0 / 0.65),
+        inset 0 1px 0 rgb(255 255 255 / 0.14);
+    --admin-panel-shadow-hover:
+        0 22px 46px -18px rgb(0 0 0 / 0.7),
+        inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 1px rgb(255 255 255 / 0.12),
+        0 0 22px rgb(91 140 255 / 0.18);
+    --admin-panel-blur: blur(18px);
+    --admin-bar: linear-gradient(180deg, #9cbcff, #5b8cff);
+    --admin-bar-glow: 0 0 10px rgb(127 166 255 / 0.5);
+    --admin-strip: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 0.05),
+        transparent 80%
+    );
+
+    --admin-btn-bg: linear-gradient(180deg, #74a0ff, #4f7ff5);
+    --admin-btn-fg: #0d1424;
+    --admin-btn-shadow: 0 10px 26px -10px rgb(91 140 255 / 0.8);
+    --admin-btn-shadow-hover:
+        0 12px 30px -10px rgb(91 140 255 / 0.95),
+        0 0 0 1px rgb(156 188 255 / 0.6);
+    --admin-btn2-bg: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 0.1),
+        rgb(255 255 255 / 0.03)
+    );
+    --admin-btn2-bg-hover: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 0.2),
+        rgb(255 255 255 / 0.07)
+    );
+    --admin-btn2-fg: #e8ecf5;
+    --admin-btn2-border: rgb(220 228 245 / 0.18);
+    --admin-btn2-border-hover: rgb(255 255 255 / 0.28);
+    --admin-btn2-glow: rgb(220 228 245 / 0.12);
+
+    --admin-tile-bg: linear-gradient(160deg, #343c52, #1f2535);
+    --admin-tile-border: rgb(220 228 245 / 0.22);
+    --admin-text: linear-gradient(
+        175deg,
+        #ffffff 20%,
+        #dfe5f1 60%,
+        #9aa3b8 100%
+    );
+    --admin-field-bg: rgb(10 14 24 / 0.35);
+    --admin-field-border: rgb(220 228 245 / 0.16);
+    --admin-label: #9aa3b8;
+
+    --admin-spot: rgb(220 228 245 / 0.14);
+    --admin-spot-border: rgb(156 188 255 / 0.95);
+}
+
+/* ===========================================================================
+   2. Page backgrounds and active menu item, per style
+=========================================================================== */
+
+html[data-admin-style='midnight'] [data-slot='sidebar-inset'] {
+    background-image:
+        radial-gradient(
+            ellipse 60% 45% at 85% -5%,
+            rgb(77 107 255 / 0.24),
+            transparent 70%
+        ),
+        radial-gradient(
+            ellipse 50% 40% at 0% 100%,
+            rgb(56 120 255 / 0.13),
+            transparent 70%
+        ),
+        radial-gradient(
+            ellipse 40% 30% at 40% 0%,
+            rgb(140 100 255 / 0.08),
+            transparent 70%
+        );
+    background-attachment: fixed;
+    box-shadow:
+        0 0 0 1px rgb(120 135 255 / 0.14),
+        inset 0 1px 0 rgb(170 182 255 / 0.08),
+        0 20px 60px rgb(0 0 0 / 0.5);
+}
+
+html[data-admin-style='silver'] [data-slot='sidebar-inset'] {
+    background-image:
+        radial-gradient(
+            ellipse 55% 50% at 65% -12%,
+            rgb(220 228 245 / 0.16),
+            transparent 70%
+        ),
+        linear-gradient(180deg, #1a1f29, #141820 60%);
+    background-attachment: fixed;
+    box-shadow:
+        0 0 0 1px rgb(255 255 255 / 0.07),
+        inset 0 1px 0 rgb(255 255 255 / 0.06),
+        0 20px 60px rgb(0 0 0 / 0.45);
+}
+
+/* Charcoal lit softly from the top left, a fainter light on the right, a
+   darker floor and a fine film grain. */
+html[data-admin-style='obsidian'] [data-slot='sidebar-inset'] {
+    background-color: #0c0c0c;
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+        radial-gradient(
+            ellipse 65% 55% at 18% -12%,
+            rgb(255 255 255 / 0.085),
+            transparent 62%
+        ),
+        radial-gradient(
+            ellipse 45% 40% at 100% 8%,
+            rgb(255 255 255 / 0.04),
+            transparent 65%
+        ),
+        linear-gradient(160deg, #151515 0%, #0d0d0d 45%, #080808 100%);
+    background-size:
+        160px 160px,
+        100% 100%,
+        100% 100%,
+        100% 100%;
+    background-attachment: fixed;
+    box-shadow:
+        0 0 0 1px rgb(255 255 255 / 0.07),
+        inset 0 1px 0 rgb(255 255 255 / 0.05),
+        0 30px 80px rgb(0 0 0 / 0.7);
+}
+
+html[data-admin-style='midnight']
+    [data-sidebar='menu-button'][data-active='true'] {
+    background: linear-gradient(90deg, #3f55f2, #5b74ff);
+    color: #ffffff;
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.25),
+        0 0 0 1px rgb(150 170 255 / 0.4),
+        0 0 22px rgb(77 107 255 / 0.5);
+}
+
+html[data-admin-style='silver']
+    [data-sidebar='menu-button'][data-active='true'] {
+    background: linear-gradient(180deg, #3a4250, #2a303b);
+    color: #ffffff;
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.14),
+        0 0 0 1px rgb(255 255 255 / 0.1),
+        0 0 16px rgb(220 228 245 / 0.1),
+        0 4px 14px rgb(0 0 0 / 0.35);
+}
+
+html[data-admin-style='obsidian']
+    [data-sidebar='menu-button'][data-active='true'] {
+    background:
+        linear-gradient(90deg, rgb(245 166 91 / 0.14), transparent 40%),
+        linear-gradient(90deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02));
+    color: #ffffff;
+    box-shadow:
+        inset 2px 0 0 #f5a65b,
+        inset 0 1px 0 rgb(255 255 255 / 0.08),
+        0 0 0 1px rgb(255 255 255 / 0.06),
+        -4px 0 14px -4px rgb(245 166 91 / 0.55);
+}
+
+html[data-admin-style='fin-neon'] [data-slot='sidebar-inset'] {
+    background-image:
+        radial-gradient(
+            900px 420px at 55% -120px,
+            rgb(61 92 255 / 0.28),
+            transparent 70%
+        ),
+        radial-gradient(
+            700px 500px at 100% 100%,
+            rgb(139 92 246 / 0.16),
+            transparent 70%
+        ),
+        linear-gradient(180deg, #080d26 0%, #05081a 100%);
+    background-attachment: fixed;
+    box-shadow:
+        0 0 0 1px rgb(120 140 255 / 0.14),
+        0 20px 60px rgb(0 0 0 / 0.5);
+}
+
+/* Hairline grid every 120px over near black. */
+html[data-admin-style='fin-graphite'] [data-slot='sidebar-inset'] {
+    background-color: #0a0a0b;
+    background-image:
+        linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px),
+        radial-gradient(
+            800px 400px at 20% -100px,
+            rgb(255 255 255 / 0.05),
+            transparent 70%
+        );
+    background-size:
+        100% 120px,
+        120px 100%,
+        100% 100%;
+    background-attachment: fixed;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+html[data-admin-style='fin-silver'] [data-slot='sidebar-inset'] {
+    background-image:
+        radial-gradient(
+            1000px 520px at 60% -220px,
+            rgb(225 232 248 / 0.5),
+            rgb(150 165 200 / 0.16) 45%,
+            transparent 75%
+        ),
+        linear-gradient(180deg, #2a3144 0%, #1a1f2e 45%, #151925 100%);
+    background-attachment: fixed;
+    box-shadow:
+        0 0 0 1px rgb(255 255 255 / 0.08),
+        inset 0 1px 0 rgb(255 255 255 / 0.08),
+        0 20px 60px rgb(0 0 0 / 0.45);
+}
+
+html[data-admin-style='fin-neon']
+    [data-sidebar='menu-button'][data-active='true'] {
+    background: linear-gradient(
+        90deg,
+        rgb(61 92 255 / 0.85),
+        rgb(61 92 255 / 0.25)
+    );
+    color: #ffffff;
+    box-shadow:
+        0 0 0 1px rgb(120 145 255 / 0.6),
+        0 0 18px rgb(61 92 255 / 0.4);
+}
+
+html[data-admin-style='fin-graphite']
+    [data-sidebar='menu-button'][data-active='true'] {
+    background: rgb(255 255 255 / 0.07);
+    color: #ffffff;
+    box-shadow:
+        inset 2px 0 0 #f0a04b,
+        0 0 0 1px rgb(255 255 255 / 0.18);
+}
+
+html[data-admin-style='fin-silver']
+    [data-sidebar='menu-button'][data-active='true'] {
+    background: linear-gradient(
+        180deg,
+        rgb(255 255 255 / 0.2),
+        rgb(255 255 255 / 0.07)
+    );
+    color: #ffffff;
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.2),
+        0 0 0 1px rgb(255 255 255 / 0.28);
+}
+
+/* Finance Black: sharp 4px corners, light figures and headings. */
+html[data-admin-style='fin-graphite']
+    [data-slot='sidebar-inset']
+    :is(.rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl),
+html[data-admin-style='fin-graphite'] [data-slot='card'] {
+    border-radius: 4px;
+}
+
+html[data-admin-style='fin-graphite']
+    [data-slot='sidebar-inset']
+    :is(h1, h2, .text-2xl, .text-3xl) {
+    font-weight: 300;
+    letter-spacing: -0.01em;
+}
+
+/* Finance Blue and Silver: rounder glass cards, as on the finance page. */
+html[data-admin-style='fin-neon'] [data-slot='sidebar-inset'] .rounded-xl,
+html[data-admin-style='fin-neon'] [data-slot='card'] {
+    border-radius: 18px;
+}
+
+html[data-admin-style='fin-silver'] [data-slot='sidebar-inset'] .rounded-xl,
+html[data-admin-style='fin-silver'] [data-slot='card'] {
+    border-radius: 22px;
+}
+
+/* ===========================================================================
+   3. Shared effects of the dark styles
+=========================================================================== */
+
+/* --- Panels ---------------------------------------------------------------
+   The cards of admin pages are plain bordered blocks (an <article> or <div>
+   with rounded corners, a border and padding), not the Card component. These
+   rules give them glass, a lit top edge, a deep shadow and a hover lift.
+   Inputs, warnings, dashed empty states and vehicle tiles are left alone. */
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    :is(article, section, div):is(.rounded-md, .rounded-lg, .rounded-xl):is(
+        .border
+    ):is(.p-3, .p-4, .p-5, .p-6):not(
+        .border-dashed,
+        .vehicle-icon-glow,
+        [class*='destructive'],
+        [class*='amber'],
+        [class*='emerald'],
+        [class*='sky-']
+    ),
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    div:is(.rounded-md, .rounded-lg, .rounded-xl):is(.border):is(
+        .divide-y,
+        .overflow-x-auto,
+        .overflow-hidden
+    ):not(.vehicle-icon-glow, .bg-black, .border-transparent),
+html[data-admin-style] [data-slot='card'] {
+    border-color: var(--admin-panel-border);
+    background-image:
+        radial-gradient(
+            320px circle at var(--admin-mx, -999px) var(--admin-my, -999px),
+            var(--admin-spot-now, transparent),
+            transparent 70%
+        ),
+        var(--admin-panel-image);
+    background-position:
+        0 0,
+        var(--admin-panel-position, 0 0);
+    background-size:
+        100% 100%,
+        var(--admin-panel-size, 100% 100%);
+    background-repeat: no-repeat;
+    box-shadow: var(--admin-panel-shadow);
+    -webkit-backdrop-filter: var(--admin-panel-blur);
+    backdrop-filter: var(--admin-panel-blur);
+    transition:
+        border-color 300ms ease-out,
+        box-shadow 300ms ease-out,
+        translate 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Panels without their own background get the tinted glass fill. */
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    :is(article, section, div):is(.rounded-md, .rounded-lg, .rounded-xl):is(
+        .border
+    ):is(.p-3, .p-4, .p-5, .p-6):not(
+        [class*='bg-'],
+        .border-dashed,
+        .vehicle-icon-glow,
+        [class*='destructive'],
+        [class*='amber'],
+        [class*='emerald'],
+        [class*='sky-']
+    ),
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    div:is(.rounded-md, .rounded-lg, .rounded-xl):is(.border):is(
+        .divide-y,
+        .overflow-x-auto,
+        .overflow-hidden
+    ):not([class*='bg-'], .vehicle-icon-glow, .bg-black, .border-transparent),
+html[data-admin-style] [data-slot='card'] {
+    background-color: var(--admin-panel-fill);
+}
+
+/* The pointer light shows only while the pointer is over the panel. */
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    :is(article, section, div):is(.rounded-md, .rounded-lg, .rounded-xl):is(
+        .border
+    ):hover,
+html[data-admin-style] [data-slot='card']:hover {
+    --admin-spot-now: var(--admin-spot);
+}
+
+/* Content panels (charts, summary cards) lift and light up on hover; lists
+   and tables only brighten their edge, so rows stay easy to click. */
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    article:is(.rounded-md, .rounded-lg, .rounded-xl):is(.border):hover,
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    :is(section, div):is(.rounded-xl):is(.border):is(.p-4, .p-5, .p-6):hover,
+html[data-admin-style] [data-slot='card']:hover {
+    translate: 0 -2px;
+    border-color: var(--admin-panel-border-hover);
+    box-shadow: var(--admin-panel-shadow-hover);
+}
+
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    div:is(.rounded-md, .rounded-lg, .rounded-xl):is(.border):is(
+        .divide-y,
+        .overflow-x-auto,
+        .overflow-hidden
+    ):not(.vehicle-icon-glow, .bg-black, .border-transparent):hover {
+    border-color: var(--admin-panel-border-hover);
+}
+
+/* Rows of lists and tables light up under the pointer too. */
+html[data-admin-style] [data-slot='sidebar-inset'] .divide-y > :hover,
+html[data-admin-style] [data-slot='sidebar-inset'] tbody tr:hover {
+    background-image: radial-gradient(
+        260px circle at var(--admin-mx, -999px) var(--admin-my, -999px),
+        var(--admin-spot),
+        transparent 70%
+    );
+}
+
+/* Dialogs, sheets and menus: the same glass. */
+html[data-admin-style] [data-slot='dialog-content'],
+html[data-admin-style] [data-slot='sheet-content'],
+html[data-admin-style] [data-slot='dropdown-menu-content'],
+html[data-admin-style] [data-slot='select-content'] {
+    border-color: var(--admin-panel-border);
+    background-image: var(--admin-panel-image);
+    background-position: var(--admin-panel-position, 0 0);
+    background-size: var(--admin-panel-size, 100% 100%);
+    background-repeat: no-repeat;
+    box-shadow:
+        var(--admin-panel-shadow),
+        0 24px 60px rgb(0 0 0 / 0.55);
+}
+
+/* --- Buttons --------------------------------------------------------------
+   Main buttons are lit faces with a halo; outline and secondary buttons are
+   raised glass with a lit top edge. Both carry the pointer light. */
+html[data-admin-style]
+    [data-slot='button']:is([data-variant='default'], :not([data-variant])) {
+    background:
+        radial-gradient(
+            120px circle at var(--admin-mx, -999px) var(--admin-my, -999px),
+            var(--admin-btn-spot, transparent),
+            transparent 70%
+        ),
+        var(--admin-btn-bg);
+    color: var(--admin-btn-fg);
+    box-shadow: var(--admin-btn-shadow);
+    transition:
+        box-shadow 250ms ease-out,
+        filter 250ms ease-out;
+}
+
+html[data-admin-style]
+    [data-slot='button']:is(
+        [data-variant='default'],
+        :not([data-variant])
+    ):hover {
+    --admin-btn-spot: rgb(255 255 255 / 0.35);
+    filter: brightness(1.05);
+    box-shadow: var(--admin-btn-shadow-hover);
+}
+
+html[data-admin-style]
+    [data-slot='button']:is(
+        [data-variant='outline'],
+        [data-variant='secondary']
+    ) {
+    border-color: var(--admin-btn2-border);
+    background:
+        radial-gradient(
+            120px circle at var(--admin-mx, -999px) var(--admin-my, -999px),
+            var(--admin-btn-spot, transparent),
+            transparent 70%
+        ),
+        var(--admin-btn2-bg);
+    color: var(--admin-btn2-fg);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.1),
+        inset 0 -1px 0 rgb(0 0 0 / 0.45),
+        0 4px 12px rgb(0 0 0 / 0.45);
+    transition:
+        border-color 250ms ease-out,
+        box-shadow 250ms ease-out;
+}
+
+html[data-admin-style]
+    [data-slot='button']:is(
+        [data-variant='outline'],
+        [data-variant='secondary']
+    ):hover {
+    --admin-btn-spot: var(--admin-spot);
+    border-color: var(--admin-btn2-border-hover);
+    background:
+        radial-gradient(
+            120px circle at var(--admin-mx, -999px) var(--admin-my, -999px),
+            var(--admin-btn-spot),
+            transparent 70%
+        ),
+        var(--admin-btn2-bg-hover);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.16),
+        inset 0 -1px 0 rgb(0 0 0 / 0.45),
+        0 0 18px var(--admin-btn2-glow),
+        0 6px 16px rgb(0 0 0 / 0.5);
+}
+
+html[data-admin-style] [data-slot='button'][data-variant='ghost']:hover {
+    background-image: radial-gradient(
+        100px circle at var(--admin-mx, -999px) var(--admin-my, -999px),
+        var(--admin-spot),
+        transparent 70%
+    );
+}
+
+/* Sidebar menu items: pointer light on hover. */
+html[data-admin-style]
+    [data-sidebar='menu-button']:not([data-active='true']):hover {
+    background-image: radial-gradient(
+        140px circle at var(--admin-mx, -999px) var(--admin-my, -999px),
+        var(--admin-spot),
+        transparent 75%
+    );
+    box-shadow: inset 0 0 0 1px var(--admin-panel-border);
+}
+
+/* --- Fields: recessed wells ---------------------------------------------- */
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    :is(input, select, textarea, [data-slot='select-trigger']):not(
+        [type='checkbox'],
+        [type='radio'],
+        [type='range'],
+        [type='color']
+    ) {
+    border-color: var(--admin-field-border);
+    background-color: var(--admin-field-bg);
+    box-shadow:
+        inset 0 1px 2px rgb(0 0 0 / 0.55),
+        0 1px 0 rgb(255 255 255 / 0.04);
+    transition:
+        border-color 250ms ease-out,
+        box-shadow 250ms ease-out;
+}
+
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    :is(input, select, textarea, [data-slot='select-trigger']):not(
+        [type='checkbox'],
+        [type='radio'],
+        [type='range'],
+        [type='color']
+    ):is(:hover, :focus-visible) {
+    border-color: var(--admin-btn2-border-hover);
+    box-shadow:
+        inset 0 1px 2px rgb(0 0 0 / 0.55),
+        0 0 14px var(--admin-btn2-glow);
+}
+
+/* --- Summary strips and icon tiles --------------------------------------- */
+html[data-admin-style] [data-slot='sidebar-inset'] section.grid.border-b {
+    background-image: var(--admin-strip);
+}
+
+/* Icons in the summary strip become framed tiles glowing in their colour. */
+html[data-admin-style] [data-slot='sidebar-inset'] section.grid.border-b svg {
+    box-sizing: content-box;
+    padding: 8px;
+    border: 1px solid var(--admin-tile-border);
+    border-radius: 9px;
+    background: var(--admin-tile-bg);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.12),
+        0 4px 12px rgb(0 0 0 / 0.55),
+        0 0 10px -6px currentColor;
+    filter: drop-shadow(0 0 2px currentColor);
+    transition: box-shadow 300ms ease-out;
+}
+
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    section.grid.border-b
+    > :hover
+    svg {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.16),
+        0 4px 12px rgb(0 0 0 / 0.55),
+        0 0 18px -4px currentColor;
+}
+
+/* --- Text ----------------------------------------------------------------- */
+/* Titles and big numbers get the style's silver gradient. */
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    :is(h1, h2, .text-2xl, .text-xl.font-semibold, .text-3xl):not(
+        [class*='text-red'],
+        [class*='text-amber'],
+        [class*='text-emerald'],
+        [class*='text-green'],
+        [class*='text-destructive'],
+        [class*='text-primary'],
+        [class*='text-orange'],
+        [class*='text-sky'],
+        [class*='text-cyan'],
+        [class*='text-violet']
+    ) {
+    background-image: var(--admin-text);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    letter-spacing: -0.01em;
+}
+
+html[data-admin-style] [data-slot='sidebar-inset'] h1 {
+    font-weight: 500;
+    text-shadow: 0 0 24px rgb(255 255 255 / 0.08);
+}
+
+/* Sidebar section labels: small capitals with spacing. */
+html[data-admin-style] [data-slot='sidebar-group-label'] {
+    color: var(--admin-label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 0.68rem;
+}
+
+/* --- Badges and charts ---------------------------------------------------- */
+/* Status badges glow softly in their own colour. */
+html[data-admin-style] [data-slot='badge'] {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.08),
+        0 0 12px -3px currentColor;
+}
+
+/* Chart bars take the style's gradient and a soft glow. */
+html[data-admin-style] [data-chart] .bg-primary\/80 {
+    background: var(--admin-bar);
+    box-shadow: var(--admin-bar-glow);
+}
+
+/* --- Timeline ------------------------------------------------------------- */
+/* Booking bars: glossy pills that glow in their own status colour
+   (--admin-glow is set on each bar from the status colour). */
+html[data-admin-style] :is(.timeline-occupancy, .timeline-occupancy-preview) {
+    border-color: rgb(255 255 255 / 0.28) !important;
+    border-radius: 6px;
+    background-image:
+        radial-gradient(
+            90px circle at var(--admin-mx, -999px) var(--admin-my, -999px),
+            var(--admin-bar-spot, transparent),
+            transparent 70%
+        ),
+        linear-gradient(
+            180deg,
+            rgb(255 255 255 / 0.28),
+            rgb(255 255 255 / 0.06) 50%,
+            rgb(0 0 0 / 0.18)
+        );
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.35),
+        0 0 12px -3px var(--admin-glow, transparent),
+        0 2px 6px rgb(0 0 0 / 0.4);
+    text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
+    transition:
+        box-shadow 250ms ease-out,
+        filter 250ms ease-out;
+}
+
+html[data-admin-style]
+    :is(.timeline-occupancy, .timeline-occupancy-preview):hover {
+    --admin-bar-spot: rgb(255 255 255 / 0.4);
+    filter: brightness(1.1) saturate(1.1);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.45),
+        0 0 0 1px rgb(255 255 255 / 0.25),
+        0 0 22px -2px var(--admin-glow, transparent),
+        0 4px 10px rgb(0 0 0 / 0.45);
+}
+
+/* Today: a lit column with a glowing date head. */
+html[data-admin-style] .timeline-date-head.bg-cyan-50 {
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--admin-accent) 75%, white),
+        var(--admin-accent)
+    ) !important;
+    color: var(--admin-accent-text) !important;
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.35),
+        0 0 18px color-mix(in srgb, var(--admin-accent) 60%, transparent);
+}
+
+html[data-admin-style] .timeline-date-head.bg-cyan-50 span {
+    color: inherit;
+    opacity: 0.85;
+}
+
+html[data-admin-style] .timeline-day.bg-cyan-50\/50 {
+    background-color: color-mix(
+        in srgb,
+        var(--admin-accent) 16%,
+        var(--timeline-base, transparent)
+    ) !important;
+    box-shadow:
+        inset 1px 0 0 color-mix(in srgb, var(--admin-accent) 45%, transparent),
+        inset -1px 0 0 color-mix(in srgb, var(--admin-accent) 45%, transparent);
+}
+
+/* --- Misc ----------------------------------------------------------------- */
+html[data-admin-style] .admin-date-input {
+    color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-admin-style]
+        [data-slot='sidebar-inset']
+        :is(article, section, div),
+    html[data-admin-style] [data-slot='card'] {
+        transition: none;
+        translate: none;
+    }
+}
+
+/* ===========================================================================
+   4. Pointer glow: a light on the border that follows the mouse
+=========================================================================== */
+/* Content panels get a thin ring of light along the border nearest the
+   pointer; the pointer position comes from adminPointerGlow.ts. */
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    article:is(.rounded-md, .rounded-lg, .rounded-xl):is(.border):not(
+        .absolute,
+        .fixed,
+        .sticky
+    ),
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    :is(section, div):is(.rounded-xl):is(.border):is(.p-4, .p-5, .p-6):not(
+        .absolute,
+        .fixed,
+        .sticky
+    ),
+html[data-admin-style] [data-slot='card']:not(.absolute, .fixed, .sticky) {
+    position: relative;
+}
+
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    article:is(.rounded-md, .rounded-lg, .rounded-xl):is(.border)::after,
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    :is(section, div):is(.rounded-xl):is(.border):is(.p-4, .p-5, .p-6)::after,
+html[data-admin-style] [data-slot='card']::after,
+html[data-admin-style] [data-slot='button']::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    background: radial-gradient(
+        280px circle at var(--admin-mx, -999px) var(--admin-my, -999px),
+        var(--admin-spot-border),
+        transparent 70%
+    );
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 300ms ease-out;
+}
+
+html[data-admin-style] [data-slot='button']:not(.absolute, .fixed, .sticky) {
+    position: relative;
+}
+
+html[data-admin-style] [data-slot='button']::after {
+    background: radial-gradient(
+        110px circle at var(--admin-mx, -999px) var(--admin-my, -999px),
+        var(--admin-spot-border),
+        transparent 70%
+    );
+}
+
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    article:is(.rounded-md, .rounded-lg, .rounded-xl):is(.border):hover::after,
+html[data-admin-style]
+    [data-slot='sidebar-inset']
+    :is(section, div):is(.rounded-xl):is(.border):is(
+        .p-4,
+        .p-5,
+        .p-6
+    ):hover::after,
+html[data-admin-style] [data-slot='card']:hover::after,
+html[data-admin-style] [data-slot='button']:hover::after {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    html[data-admin-style] [data-slot='button']::after,
+    html[data-admin-style] [data-slot='card']::after,
+    html[data-admin-style]
+        [data-slot='sidebar-inset']
+        :is(article, section, div)::after {
+        display: none;
+    }
+}
+
+/* ===========================================================================
+   5. Fonts (Settings → Design & colors, resources/js/lib/adminFonts.ts)
+   These work in every style, Classic included.
+=========================================================================== */
+html[data-admin-font] :is(body, .font-sans) {
+    /* --admin-panel-font is set on <html> by resources/js/lib/adminFonts.ts. */
+    font-family: var(--admin-panel-font), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ===========================================================================
+   6. Timeline page: top menu and grid panels, months, weekends
+=========================================================================== */
+html[data-admin-style] .timeline-toolbar,
+html[data-admin-style]
+    .timeline-page:not([data-fullscreen])
+    > .timeline-grid-panel {
+    border-color: var(--admin-panel-border);
+    background-color: var(--admin-panel-fill);
+    background-image: var(--admin-panel-image);
+    background-position: var(--admin-panel-position, 0 0);
+    background-size: var(--admin-panel-size, 100% 100%);
+    background-repeat: no-repeat;
+    box-shadow: var(--admin-panel-shadow);
+}
+
+html[data-admin-style] .timeline-toolbar {
+    backdrop-filter: blur(var(--admin-panel-blur, 0px));
+}
+
+html[data-admin-style] .timeline-toolbar > * {
+    border-color: var(--admin-panel-border);
+}
+
+html[data-admin-style] .timeline-month {
+    background: color-mix(in srgb, var(--admin-accent) 8%, var(--card));
+    color: var(--foreground);
+}
+
+html[data-admin-style] .timeline-month.timeline-month-change,
+html[data-admin-style] .timeline-date-head.timeline-month-start,
+html[data-admin-style] .timeline-day.timeline-month-start {
+    border-left-color: color-mix(
+        in srgb,
+        var(--admin-accent) 75%,
+        transparent
+    ) !important;
+}
+
+html[data-admin-style] .timeline-month:hover,
+html[data-admin-style] .timeline-month.timeline-month-hover {
+    background: color-mix(in srgb, var(--admin-accent) 24%, var(--card));
+    color: #ffffff;
+    box-shadow:
+        inset 0 -2px 0 var(--admin-accent),
+        0 6px 22px -8px var(--admin-accent);
+    text-shadow: 0 0 12px var(--admin-accent);
+}
+
+html[data-admin-style] .timeline-date-head.timeline-month-start {
+    box-shadow: -6px 0 14px -8px var(--admin-accent);
+}
