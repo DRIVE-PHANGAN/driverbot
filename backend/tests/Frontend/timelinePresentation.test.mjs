@@ -39,3 +39,12 @@ test('finished bookings get a stable tint of their own in dark design styles', (
     assert.ok(tints.size > 3);
     assert.equal(timelineHistoryColor('not-a-color', 1), 'not-a-color');
 });
+
+test('vehicle display name moves ABS to the end and keeps other names', async () => {
+    const { vehicleDisplayName } = await import('../../resources/js/lib/timelinePresentation.ts');
+    assert.equal(vehicleDisplayName('Filano 125cc, ABS, Blue, 2027'), 'Filano 125cc, Blue, 2027, ABS');
+    assert.equal(vehicleDisplayName('Aerox 155cc, ABS Green, 2018'), 'Aerox 155cc, Green, 2018, ABS');
+    assert.equal(vehicleDisplayName('Click 125cc, Blue, 2019, ABS'), 'Click 125cc, Blue, 2019, ABS');
+    assert.equal(vehicleDisplayName('PCX 160cc, Black, 2022'), 'PCX 160cc, Black, 2022');
+    assert.equal(vehicleDisplayName('ADV 160cc, ABS, Red, 2024'), 'ADV 160cc, Red, 2024, ABS');
+});

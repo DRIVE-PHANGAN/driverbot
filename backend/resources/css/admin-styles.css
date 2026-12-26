@@ -1457,3 +1457,9 @@ html[data-admin-style] .timeline-month.timeline-month-hover {
 html[data-admin-style] .timeline-date-head.timeline-month-start {
     box-shadow: -6px 0 14px -8px var(--admin-accent);
 }
+
+/* Colour swatches keep their own fill: the dark button gradients would
+   otherwise paint over the inline background colour. */
+html[data-admin-style] [data-color-swatch] {
+    background-image: none !important;
+}

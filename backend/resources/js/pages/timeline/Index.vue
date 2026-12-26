@@ -169,16 +169,6 @@ const localizedDates = computed(() =>
     })),
 );
 const monthBands = computed(() => timelineMonthBands(localizedDates.value));
-// Month under the pointer (its week bands, or the hovered day), lit together.
-const hoverMonth = ref<string | null>(null);
-const activeMonth = computed(
-    () =>
-        hoverMonth.value ??
-        (hoverDateIndex.value !== null
-            ? (props.timeline.dates[hoverDateIndex.value]?.date.slice(0, 7) ??
-              null)
-            : null),
-);
 // Mondays (after the first day) start a week: a thin line through the grid.
 const weekStarts = computed(
     () =>
@@ -244,7 +234,63 @@ function syncHorizontal(event: Event, target: HTMLElement | null): void {
         target.scrollLeft = source.scrollLeft;
     }
 }
-const hoverDateIndex = ref<number | null>(null);
+// Hover highlight of a day column, its date head and its month. Kept out of
+// Vue state on purpose: a reactive index re-rendered every cell of the grid
+// (vehicles x days) on each pointer move, which made the timeline lag.
+let hoveredColumn: number | null = null;
+let hoveredMonth: string | null = null;
+
+function setHoveredMonth(month: string | null): void {
+    if (month === hoveredMonth) {
+        return;
+    }
+
+    hoveredMonth = month;
+    timelineContainer.value
+        ?.querySelectorAll<HTMLElement>('[data-month-band]')
+        .forEach((band) =>
+            band.classList.toggle(
+                'timeline-month-hover',
+                month !== null && band.dataset.monthBand === month,
+            ),
+        );
+}
+
+function setHoveredColumn(index: number | null): void {
+    if (index === hoveredColumn) {
+        return;
+    }
+
+    const root = timelineContainer.value;
+
+    if (root && hoveredColumn !== null) {
+        root.querySelectorAll(`[data-day-index="${hoveredColumn}"]`).forEach(
+            (element) =>
+                element.classList.remove(
+                    'timeline-day-column-hover',
+                    'timeline-date-hover',
+                ),
+        );
+    }
+
+    if (root && index !== null) {
+        root.querySelectorAll(`[data-day-index="${index}"]`).forEach(
+            (element) =>
+                element.classList.add(
+                    element.classList.contains('timeline-date-head')
+                        ? 'timeline-date-hover'
+                        : 'timeline-day-column-hover',
+                ),
+        );
+    }
+
+    hoveredColumn = index;
+    setHoveredMonth(
+        index === null
+            ? null
+            : (props.timeline.dates[index]?.date.slice(0, 7) ?? null),
+    );
+}
 const loading = ref(false);
 const isFullscreen = ref(false);
 const timelineContainer = ref<HTMLElement | null>(null);
@@ -294,7 +340,7 @@ watch(vehicleModelOptions, (options) => {
 });
 watch([vehicleNameSearch, vehicleModelFilter], () => {
     clearTimelineSelection();
-    hoverDateIndex.value = null;
+    setHoveredColumn(null);
 });
 let releaseBodyScroll: (() => void) | undefined;
 
@@ -1027,7 +1073,7 @@ function selectTimelineDate(
 }
 
 function previewTimelineDate(row: TimelineVehicle, index: number): void {
-    hoverDateIndex.value = index;
+    setHoveredColumn(index);
     const selection = rangeSelection.value;
 
     if (selection?.vehicleId === row.id && index >= selection.startIndex) {
@@ -1036,7 +1082,7 @@ function previewTimelineDate(row: TimelineVehicle, index: number): void {
 }
 
 function clearHoveredCell(vehicleId: number): void {
-    hoverDateIndex.value = null;
+    setHoveredColumn(null);
 
     if (hoveredCell.value?.vehicleId === vehicleId) {
         hoveredCell.value = null;
@@ -2272,17 +2318,16 @@ function formatRange(startsOn: string, endsOn: string): string {
                             <div
                                 v-for="(band, bandIndex) in monthBands"
                                 :key="band.start"
-                                class="timeline-month flex shrink-0 items-center border-r text-xs font-extrabold tracking-widest uppercase"
+                                class="timeline-month flex shrink-0 items-center justify-center border-r text-xs font-extrabold tracking-widest uppercase"
+                                :data-month-band="band.month"
                                 :class="{
-                                    'timeline-month-hover':
-                                        band.month === activeMonth,
                                     'timeline-month-change':
                                         bandIndex > 0 &&
                                         monthBands[bandIndex - 1].month !==
                                             band.month,
                                 }"
-                                @mouseenter="hoverMonth = band.month"
-                                @mouseleave="hoverMonth = null"
+                                @mouseenter="setHoveredMonth(band.month)"
+                                @mouseleave="setHoveredMonth(null)"
                                 :style="{
                                     width: `${band.span * dayWidth}px`,
                                 }"
@@ -2305,8 +2350,9 @@ function formatRange(startsOn: string, endsOn: string): string {
                             v-for="(date, index) in localizedDates"
                             :key="date.date"
                             class="timeline-date-head flex shrink-0 flex-col items-center justify-center border-r text-xs tabular-nums"
-                            @mouseenter="hoverDateIndex = index"
-                            @mouseleave="hoverDateIndex = null"
+                            :data-day-index="index"
+                            @mouseenter="setHoveredColumn(index)"
+                            @mouseleave="setHoveredColumn(null)"
                             :class="[
                                 date.is_weekend ? 'timeline-weekend-head' : '',
                                 date.date.endsWith('-01') && index > 0
@@ -2314,9 +2360,6 @@ function formatRange(startsOn: string, endsOn: string): string {
                                     : '',
                                 weekStarts.has(index)
                                     ? 'timeline-week-start'
-                                    : '',
-                                hoverDateIndex === index
-                                    ? 'timeline-date-hover'
                                     : '',
                                 date.is_today
                                     ? 'bg-cyan-50 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-100'
@@ -2516,6 +2559,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                                     (row.is_active && isCellFree(row, index))
                                 "
                                 type="button"
+                                :data-day-index="index"
                                 class="timeline-day relative shrink-0 self-stretch border-r p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600"
                                 :class="[
                                     date.is_weekend
@@ -2526,9 +2570,6 @@ function formatRange(startsOn: string, endsOn: string): string {
                                         : '',
                                     weekStarts.has(index)
                                         ? 'timeline-week-start'
-                                        : '',
-                                    hoverDateIndex === index
-                                        ? 'timeline-day-column-hover'
                                         : '',
                                     date.is_today
                                         ? 'bg-cyan-50/50 dark:bg-cyan-950/30'
@@ -2584,7 +2625,8 @@ function formatRange(startsOn: string, endsOn: string): string {
                             <div
                                 v-else
                                 class="timeline-day shrink-0 self-stretch border-r"
-                                @mouseenter="hoverDateIndex = index"
+                                :data-day-index="index"
+                                @mouseenter="setHoveredColumn(index)"
                                 :class="[
                                     date.is_weekend
                                         ? 'timeline-weekend-cell'
@@ -2594,9 +2636,6 @@ function formatRange(startsOn: string, endsOn: string): string {
                                         : '',
                                     weekStarts.has(index)
                                         ? 'timeline-week-start'
-                                        : '',
-                                    hoverDateIndex === index
-                                        ? 'timeline-day-column-hover'
                                         : '',
                                     date.is_today
                                         ? 'bg-cyan-50/50 dark:bg-cyan-950/30'
@@ -2973,6 +3012,40 @@ main:has(> .timeline-page) {
             color-mix(in srgb, var(--timeline-highlight) 40%, transparent),
         inset -1px 0 0
             color-mix(in srgb, var(--timeline-highlight) 40%, transparent);
+}
+/* On a hovered row the label turns light: keep the INT / OFF flag readable. */
+.timeline-vehicle-row:is(:hover, :focus-within) .timeline-vehicle-flag {
+    border-color: rgb(0 0 0 / 0.35);
+    background: rgb(0 0 0 / 0.55);
+    color: #ffffff;
+}
+/* The free cell under the pointer: an accent ring and an outer glow, raised
+   above its neighbours so they do not cover the glow. */
+.timeline-vehicle-row button.timeline-day:is(:hover, :focus-visible) {
+    z-index: 6;
+    box-shadow:
+        inset 0 0 0 2px var(--timeline-highlight),
+        0 0 0 1px color-mix(in srgb, var(--timeline-highlight) 55%, white),
+        0 0 14px 3px
+            color-mix(in srgb, var(--timeline-highlight) 70%, transparent),
+        0 0 30px 8px
+            color-mix(in srgb, var(--timeline-highlight) 30%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .timeline-vehicle-row button.timeline-day:hover {
+        animation: timeline-cell-glow 1.6s ease-in-out infinite alternate;
+    }
+}
+@keyframes timeline-cell-glow {
+    to {
+        box-shadow:
+            inset 0 0 0 2px var(--timeline-highlight),
+            0 0 0 1px color-mix(in srgb, var(--timeline-highlight) 70%, white),
+            0 0 18px 5px
+                color-mix(in srgb, var(--timeline-highlight) 85%, transparent),
+            0 0 38px 12px
+                color-mix(in srgb, var(--timeline-highlight) 38%, transparent);
+    }
 }
 /* Weeks: a thin line before every Monday. */
 .timeline-date-head.timeline-week-start,

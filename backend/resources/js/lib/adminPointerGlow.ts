@@ -32,8 +32,17 @@ function paint(): void {
             ? event.target.closest(GLOW_TARGETS)
             : null;
 
+    // Panels around the timeline grid are skipped: a custom property set on
+    // them is inherited by every grid cell, and the style recalculation on
+    // each pointer move made the timeline lag.
+    const grid = document.querySelector('.timeline-grid-panel');
+
     // Nested targets (a button inside a panel) all follow the pointer.
     while (element instanceof HTMLElement) {
+        if (grid && element.contains(grid)) {
+            break;
+        }
+
         const box = element.getBoundingClientRect();
         element.style.setProperty(
             '--admin-mx',
