@@ -4,6 +4,7 @@ namespace App\Domain\Website;
 
 use App\Domain\Bookings\Exceptions\BookingException;
 use App\Domain\Bookings\Services\CustomerRentalPolicy;
+use App\Domain\Pricing\Data\PriceQuote;
 use App\Domain\Pricing\Exceptions\PricingException;
 use App\Domain\Pricing\Services\PricingService;
 use App\Domain\Pricing\ValueObjects\RentalPeriod;
@@ -44,8 +45,12 @@ class PublicCatalog
     /** @return array<string, mixed> */
     public function quote(Vehicle $vehicle, string $start, string $end): array
     {
-        $quote = app(PricingService::class)->quoteCustomer($vehicle, RentalPeriod::fromStrings($start, $end), '12:00', '12:00');
+        return $this->quoteArray(app(PricingService::class)->quoteCustomer($vehicle, RentalPeriod::fromStrings($start, $end), '12:00', '12:00'));
+    }
 
+    /** @return array<string, mixed> */
+    private function quoteArray(PriceQuote $quote): array
+    {
         return [
             'start_date' => $quote->startsOn, 'end_date' => $quote->endsOn,
             'total_days' => $quote->totalDays, 'final_total' => $quote->finalTotal,
@@ -162,12 +167,19 @@ class PublicCatalog
         $today = WebsitePickupDate::earliest();
         $startsOn = $today->format('Y-m-d');
         $previews = ['starts_on' => $startsOn, 'minimum_days' => $minimumDays, 'day' => null, 'month' => null];
-        foreach (['day' => $today->addDays($minimumDays), 'month' => $today->addMonthNoOverflow()] as $kind => $end) {
-            try {
-                $previews[$kind] = $this->quote($vehicle, $startsOn, $end->format('Y-m-d'));
-            } catch (PricingException|BookingException) {
-                // Illustrative dated pricing only: not a fallback tariff or availability promise.
-            }
+        try {
+            // The card's "/ day" figure is the 1-day tariff for the first
+            // bookable date, as set in the vehicle's prices. It is shown even
+            // when the minimum rental is longer: the card states that minimum.
+            $previews['day'] = $this->quoteArray(app(PricingService::class)->quoteDisplayTariff(
+                $vehicle, RentalPeriod::fromStrings($startsOn, $today->addDay()->format('Y-m-d'))));
+        } catch (PricingException) {
+            // Illustrative dated pricing only: not a fallback tariff or availability promise.
+        }
+        try {
+            $previews['month'] = $this->quote($vehicle, $startsOn, $today->addMonthNoOverflow()->format('Y-m-d'));
+        } catch (PricingException|BookingException) {
+            // Illustrative dated pricing only: not a fallback tariff or availability promise.
         }
 
         return $previews;

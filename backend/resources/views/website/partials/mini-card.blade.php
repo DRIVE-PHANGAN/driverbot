@@ -50,10 +50,10 @@
                         $isDaily = $rate['daily'] ?? false;
                         $wholeBaht = $isDaily && $rate['currency'] === 'THB';
                     @endphp
-                    <p @if($isDaily)title="{{ $t('daily_average') }}"@endif>
+                    <p @if($isDaily)title="{{ $t($miniQuote ? 'daily_average' : 'preview_day_rate') }}"@endif>
                         <strong>@if($rate['amount'] !== null){{ $wholeBaht ? number_format((float) $rate['amount'], 0, '.', ',') : rtrim(rtrim(number_format((float) $rate['amount'], 2, '.', ','), '0'), '.') }} {{ $rate['currency'] === 'THB' ? '฿' : $rate['currency'] }}@else—@endif</strong>
                         <span @if($isDaily)aria-hidden="true"@endif>{{ $rate['label'] }}</span>
-                        @if($isDaily)<span class="sr-only">{{ $t('daily_average') }}</span>@endif
+                        @if($isDaily)<span class="sr-only">{{ $t($miniQuote ? 'daily_average' : 'preview_day_rate') }}</span>@endif
                     </p>
                 @endforeach
             </div>
