@@ -46,19 +46,17 @@ function previewStyle(status: TimelineOccupancyStatus) {
     return isTimelineColor(color) ? { ...style, '--admin-glow': color } : style;
 }
 const statuses = Object.keys(props.defaults) as TimelineOccupancyStatus[];
+// 80 swatches, 8 rows of 10, from the owner's palette reference.
+// prettier-ignore
 const swatches = [
-    '#FDE68A',
-    '#FCA5A5',
-    '#FBCFE8',
-    '#DDD6FE',
-    '#2563EB',
-    '#67E8F9',
-    '#86EFAC',
-    '#D9F99D',
-    '#F1F5F9',
-    '#64748B',
-    '#1E293B',
-    '#FFFFFF',
+    '#FCEE8A', '#F9D85E', '#F8C394', '#F4918A', '#F5B7C9', '#F8CAE8', '#F2B6F8', '#DFC3FB', '#C4B9FC', '#B9B6FD',
+    '#3E64FB', '#4B8AF8', '#72BDFB', '#8AE7FB', '#7CEBF2', '#90F2E8', '#92F1D3', '#98EFB6', '#A9F3A4', '#D4FB98',
+    '#369A5D', '#48CC63', '#79D95E', '#BEEF5A', '#C6F36B', '#E7F99A', '#FAF7A9', '#FBEFC1', '#F9D59E', '#F6C6A1',
+    '#F7A51E', '#F68B3A', '#F27E5C', '#F27A72', '#F06F7E', '#EC6993', '#EC56AA', '#E05BC2', '#B95AD9', '#A24FF8',
+    '#7C4DFB', '#8656F8', '#A07AF4', '#9290FA', '#6E93EE', '#86C3FC', '#A3D2FD', '#B6D9FD', '#C7DBFD', '#DDE8FC',
+    '#FFFFFF', '#FAF7F0', '#F9F1E1', '#F2E8D6', '#DDD5C6', '#C2B8AA', '#AAAAAA', '#9BA3AB', '#78869C', '#445267',
+    '#1E2942', '#1F566C', '#2D8790', '#4BB0A0', '#7FC8A1', '#91AA88', '#869163', '#7C7E47', '#827550', '#7C6144',
+    '#15191F', '#343E4D', '#313B57', '#67638A', '#6C3F6C', '#762440', '#EC5A5F', '#F2873E', '#F7B92C', '#FBED07',
 ];
 const form = useForm({
     colors: { ...props.colors },
@@ -206,7 +204,7 @@ function saveColors(): void {
                                             ),
                                         })
                                     "
-                                    class="z-50 grid grid-cols-4 gap-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg duration-[350ms] ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none"
+                                    class="z-50 grid w-[22rem] max-w-[calc(100vw-2rem)] grid-cols-10 gap-1.5 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg duration-[350ms] ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none"
                                 >
                                     <PopoverClose
                                         v-for="color in swatches"
@@ -217,7 +215,7 @@ function saveColors(): void {
                                             type="button"
                                             variant="outline"
                                             size="icon"
-                                            class="size-10 duration-[350ms] hover:shadow-md motion-reduce:transition-none"
+                                            class="aspect-square size-auto w-full rounded-md duration-[350ms] hover:scale-110 hover:shadow-md motion-reduce:transition-none"
                                             data-color-swatch
                                             :style="timelineColorStyle(color)"
                                             :title="color"
@@ -241,6 +239,38 @@ function saveColors(): void {
                                             />
                                         </Button>
                                     </PopoverClose>
+                                    <label
+                                        class="col-span-10 mt-1 flex cursor-pointer items-center gap-2 rounded-md border px-2 py-1.5 text-sm hover:bg-accent"
+                                    >
+                                        <input
+                                            type="color"
+                                            class="size-7 cursor-pointer rounded border-0 bg-transparent p-0"
+                                            :value="
+                                                isTimelineColor(
+                                                    form.colors[status],
+                                                )
+                                                    ? form.colors[
+                                                          status
+                                                      ].toLowerCase()
+                                                    : '#000000'
+                                            "
+                                            :aria-label="
+                                                t('Any color for :status', {
+                                                    status: t(
+                                                        timelineStatusLabels[
+                                                            status
+                                                        ],
+                                                    ),
+                                                })
+                                            "
+                                            @input="
+                                                form.colors[status] = (
+                                                    $event.target as HTMLInputElement
+                                                ).value.toUpperCase()
+                                            "
+                                        />
+                                        {{ t('Any color (RGB)') }}
+                                    </label>
                                 </PopoverContent>
                             </PopoverPortal>
                         </PopoverRoot>
