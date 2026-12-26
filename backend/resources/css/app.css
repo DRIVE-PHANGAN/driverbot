@@ -2,6 +2,7 @@
 
 @import 'tw-animate-css';
 @import './approved-runtime-utilities.css';
+@import './admin-styles.css';
 
 /* Customer Timeline typography, served with the application (SIL OFL). */
 @font-face {

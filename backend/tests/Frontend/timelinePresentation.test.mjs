@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {occupancyLanes, timelineMonthBands, vehicleNameParts, vehicleRowColor} from '../../resources/js/lib/timelinePresentation.ts';
+import {occupancyLanes, timelineHistoryColor, timelineMonthBands, vehicleNameParts, vehicleRowColor} from '../../resources/js/lib/timelinePresentation.ts';
 
 test('vehicle identity and name colors do not depend on filtering order', () => {
     assert.equal(vehicleRowColor(51), vehicleRowColor(51));
@@ -10,15 +10,15 @@ test('vehicle identity and name colors do not depend on filtering order', () => 
     assert.equal(vehicleNameParts('Redwood scooter').ink, null);
 });
 
-test('month bands stop at month/year boundaries and repeat every seven days', () => {
+test('month bands repeat every week and stop at month changes', () => {
     const dates = Array.from({length: 20}, (_, index) => {
         const date = new Date(Date.UTC(2026, 11, 28 + index)).toISOString().slice(0, 10);
 
         return {date, month: date.slice(0, 7)};
     });
     const bands = timelineMonthBands(dates);
-    assert.deepEqual(bands.map(({span}) => span), [4, 7, 7, 2]);
-    assert.deepEqual(bands.map(({start}) => start), [0, 4, 11, 18]);
+    assert.deepEqual(bands.map(({span}) => span), [4, 3, 7, 6]);
+    assert.deepEqual(bands.map(({start}) => start), [0, 4, 7, 14]);
 });
 
 test('overlapping requests remain independently clickable and adjacent ranges reuse a lane', () => {
@@ -29,4 +29,13 @@ test('overlapping requests remain independently clickable and adjacent ranges re
     ];
     assert.deepEqual(occupancyLanes(input).map(({id, lane}) => [id, lane]), [[1, 0], [2, 1], [3, 0]]);
     assert.equal(input[0].id, 3);
+});
+
+test('finished bookings get a stable tint of their own in dark design styles', () => {
+    const first = timelineHistoryColor('#2A2A2A', 'booking-1');
+    assert.match(first, /^#[0-9A-F]{6}$/);
+    assert.equal(timelineHistoryColor('#2A2A2A', 'booking-1'), first);
+    const tints = new Set(Array.from({length: 8}, (_, index) => timelineHistoryColor('#2A2A2A', `booking-${index}`)));
+    assert.ok(tints.size > 3);
+    assert.equal(timelineHistoryColor('not-a-color', 1), 'not-a-color');
 });
