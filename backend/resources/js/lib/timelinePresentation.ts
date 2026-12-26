@@ -109,6 +109,23 @@ export function vehicleNameSegments(
         .map((text) => ({ text, ink: paints[text.toLowerCase()] ?? null }));
 }
 
+// Catalogue names put ABS in different places ("Filano 125cc, ABS, Blue, 2027"
+// next to "PCX 160cc, Black, 2022"). Show it last so every row reads model,
+// colour, year, then extras. Display only: the stored name is unchanged.
+export function vehicleDisplayName(name: string): string {
+    if (!/\bABS\b/i.test(name) || /,\s*ABS\s*$/i.test(name)) {
+        return name;
+    }
+
+    const parts = name
+        .replace(/\bABS\b/gi, '')
+        .split(',')
+        .map((part) => part.replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+
+    return parts.length > 0 ? [...parts, 'ABS'].join(', ') : name;
+}
+
 export function vehicleRowColor(id: number): string {
     return rowColors[Math.abs(Math.trunc(id) - 1) % rowColors.length];
 }

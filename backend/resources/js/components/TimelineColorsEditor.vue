@@ -218,6 +218,7 @@ function saveColors(): void {
                                             variant="outline"
                                             size="icon"
                                             class="size-10 duration-[350ms] hover:shadow-md motion-reduce:transition-none"
+                                            data-color-swatch
                                             :style="timelineColorStyle(color)"
                                             :title="color"
                                             :aria-label="
@@ -296,7 +297,6 @@ function saveColors(): void {
                     :disabled="
                         form.processing ||
                         reloading ||
-                        !form.isDirty ||
                         !validColors ||
                         Boolean(form.errors.revision)
                     "
@@ -311,6 +311,20 @@ function saveColors(): void {
                 >
                     <RotateCcw />{{ t('Reset colors') }}
                 </Button>
+                <Transition
+                    enter-active-class="transition-opacity duration-300"
+                    leave-active-class="transition-opacity duration-300"
+                    enter-from-class="opacity-0"
+                    leave-to-class="opacity-0"
+                >
+                    <p
+                        v-if="form.recentlySuccessful"
+                        class="text-sm text-muted-foreground"
+                        role="status"
+                    >
+                        {{ t('Saved.') }}
+                    </p>
+                </Transition>
                 <Button as-child variant="ghost">
                     <Link href="/timeline"
                         ><ArrowLeft />{{ t('Back to timeline') }}</Link
