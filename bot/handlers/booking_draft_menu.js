@@ -111,17 +111,8 @@ async function buildDraftMenuPayload(ctx, options = {}) {
     text += "\n\n";
   }
 
-  if (accepted) {
-    text += `\n${t(lang, "conditions_accepted_label")}`;
-  } else {
-    text += `\n${t(lang, "conditions_accept_required")}`;
-  }
-
+  // Terms are asked once, on «Подтвердить», not on the draft (owner, 2026-12-27).
   ctx.session.termsOrigin = "booking_confirmation";
-  const acceptButton = {
-    text: t(lang, accepted ? "conditions_accepted_label" : "conditions_accept_btn"),
-    callback_data: "conditions:open",
-  };
 
   const keyboard = [
     [
@@ -130,11 +121,10 @@ async function buildDraftMenuPayload(ctx, options = {}) {
         callback_data: "book:confirm_rental",
       },
     ],
-    [acceptButton],
     [{text: t(lang, ctx.session.draftMenuExpanded ? "booking_menu_hide" : "booking_menu_show"), callback_data: "book:menu"}],
     ...(ctx.session.draftMenuExpanded ? [[
       {
-        text: t(lang, "booking_comment_btn"),
+        text: t(lang, "booking_options_btn"),
         callback_data: "book:options:process",
       },
     ],

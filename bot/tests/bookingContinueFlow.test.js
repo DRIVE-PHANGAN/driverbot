@@ -273,7 +273,7 @@ test("continue keeps existing terms and delivery-address checks on final confirm
   await click(ctx, "book:options:continue");
   profile = {id: 1, terms: {current: false}};
   await click(ctx, "book:confirm_rental");
-  assert.equal(lastScreen(ctx).screen, "booking_terms_required");
+  assert.equal(lastScreen(ctx).screen, "conditions");
   assert.equal(createCalls.length, 0);
 });
 
