@@ -1528,6 +1528,7 @@ function occupancyStyle(
         zoom.value,
         unref(display).compact,
         occupancy.lane,
+        occupancy.status === 'completed',
     );
 
     const statusColor = statusColors.value?.[occupancy.status];
@@ -1581,9 +1582,6 @@ function rowStyle(row: TimelineVehicle): Record<string, string> {
             zoom.value,
             unref(display).compact,
             occupancyLanes(row.occupancies, props.timeline.range.starts_on),
-            props.timeline.dates.flatMap((_, index) =>
-                isCellFree(row, index) ? [index] : [],
-            ),
         )}px`,
         width: `${gridWidth.value}px`,
         '--bike-color': vehicleRowColor(row.id),

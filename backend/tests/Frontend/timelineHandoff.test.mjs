@@ -117,7 +117,7 @@ test('two sequential short bookings share the day instead of covering each other
     ]);
 });
 
-test('unknown, invalid, reversed and timezone-less hours do not prove a handoff', () => {
+test('unknown, invalid, reversed and timezone-less hours still share the turnover day', () => {
     const first = booking(1, '2026-12-01', '2026-12-03');
     const next = booking(2, '2026-12-03', '2026-12-04', '12:00');
 
@@ -137,14 +137,14 @@ test('unknown, invalid, reversed and timezone-less hours do not prove a handoff'
         );
         assert.deepEqual(
             result.map(({ lane }) => lane),
-            [0, 1],
+            [0, 0],
             JSON.stringify(invalid),
         );
-        assert.equal(result[0].display_span_days, 3);
+        assert.equal(result[0].display_span_days, 2.5);
     }
 });
 
-test('maintenance and date-only legacy entries keep whole-day conflict lanes', () => {
+test('maintenance keeps whole-day conflict lanes; date-only bookings share the day', () => {
     const maintenance = {
         ...booking(1, '2026-12-01', '2026-12-03'),
         type: 'maintenance',
@@ -163,7 +163,7 @@ test('maintenance and date-only legacy entries keep whole-day conflict lanes', (
             [{ id: 'legacy', start_index: 0, span_days: 3 }, next],
             rangeStart,
         ).map(({ lane }) => lane),
-        [0, 1],
+        [0, 0],
     );
 });
 
@@ -287,4 +287,25 @@ test('clipped handoffs at either viewport edge keep fractional placement inside 
         { id: 4, lane: 0, start: 1, end: 3.5 },
         { id: 3, lane: 0, start: 3.5, end: 4 },
     ]);
+});
+
+test('a completed rental returned after the next pickup still shares the day', () => {
+    const history = {
+        ...booking(1, '2026-12-01', '2026-12-03', '09:00', '15:00'),
+        status: 'completed',
+    };
+    const next = booking(2, '2026-12-03', '2026-12-06', '10:00');
+    assert.deepEqual(bounds(occupancyLanes([next, history], rangeStart)), [
+        { id: 1, lane: 0, start: 0, end: 2.5 },
+        { id: 2, lane: 0, start: 2.5, end: 6 },
+    ]);
+});
+
+test('bookings overlapping by more than one day keep separate lanes', () => {
+    const first = { ...booking(1, '2026-12-01', '2026-12-04'), interval_precision: 'conservative' };
+    const next = booking(2, '2026-12-03', '2026-12-06', '12:00');
+    assert.deepEqual(
+        occupancyLanes([first, next], rangeStart).map(({ lane }) => lane),
+        [0, 1],
+    );
 });

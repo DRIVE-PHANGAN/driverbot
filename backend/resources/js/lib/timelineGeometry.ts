@@ -33,38 +33,28 @@ export function timelineOccupancyLayout(
     zoom: number,
     compact: boolean,
     lane: number,
+    history = false,
 ): { top: number; height: number } {
     return {
         top: (compact ? 5 : 10) * zoom + lane * Math.max(28, 30 * zoom),
-        height: Math.max(24, 26 * zoom),
+        // A completed rental is a slimmer bar, so the free cells under it
+        // stay clickable inside the ordinary row height.
+        height: history ? Math.max(16, 18 * zoom) : Math.max(24, 26 * zoom),
     };
 }
 
 export function timelineRowHeight(
     zoom: number,
     compact: boolean,
-    placements: Array<{
-        lane: number;
-        status?: string;
-        display_start_index: number;
-        display_span_days: number;
-    }>,
-    selectableDays: number[],
+    placements: Array<{ lane: number }>,
 ): number {
     return Math.max(
         32,
         (compact ? 36 : 52) * zoom,
         ...placements.map((item) => {
             const layout = timelineOccupancyLayout(zoom, compact, item.lane);
-            const needsHistorySpace =
-                item.status === 'completed' &&
-                selectableDays.some(
-                    (day) =>
-                        day + 1 > item.display_start_index &&
-                        day < item.display_start_index + item.display_span_days,
-                );
 
-            return layout.top + layout.height + (needsHistorySpace ? 28 : 4);
+            return layout.top + layout.height + 4;
         }),
     );
 }

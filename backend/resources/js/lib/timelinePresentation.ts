@@ -209,6 +209,7 @@ type OccupancyRange = {
     start_index: number;
     span_days: number;
     type?: string;
+    status?: string;
     starts_on?: string;
     ends_on?: string;
     starts_at?: string | null;
@@ -314,11 +315,31 @@ export function occupancyLanes<T extends OccupancyRange>(
     const handoff = (
         previous: (typeof entries)[number],
         next: (typeof entries)[number],
-    ) =>
-        previous.end - 1 === next.start &&
-        previous.exact !== null &&
-        next.exact !== null &&
-        previous.exact.end <= next.exact.start;
+    ) => {
+        // Only bookings that meet on one shared day: the return day of one
+        // is the pickup day of the next.
+        if (
+            previous.end - 1 !== next.start ||
+            (previous.item.type ?? 'booking') !== 'booking' ||
+            (next.item.type ?? 'booking') !== 'booking'
+        ) {
+            return false;
+        }
+
+        // Finished rentals are history and block nothing, and unknown hours
+        // prove no conflict: both split the shared day in halves.
+        if (
+            previous.item.status === 'completed' ||
+            next.item.status === 'completed' ||
+            previous.exact === null ||
+            next.exact === null
+        ) {
+            return true;
+        }
+
+        // Exact hours that overlap are a real double booking: own lane.
+        return previous.exact.end <= next.exact.start;
+    };
 
     for (const entry of entries) {
         let lane = lanes.findIndex((items) => {

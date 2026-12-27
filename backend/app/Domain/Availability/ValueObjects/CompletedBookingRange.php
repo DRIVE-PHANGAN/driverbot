@@ -30,10 +30,19 @@ final readonly class CompletedBookingRange
         $startsAt = null;
         $endsAt = null;
         try {
-            $interval = app(BookingAvailabilityService::class)->bookingInterval($booking);
+            $availability = app(BookingAvailabilityService::class);
+            $interval = $availability->bookingInterval($booking);
             if ($interval->precision === 'exact') {
                 $startsAt = $interval->startsAt->setTimezone(RentalInterval::TIMEZONE);
                 $endsAt = $interval->endsAt->setTimezone(RentalInterval::TIMEZONE);
+                // "Complete" pressed after the planned return is late bookkeeping,
+                // not a longer rental (a longer rental is an extension), so the
+                // history bar never runs past the planned return. An early
+                // return still shortens it.
+                $planned = $availability->bookingInterval($booking, false);
+                if ($planned->precision === 'exact' && $endsAt->gt($planned->endsAt)) {
+                    $endsAt = $planned->endsAt->setTimezone(RentalInterval::TIMEZONE);
+                }
             }
         } catch (InvalidArgumentException) {
             // Malformed legacy hours do not establish an exact historical span.
