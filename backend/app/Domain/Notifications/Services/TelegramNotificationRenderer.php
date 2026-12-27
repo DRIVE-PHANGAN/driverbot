@@ -71,6 +71,7 @@ class TelegramNotificationRenderer
 
         $reason = $this->cancellationReason($booking, $payload);
         $replacements = $this->replacements($booking, $payload, $reason);
+        $replacements['delivery'] = $this->escape((string) Lang::get('notifications.delivery.'.($booking->delivery_required ? 'requested' : 'none'), [], $locale));
         if (! $canViewAmounts) {
             $replacements['price'] = '-';
         }

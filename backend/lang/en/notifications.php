@@ -6,6 +6,7 @@ return [
         'phone' => 'Phone', 'email' => 'Email', 'telegram_username' => 'Telegram', 'whatsapp' => 'WhatsApp',
         'verified' => 'Verified', 'unverified' => 'Not verified', 'booking' => 'Booking correction', 'booking_snapshot' => 'Submitted with request', 'customer_profile' => 'Customer profile',
     ],
+    'delivery' => ['requested' => 'requested (price to be agreed)', 'none' => 'no'],
     'booking_sources' => ['website' => 'Website', 'telegram' => 'Telegram bot', 'admin_phone' => 'Admin: phone', 'admin_whatsapp' => 'Admin: WhatsApp', 'admin_instagram' => 'Admin: Instagram', 'admin_manual' => 'Admin: manual entry'],
     'customer' => [
         'pending' => "<b>Request :booking received</b>\nCustomer: :customer\nVehicle: :vehicle\nRental period: :period\nRental days: :days\nTotal: :price\nWe will process your request within 48 hours and before the rental starts. Until confirmation, the vehicle remains available to other customers.",
