@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Domain\Website\PublicCatalog;
 use App\Domain\Website\WebsiteDesignPreview;
 use App\Domain\Website\WebsiteImages;
 use App\Domain\Website\WebsiteTheme;
@@ -23,6 +24,12 @@ class WebsiteDesignController extends Controller
         $locale = is_array($locales) && $locales !== [] ? (string) $locales[0] : 'en';
         $pages = [];
         $paths = ['home' => '', 'terms' => '/policies/terms', 'contact' => '/policies/contact', 'scooters' => '/scooters', 'cars' => '/cars', 'guide' => '/island-guide'];
+        // The vehicle page shows the availability calendar and the glass booking block.
+        $catalog = app(PublicCatalog::class);
+        $vehicle = $catalog->query()->orderBy('id')->first();
+        if ($vehicle !== null) {
+            $paths = [...array_slice($paths, 0, 5, true), 'vehicle' => '/vehicles/'.$catalog->slug($vehicle), 'guide' => '/island-guide'];
+        }
         if (config('website.enabled') === true && config('website.design') === 'v2') {
             $base = rtrim((string) config('website.url'), '/');
             foreach ($paths as $key => $path) {

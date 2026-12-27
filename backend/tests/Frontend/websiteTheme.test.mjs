@@ -4,6 +4,7 @@ import {
     DEFAULT_THEME,
     normalizeTheme,
     themeCss,
+    themeCalendar,
     themeCards,
     themeEffects,
     themeFontsUrl,
@@ -244,4 +245,37 @@ test('page animations match the server output and can be switched off', () => {
         normalizeTheme({ animTiltColor: 'orange' }).animTiltColor,
         '#FF8A00',
     );
+});
+
+test('calendar and glass settings match the server output', () => {
+    // WebsiteThemeTest::test_calendar_and_glass_settings_follow_the_theme checks the same values.
+    assert.deepEqual(themeCalendar(DEFAULT_THEME), {
+        '--tp-cal-day-radius': '10px',
+        '--tp-cal-busy':
+            'repeating-linear-gradient(135deg,rgba(255,93,108,0.22) 0 3px,rgba(255,93,108,0.06) 3px 8px)',
+        '--tp-glass-radius': '24px',
+        '--tp-glass-blur': '22px',
+        '--tp-glass-glow': '0.6',
+        '--tp-number-glow': '0.5',
+    });
+    const custom = normalizeTheme({
+        calDayRadius: 0,
+        calBusy: 'solid',
+        glassRadius: 40,
+        glassBlur: 0,
+        glassGlow: 100,
+        numberGlow: 0,
+    });
+    assert.deepEqual(themeCalendar(custom), {
+        '--tp-cal-day-radius': '0px',
+        '--tp-cal-busy': 'rgba(255,93,108,0.2)',
+        '--tp-glass-radius': '40px',
+        '--tp-glass-blur': '0px',
+        '--tp-glass-glow': '1',
+        '--tp-number-glow': '0',
+    });
+    // Unknown or out-of-range values fall back to the defaults or are clamped.
+    const bad = normalizeTheme({ calBusy: 'url(x)', calDayRadius: 99 });
+    assert.equal(bad.calBusy, 'hatch');
+    assert.equal(bad.calDayRadius, 22);
 });

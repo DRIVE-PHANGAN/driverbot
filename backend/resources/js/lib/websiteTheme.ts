@@ -54,6 +54,12 @@ export type WebsiteTheme = {
     animMobileBar: string;
     headerOpacity: number;
     headerBlur: number;
+    calDayRadius: number;
+    calBusy: string;
+    glassRadius: number;
+    glassBlur: number;
+    glassGlow: number;
+    numberGlow: number;
 };
 
 export type WebsiteThemeColor =
@@ -87,6 +93,7 @@ export const FX_CHOICES = {
     animTilt: ['off', 'on'],
     animHero: ['off', 'on'],
     animMobileBar: ['off', 'on'],
+    calBusy: ['hatch', 'solid', 'outline'],
 } as const;
 
 type NumberKey =
@@ -114,7 +121,12 @@ type NumberKey =
     | 'animTiltStrength'
     | 'animHeroStrength'
     | 'headerOpacity'
-    | 'headerBlur';
+    | 'headerBlur'
+    | 'calDayRadius'
+    | 'glassRadius'
+    | 'glassBlur'
+    | 'glassGlow'
+    | 'numberGlow';
 
 export const RANGES: Record<NumberKey, readonly [number, number]> = {
     radius: [0, 48],
@@ -142,6 +154,11 @@ export const RANGES: Record<NumberKey, readonly [number, number]> = {
     animHeroStrength: [0, 100],
     headerOpacity: [0, 100],
     headerBlur: [0, 30],
+    calDayRadius: [0, 22],
+    glassRadius: [0, 40],
+    glassBlur: [0, 40],
+    glassGlow: [0, 100],
+    numberGlow: [0, 100],
 };
 
 export const THEME_COLORS: Record<WebsiteThemeColor, string> = {
@@ -250,6 +267,12 @@ export const DEFAULT_THEME: WebsiteTheme = {
     animMobileBar: 'on',
     headerOpacity: 85,
     headerBlur: 16,
+    calDayRadius: 10,
+    calBusy: 'hatch',
+    glassRadius: 24,
+    glassBlur: 22,
+    glassGlow: 60,
+    numberGlow: 50,
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -327,7 +350,12 @@ export function themeVariables(theme: WebsiteTheme): Record<string, string> {
     vars['--tp-h1-size'] = `${theme.h1}px`;
     vars['--tp-h2-ratio'] = String(theme.h2Ratio / 100);
     vars['--tp-footer-scale'] = String(theme.footerSize / 100);
-    Object.assign(vars, themeEffects(theme).variables, themeCards(theme));
+    Object.assign(
+        vars,
+        themeEffects(theme).variables,
+        themeCards(theme),
+        themeCalendar(theme),
+    );
 
     return vars;
 }
@@ -515,6 +543,28 @@ export function themeCards(theme: WebsiteTheme): Record<string, string> {
         // Sticky top bar: how much of the page colour covers it, and the blur behind it.
         '--tp-hdr-alpha': `${theme.headerOpacity}%`,
         '--tp-hdr-blur': `${theme.headerBlur}px`,
+    };
+}
+
+/** Booked-day fill for each calBusy choice; mirrors WebsiteTheme::CAL_BUSY_FILLS. */
+export const CAL_BUSY_FILLS: Record<string, string> = {
+    hatch: 'repeating-linear-gradient(135deg,rgba(255,93,108,0.22) 0 3px,rgba(255,93,108,0.06) 3px 8px)',
+    solid: 'rgba(255,93,108,0.2)',
+    outline: 'transparent',
+};
+
+/**
+ * Availability calendar and the glass booking block (calendar-glass.css).
+ * Mirrors WebsiteTheme::calendar() on the server.
+ */
+export function themeCalendar(theme: WebsiteTheme): Record<string, string> {
+    return {
+        '--tp-cal-day-radius': `${theme.calDayRadius}px`,
+        '--tp-cal-busy': CAL_BUSY_FILLS[theme.calBusy] ?? CAL_BUSY_FILLS.hatch,
+        '--tp-glass-radius': `${theme.glassRadius}px`,
+        '--tp-glass-blur': `${theme.glassBlur}px`,
+        '--tp-glass-glow': String(theme.glassGlow / 100),
+        '--tp-number-glow': String(theme.numberGlow / 100),
     };
 }
 
