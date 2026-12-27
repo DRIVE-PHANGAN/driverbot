@@ -39,7 +39,8 @@ import type {
 } from '@/lib/websiteTheme';
 
 type Preset = { id: number; name: string; theme: WebsiteTheme };
-type PreviewPage = 'home' | 'terms' | 'contact' | 'scooters' | 'cars' | 'guide';
+type PreviewPage =
+    'home' | 'terms' | 'contact' | 'scooters' | 'cars' | 'vehicle' | 'guide';
 
 const props = defineProps<{
     theme: WebsiteTheme;
@@ -93,6 +94,7 @@ const pageLabels: Record<PreviewPage, [string, string]> = {
     contact: ['Contact', 'Контакты'],
     scooters: ['Scooters', 'Скутеры'],
     cars: ['Cars', 'Авто'],
+    vehicle: ['Vehicle page', 'Страница транспорта'],
     guide: ['Island guide', 'Гид'],
 };
 const colorKeys = Object.keys(THEME_COLORS) as WebsiteThemeColor[];
@@ -1046,6 +1048,135 @@ const chip =
                         :min="RANGES.headerBlur[0]"
                         :max="RANGES.headerBlur[1]"
                         step="1"
+                    />
+                </div>
+            </fieldset>
+
+            <fieldset class="space-y-3" data-calendar-design>
+                <legend class="text-sm font-semibold">
+                    {{
+                        tr(
+                            'Calendar and booking block',
+                            'Календарь и блок бронирования',
+                        )
+                    }}
+                </legend>
+                <p class="text-xs text-muted-foreground">
+                    {{
+                        tr(
+                            'The availability calendar and the glass "Check price & availability" block on the vehicle page. Colours follow the accent colour above.',
+                            'Календарь занятости и стеклянный блок «Цена и наличие» на странице транспорта. Цвета берутся из акцентного цвета выше.',
+                        )
+                    }}
+                </p>
+                <div class="space-y-1">
+                    <Label for="website-calDayRadius"
+                        >{{
+                            tr(
+                                'Day corner rounding (0 = square)',
+                                'Скругление дней (0 — квадрат)',
+                            )
+                        }}: {{ form.theme.calDayRadius }}px</Label
+                    >
+                    <input
+                        id="website-calDayRadius"
+                        v-model.number="form.theme.calDayRadius"
+                        type="range"
+                        class="w-full accent-orange-500"
+                        :min="RANGES.calDayRadius[0]"
+                        :max="RANGES.calDayRadius[1]"
+                        step="1"
+                    />
+                </div>
+                <div class="space-y-1">
+                    <Label for="website-calBusy">{{
+                        tr('Booked days', 'Занятые дни')
+                    }}</Label>
+                    <select
+                        id="website-calBusy"
+                        v-model="form.theme.calBusy"
+                        class="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                    >
+                        <option value="hatch">
+                            {{
+                                tr(
+                                    'Red striped ribbon',
+                                    'Красная полосатая лента',
+                                )
+                            }}
+                        </option>
+                        <option value="solid">
+                            {{
+                                tr('Solid red ribbon', 'Сплошная красная лента')
+                            }}
+                        </option>
+                        <option value="outline">
+                            {{ tr('Outline only', 'Только контур') }}
+                        </option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <Label for="website-glassRadius"
+                        >{{ tr('Block corner rounding', 'Скругление блока') }}:
+                        {{ form.theme.glassRadius }}px</Label
+                    >
+                    <input
+                        id="website-glassRadius"
+                        v-model.number="form.theme.glassRadius"
+                        type="range"
+                        class="w-full accent-orange-500"
+                        :min="RANGES.glassRadius[0]"
+                        :max="RANGES.glassRadius[1]"
+                        step="1"
+                    />
+                </div>
+                <div class="space-y-1">
+                    <Label for="website-glassBlur"
+                        >{{ tr('Glass blur', 'Размытие стекла') }}:
+                        {{ form.theme.glassBlur }}px</Label
+                    >
+                    <input
+                        id="website-glassBlur"
+                        v-model.number="form.theme.glassBlur"
+                        type="range"
+                        class="w-full accent-orange-500"
+                        :min="RANGES.glassBlur[0]"
+                        :max="RANGES.glassBlur[1]"
+                        step="1"
+                    />
+                </div>
+                <div class="space-y-1">
+                    <Label for="website-glassGlow"
+                        >{{
+                            tr(
+                                'Orange edge and warm light',
+                                'Оранжевая кромка и тёплый свет',
+                            )
+                        }}: {{ form.theme.glassGlow }}%</Label
+                    >
+                    <input
+                        id="website-glassGlow"
+                        v-model.number="form.theme.glassGlow"
+                        type="range"
+                        class="w-full accent-orange-500"
+                        :min="RANGES.glassGlow[0]"
+                        :max="RANGES.glassGlow[1]"
+                        step="5"
+                    />
+                </div>
+                <div class="space-y-1">
+                    <Label for="website-numberGlow"
+                        >{{ tr('Glowing numbers', 'Свечение цифр') }}:
+                        {{ form.theme.numberGlow }}%</Label
+                    >
+                    <input
+                        id="website-numberGlow"
+                        v-model.number="form.theme.numberGlow"
+                        type="range"
+                        class="w-full accent-orange-500"
+                        :min="RANGES.numberGlow[0]"
+                        :max="RANGES.numberGlow[1]"
+                        step="5"
                     />
                 </div>
             </fieldset>

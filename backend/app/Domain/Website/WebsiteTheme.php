@@ -59,6 +59,8 @@ class WebsiteTheme
         'animTilt' => ['off', 'on'],
         'animHero' => ['off', 'on'],
         'animMobileBar' => ['off', 'on'],
+        // Availability calendar: how booked days are drawn.
+        'calBusy' => ['hatch', 'solid', 'outline'],
     ];
 
     /** @var array<string, array{int, int}> whole-number settings => [min, max] */
@@ -71,6 +73,7 @@ class WebsiteTheme
         'cardBevel' => [0, 20], 'panelShadow' => [0, 150], 'h2Ratio' => [30, 100], 'footerSize' => [70, 200],
         'animRevealStrength' => [0, 100], 'animTiltStrength' => [0, 100], 'animHeroStrength' => [0, 100],
         'headerOpacity' => [0, 100], 'headerBlur' => [0, 30],
+        'calDayRadius' => [0, 22], 'glassRadius' => [0, 40], 'glassBlur' => [0, 40], 'glassGlow' => [0, 100], 'numberGlow' => [0, 100],
     ];
 
     public const DEFAULTS = [
@@ -90,6 +93,7 @@ class WebsiteTheme
         'animReveal' => 'on', 'animRevealStrength' => 50, 'animTilt' => 'on', 'animTiltStrength' => 50, 'animTiltColor' => '#FF8A00',
         'animHero' => 'on', 'animHeroStrength' => 50, 'animMobileBar' => 'on',
         'headerOpacity' => 85, 'headerBlur' => 16,
+        'calDayRadius' => 10, 'calBusy' => 'hatch', 'glassRadius' => 24, 'glassBlur' => 22, 'glassGlow' => 60, 'numberGlow' => 50,
     ];
 
     /** Built-in starting points shown in the admin panel. */
@@ -263,7 +267,7 @@ class WebsiteTheme
         $vars[] = '--tp-h1-size:'.$theme['h1'].'px';
         $vars[] = '--tp-h2-ratio:'.((int) $theme['h2Ratio'] / 100);
         $vars[] = '--tp-footer-scale:'.((int) $theme['footerSize'] / 100);
-        foreach ([...self::effects($theme)['variables'], ...self::cards($theme)] as $name => $value) {
+        foreach ([...self::effects($theme)['variables'], ...self::cards($theme), ...self::calendar($theme)] as $name => $value) {
             $vars[] = "$name:$value";
         }
         $mobile = (int) round((int) $theme['h1'] * 0.7);
@@ -422,6 +426,34 @@ class WebsiteTheme
             // Sticky top bar: how much of the page colour covers it, and the blur behind it.
             '--tp-hdr-alpha' => (int) $theme['headerOpacity'].'%',
             '--tp-hdr-blur' => (int) $theme['headerBlur'].'px',
+        ];
+    }
+
+    /** @var array<string, string> booked-day fill for each calBusy choice (fixed strings, safe to print) */
+    public const CAL_BUSY_FILLS = [
+        'hatch' => 'repeating-linear-gradient(135deg,rgba(255,93,108,0.22) 0 3px,rgba(255,93,108,0.06) 3px 8px)',
+        'solid' => 'rgba(255,93,108,0.2)',
+        'outline' => 'transparent',
+    ];
+
+    /**
+     * Availability calendar and the glass booking block (resources/css/calendar-glass.css).
+     * resources/js/lib/websiteTheme.ts mirrors this.
+     *
+     * @param  array<string, string|int>  $theme
+     * @return array<string, string>
+     */
+    public static function calendar(array $theme): array
+    {
+        $theme = self::normalize($theme);
+
+        return [
+            '--tp-cal-day-radius' => (int) $theme['calDayRadius'].'px',
+            '--tp-cal-busy' => self::CAL_BUSY_FILLS[(string) $theme['calBusy']],
+            '--tp-glass-radius' => (int) $theme['glassRadius'].'px',
+            '--tp-glass-blur' => (int) $theme['glassBlur'].'px',
+            '--tp-glass-glow' => (string) ((int) $theme['glassGlow'] / 100),
+            '--tp-number-glow' => (string) ((int) $theme['numberGlow'] / 100),
         ];
     }
 

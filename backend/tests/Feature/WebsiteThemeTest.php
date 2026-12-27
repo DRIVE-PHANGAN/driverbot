@@ -205,6 +205,23 @@ class WebsiteThemeTest extends TestCase
         $this->assertSame(WebsiteTheme::cards(WebsiteTheme::DEFAULTS), WebsiteTheme::cards($old));
     }
 
+    public function test_calendar_and_glass_settings_follow_the_theme(): void
+    {
+        $this->get('/en')->assertOk()->assertSee('--tp-cal-day-radius:10px;--tp-cal-busy:repeating-linear-gradient(135deg,rgba(255,93,108,0.22) 0 3px,rgba(255,93,108,0.06) 3px 8px);--tp-glass-radius:24px;--tp-glass-blur:22px;--tp-glass-glow:0.6;--tp-number-glow:0.5', false);
+
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...WebsiteTheme::DEFAULTS,
+            'calDayRadius' => 0, 'calBusy' => 'solid', 'glassRadius' => 40, 'glassBlur' => 0, 'glassGlow' => 100, 'numberGlow' => 0], 'revision' => 0])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->get('/en')->assertOk()->assertSee('--tp-cal-day-radius:0px;--tp-cal-busy:rgba(255,93,108,0.2);--tp-glass-radius:40px;--tp-glass-blur:0px;--tp-glass-glow:1;--tp-number-glow:0', false);
+
+        $this->actingAs($this->owner)->patch(route('website-design.update'), ['theme' => [...WebsiteTheme::DEFAULTS,
+            'calBusy' => 'url(x)', 'calDayRadius' => 23], 'revision' => 1])->assertSessionHasErrors(['theme.calBusy', 'theme.calDayRadius']);
+
+        // A theme saved before these settings existed gets the designed calendar.
+        $old = array_diff_key(WebsiteTheme::DEFAULTS, array_flip(['calDayRadius', 'calBusy', 'glassRadius', 'glassBlur', 'glassGlow', 'numberGlow']));
+        $this->assertSame(WebsiteTheme::calendar(WebsiteTheme::DEFAULTS), WebsiteTheme::calendar($old));
+    }
+
     public function test_stale_revision_and_bad_values_are_rejected(): void
     {
         $this->actingAs($this->owner);
