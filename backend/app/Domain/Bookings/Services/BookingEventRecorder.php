@@ -92,12 +92,19 @@ class BookingEventRecorder
             'request_id' => $requestId,
         ]);
 
-        $this->outbox->enqueueCustomer($booking, 'booking.dates_changed', "booking:{$booking->public_id}:dates:{$audit->id}", [
+        $payload = [
             'old_dates' => $oldValues,
             'new_dates' => $newValues,
             'final_total' => $snapshot instanceof BookingPriceSnapshot ? (int) $snapshot->final_total : null,
             'currency' => $snapshot instanceof BookingPriceSnapshot ? (string) $snapshot->currency : null,
-        ]);
+        ];
+        if ($actor->type === ActorType::Customer) {
+            // The customer changed it themselves and saw the result in the bot: tell the team.
+            $this->outbox->enqueueAdmins('booking.dates_changed_by_client', "booking:{$booking->public_id}:dates:{$audit->id}:admin",
+                ['booking_public_id' => (string) $booking->public_id, ...$payload]);
+        } else {
+            $this->outbox->enqueueCustomer($booking, 'booking.dates_changed', "booking:{$booking->public_id}:dates:{$audit->id}", $payload);
+        }
 
         if ($booking->bookingStatus() === BookingStatus::Approved) {
             $this->outbox->schedulePickupReminders($booking);
@@ -167,6 +174,28 @@ class BookingEventRecorder
             $this->outbox->schedulePickupReminders($first);
         }
         $this->calendarSync->recordDateChanges($first, $oldValues, $newValues, $requestId);
+    }
+
+    /**
+     * @param  array<string, mixed>  $oldValues
+     * @param  array<string, mixed>  $newValues
+     */
+    public function recordOptionsChangedByClient(Booking $booking, BookingActor $actor, array $oldValues, array $newValues, ?string $requestId = null): void
+    {
+        $audit = AuditLog::query()->create([
+            ...$this->auditActor($actor),
+            'subject_type' => Booking::class,
+            'subject_id' => (string) $booking->public_id,
+            'action' => 'booking.options_changed',
+            'old_values' => $oldValues,
+            'new_values' => $newValues,
+            'request_id' => $requestId,
+        ]);
+        $this->outbox->enqueueAdmins('booking.options_changed_by_client', "booking:{$booking->public_id}:options:{$audit->id}:admin", [
+            'booking_public_id' => (string) $booking->public_id,
+            'old_options' => $oldValues,
+        ]);
+        $this->calendarSync->recordBookingContactNameChange($booking, $requestId);
     }
 
     public function recordPriceChanged(Booking $booking, BookingPriceSnapshot $snapshot): void

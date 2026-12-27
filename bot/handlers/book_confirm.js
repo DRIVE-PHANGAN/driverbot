@@ -46,7 +46,10 @@ async function sendConfirmationReceipt(ctx, lang, rentals = []) {
     const daily = rentalDailyAverageLine(rental, lang);
     return daily ? `${rentalVehicleName(rental)}\n${daily}` : "";
   }).filter(Boolean);
-  return ctx.reply([t(lang, "booking_confirmed"), ...summaries].join("\n\n"), {
+  const delivery = rentals.some((rental) => rental.delivery_required)
+    ? [t(lang, "booking_delivery_not_included")]
+    : [];
+  return ctx.reply([t(lang, "booking_confirmed"), ...summaries, ...delivery].join("\n\n"), {
     reply_markup: {
       inline_keyboard: [[
         {text: t(lang, "btn_main_menu"), callback_data: "menu:main"},

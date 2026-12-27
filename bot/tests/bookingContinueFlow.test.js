@@ -123,7 +123,7 @@ for (const scenario of ["bike_first", "date_first"]) {
     if (scenario === "date_first") await click(ctx, "book:select_bike:9");
     assert.equal(lastScreen(ctx).screen, "booking_bike_summary");
     assert.equal(callbacks(ctx)[0], "book:add_rental");
-    assert.match(lastScreen(ctx).text, /use 12:00/);
+    assert.match(lastScreen(ctx).text, /In Options: pickup and return time \(now 12:00/);
     await click(ctx, "book:options");
     assert.match(lastScreen(ctx).text, /12:00 \(default\)/);
     assert(callbacks(ctx).includes("book:options:continue"));
@@ -165,21 +165,24 @@ for (const times of [
   });
 }
 
-test("default times can be changed in current and process options before final confirmation", async () => {
+test("one time sets pickup and return in current and process options before final confirmation", async () => {
   const ctx = context(selected());
   await click(ctx, "book:options");
-  await click(ctx, "book:options:time_start");
+  await click(ctx, "book:options:time");
   await click(ctx, "book:time:start:10:00");
   await click(ctx, "book:options:continue");
+  // The rental ends at the time it started: whole days only.
   assert.equal(cart.getCart(ctx)[0].start_time, "10:00");
-  assert.equal(cart.getCart(ctx)[0].end_time, "12:00");
+  assert.equal(cart.getCart(ctx)[0].end_time, "10:00");
   await click(ctx, "book:options:process");
+  // An old «end time» button from before the change opens the same single choice.
   await click(ctx, "book:options:time_end");
   await click(ctx, "book:time:end:14:00");
   const quoteCount = quoteCalls.length;
   await click(ctx, "book:options:continue");
   assert.equal(lastScreen(ctx).screen, "booking_confirmation");
   assert.equal(cart.getCart(ctx).length, 1);
+  assert.equal(cart.getCart(ctx)[0].start_time, "14:00");
   assert.equal(cart.getCart(ctx)[0].end_time, "14:00");
   assert.equal(quoteCalls.length, quoteCount);
   assert.equal(createCalls.length, 0);

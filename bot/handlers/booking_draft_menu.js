@@ -108,6 +108,9 @@ async function buildDraftMenuPayload(ctx, options = {}) {
     if (rentalOptions.comment) {
       text += `\n✏️ ${escapeHtml(preview(rentalOptions.comment, 120))}`;
     }
+    if (rentalOptions.delivery_required) {
+      text += `\n<b>${escapeHtml(t(lang, "booking_delivery_not_included"))}</b>`;
+    }
     text += "\n\n";
   }
 

@@ -101,6 +101,10 @@ module.exports = async (ctx) => {
     return handlePassportStep(ctx);
   }
 
+  if (step === "waiting_for_rent_edit_address") {
+    return require("./laravel_rent_edit").handleRentEditAddress(ctx);
+  }
+
   if (step === "waiting_for_delivery_address") {
     if (!ctx.message?.text?.trim()) return;
     const booking = ctx.session.booking || {};

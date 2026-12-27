@@ -146,3 +146,66 @@ test('contacts: WhatsApp with the booking typed, Telegram handle, office map; un
     });
     assert.deepEqual(unsafe.contacts, []);
 });
+
+test('a rental with a bike swap shows each bike with its own dates and one number', () => {
+    const swap = {
+        ...booking,
+        public_id: 'second-piece',
+        vehicle: { name: 'PCX Red → PCX Silver' },
+        swap_chain: {
+            bookings: [
+                {
+                    public_id: '01a2b560-0000-4000-8000-000000000001',
+                    vehicle_name: 'PCX 160cc, ABS, Red, 2023',
+                    starts_on: '2026-12-30',
+                    ends_on: '2027-01-05',
+                    pickup_time: '12:00',
+                    return_time: '12:00',
+                    removed: false,
+                },
+                {
+                    public_id: 'a5ad9dc3-0000-4000-8000-000000000002',
+                    vehicle_name: 'PCX 150cc, Silver, 2018',
+                    starts_on: '2027-01-05',
+                    ends_on: '2027-01-07',
+                    pickup_time: '12:00',
+                    return_time: '12:00',
+                    removed: false,
+                },
+                {
+                    public_id: 'cancelled',
+                    vehicle_name: 'Old',
+                    starts_on: '2027-01-01',
+                    ends_on: '2027-01-02',
+                    pickup_time: null,
+                    return_time: null,
+                    removed: true,
+                },
+            ],
+        },
+    };
+    const en = shareCardData(swap, 'en', null);
+    assert.equal(en.vehicle, '2 bikes · with a swap');
+    assert.equal(en.reference, '01a2b560-0000-4000-8000-000000000001');
+    assert.deepEqual(en.segments, [
+        {
+            vehicle: 'PCX 160cc, ABS, Red, 2023',
+            start: '30 Dec, 12:00',
+            end: '5 Jan, 12:00',
+        },
+        {
+            vehicle: 'PCX 150cc, Silver, 2018',
+            start: '5 Jan, 12:00',
+            end: '7 Jan, 12:00',
+        },
+    ]);
+    assert.match(
+        shareText(en),
+        /2\. PCX 150cc, Silver, 2018: 5 Jan, 12:00 → 7 Jan, 12:00/,
+    );
+    assert.equal(
+        shareCardData(swap, 'ru', null).vehicle,
+        '2 байка · со сменой',
+    );
+    assert.deepEqual(shareCardData(booking, 'en', null).segments, []);
+});

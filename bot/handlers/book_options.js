@@ -18,8 +18,8 @@ function getOptionsKeyboard(lang) {
         {text: t(lang, "booking_options_helmets_inc"), callback_data: "book:options:helmets:+"},
       ],
       [{text: t(lang, "booking_options_delivery_btn"), callback_data: "book:options:delivery"}],
-      [{text: t(lang, "booking_options_time_start"), callback_data: "book:options:time_start"}],
-      [{text: t(lang, "booking_options_time_end"), callback_data: "book:options:time_end"}],
+      // One time for pickup and return: the rental always ends at the time it started.
+      [{text: t(lang, "booking_options_time_both"), callback_data: "book:options:time"}],
       [{text: t(lang, "booking_continue_btn"), callback_data: "book:options:continue"}],
       [{text: t(lang, "booking_options_back"), callback_data: "book:options:back"}],
     ],
@@ -87,7 +87,8 @@ async function sendDeliveryOptions(ctx, langOverride, options = {}) {
       [{text: `${booking.deliveryRequired ? "" : "✓ "}${t(lang, "booking_options_pickup")}`, callback_data: "book:options:delivery:pickup"}],
       [{text: `${booking.deliveryRequired ? "✓ " : ""}${t(lang, "booking_options_delivery_required")}`, callback_data: "book:options:delivery:required"}],
       ...(booking.deliveryRequired || address ? [[{text: t(lang, address ? "booking_options_edit_address" : "booking_options_set_address"), callback_data: "book:options:address"}]] : []),
-      [{text: t(lang, "btn_back"), callback_data: "book:options:delivery:back"}],
+      // Saves nothing new: the choice is already stored, so the button says «Done», not «Back».
+      [{text: t(lang, "booking_options_done"), callback_data: "book:options:delivery:back"}],
     ]},
     returnContext: {optionsScope: ctx.session.optionsScope || null},
     navigationMode: options.navigationMode || "push",
@@ -255,7 +256,8 @@ module.exports = async (ctx) => {
     });
   }
 
-  if (action === "book:options:time_start") {
+  // «time_end» stays for buttons sent before the single-time change.
+  if (["book:options:time", "book:options:time_start", "book:options:time_end"].includes(action)) {
     if (!booking.startDate) {
       return ctx.answerCallbackQuery({
         text: t(lang, "booking_dates_not_selected"),
@@ -270,26 +272,6 @@ module.exports = async (ctx) => {
     return botScreenRenderer.renderText(ctx, {
       screen: "booking_start_time",
       text: t(lang, "booking_choose_start_time"),
-      replyMarkup: keyboard,
-      returnContext: {optionsScope: ctx.session.optionsScope || null},
-    });
-  }
-
-  if (action === "book:options:time_end") {
-    if (!booking.endDate) {
-      return ctx.answerCallbackQuery({
-        text: t(lang, "booking_dates_not_selected"),
-        show_alert: true,
-      });
-    }
-    booking.timeSource = "options";
-    const keyboard = getTimeKeyboard("end");
-    const backAction =
-      ctx.session.optionsScope === "process" ? "book:options:process" : "book:options";
-    keyboard.inline_keyboard.push([{text: t(lang, "btn_back"), callback_data: backAction}]);
-    return botScreenRenderer.renderText(ctx, {
-      screen: "booking_end_time",
-      text: t(lang, "booking_choose_end_time"),
       replyMarkup: keyboard,
       returnContext: {optionsScope: ctx.session.optionsScope || null},
     });

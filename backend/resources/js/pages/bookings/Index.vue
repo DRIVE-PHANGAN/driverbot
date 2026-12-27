@@ -640,6 +640,12 @@ function formError(errors: object, key: string): string | undefined {
                                         {{ booking.vehicle.name }}
                                     </p>
                                     <p
+                                        v-if="booking.swap"
+                                        class="mt-0.5 text-xs text-amber-700"
+                                    >
+                                        🔁 {{ t('Rental with a bike swap') }}
+                                    </p>
+                                    <p
                                         class="mt-0.5 text-xs text-muted-foreground capitalize"
                                     >
                                         {{ t(booking.vehicle.type) }}
@@ -869,7 +875,8 @@ function formError(errors: object, key: string): string | undefined {
                                     <p
                                         class="mt-0.5 truncate text-sm text-muted-foreground"
                                     >
-                                        {{ booking.vehicle.name }}
+                                        <span v-if="booking.swap">🔁 </span
+                                        >{{ booking.vehicle.name }}
                                     </p>
                                 </div>
                                 <BookingStatusBadge :status="booking.status" />

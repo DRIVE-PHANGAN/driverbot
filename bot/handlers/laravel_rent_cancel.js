@@ -4,9 +4,12 @@ const {cancelBooking, getBooking} = require("../services/laravelGateway");
 const {botScreenRenderer} = require("../services/botScreenRenderer");
 
 function managerMessage(lang, booking, error = null) {
-  const manager = error?.details?.manager_telegram
-    || booking?.cancellation?.manager_telegram;
+  const cancellation = error?.details?.manager_telegram ? error.details : booking?.cancellation;
+  const manager = cancellation?.manager_telegram;
   if (!manager) return t(lang, "rent_cancel_manager_contact_missing");
+  if (cancellation?.unavailable_reason === "less_than_cutoff") {
+    return t(lang, "rent_cancel_too_late", {manager, days: cancellation.cutoff_days ?? 17});
+  }
   return t(lang, "rent_cancel_manager_required", {manager});
 }
 
@@ -60,7 +63,7 @@ async function handleLaravelRentCancelWithDeps(ctx, dependencies = {}) {
     }
     return renderer.renderText(ctx, {
       screen: "rent_cancel_confirm",
-      text: t(lang, "rent_cancel_confirm", {id: booking.booking_public_id}),
+      text: t(lang, "rent_cancel_confirm", {id: booking.booking_public_id, days: booking.cancellation?.cutoff_days ?? 17}),
       replyMarkup: {
         inline_keyboard: [
           [{

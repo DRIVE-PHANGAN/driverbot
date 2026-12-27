@@ -187,11 +187,15 @@ async function finalizeBikeSelection(
   if (pricing.available === false && !pricing.provisionalTimes) {
     booking.totalPrice = null;
     booking.pricePerDay = null;
+    // Never open the card of a taken bike: offer other dates for it, or another bike for these dates.
     return renderer.renderText(ctx, {
       screen: "booking_bike_unavailable",
-      text: t(lang, "booking_range_conflict_bike"),
+      text: t(lang, "booking_bike_busy_choice", {name: preview(bike.name, 80)}),
       replyMarkup: {
-        inline_keyboard: [[{text: t(lang, "btn_back"), callback_data: "book:back_to_bikes"}]],
+        inline_keyboard: [
+          [{text: t(lang, "booking_other_dates_btn"), callback_data: "book:calendar_back_start"}],
+          [{text: t(lang, "booking_other_bike_btn"), callback_data: "book:back_to_bikes"}],
+        ],
       },
       returnContext: {
         scenario: booking.scenario,
@@ -235,8 +239,14 @@ async function showBikeSummary(ctx, bike, bookingOverride, options = {}) {
     desc: "",
   });
 
-  if (isLaravelMode() && booking.provisionalTimes) text += "\n\n" + t(lang, "booking_provisional_times");
-  if (isLaravelMode() && (!booking.startTime || !booking.endTime)) text += "\n\n" + t(lang, "booking_default_times");
+  // The card has no description: drop the empty lines left for it.
+  text = text.trimEnd();
+  // No «price is a preview» line: return is at the pickup time, so the price does not depend
+  // on the hour; «Continue» still re-checks price and availability with the chosen time.
+  // Always explain what «Options» are for, and the default time while none is chosen.
+  if (isLaravelMode()) {
+    text += "\n\n" + t(lang, !booking.startTime || !booking.endTime ? "booking_options_hint_default" : "booking_options_hint");
+  }
   const replyMarkup = {
     inline_keyboard: [
       [

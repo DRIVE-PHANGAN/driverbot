@@ -3,7 +3,7 @@
     $cancelId = 'cancel-'.$requestBooking['reference'];
 @endphp
 @if($cancellation['can_cancel'])
-    <p class="field-help">{{ $t('cancel_rule') }}</p>
+    <p class="field-help">{{ $t('cancel_rule', ['days' => $cancellation['cutoff_days']]) }}</p>
     <details class="customer-cancel-confirm" data-cancellation-confirm data-cancel-confirmation>
         <summary class="button button-outline" data-cancel-booking>{{ $t('cancel_booking') }}</summary>
         <div class="customer-cancel-panel" data-cancellation-panel>
@@ -19,7 +19,7 @@
         </div>
     </details>
 @elseif($cancellation['requires_manager'])
-    <p class="field-help">{{ $t($cancellation['unavailable_reason'] === 'pickup_time_missing' ? 'cancel_missing_time' : 'cancel_too_late') }}</p>
+    <p class="field-help">{{ $t($cancellation['unavailable_reason'] === 'pickup_time_missing' ? 'cancel_missing_time' : 'cancel_too_late', ['days' => $cancellation['cutoff_days']]) }}</p>
 @elseif($cancellation['unavailable_reason'] === 'request_expired')
     <p class="field-help">{{ $t('cancel_expired') }}</p>
 @endif
