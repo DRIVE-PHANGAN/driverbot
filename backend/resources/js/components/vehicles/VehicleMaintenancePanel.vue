@@ -23,13 +23,25 @@ import type {
     VehicleMaintenanceRecord,
 } from '@/types';
 
-const props = defineProps<{
-    vehicleId: number;
-    maintenance: VehicleMaintenance;
-}>();
+const props = withDefaults(
+    defineProps<{
+        vehicleId: number;
+        maintenance: VehicleMaintenance;
+        /** Plates, green book numbers, insurance and tax; operators only read them. */
+        documentsEditable?: boolean;
+    }>(),
+    { documentsEditable: true },
+);
 
 const { t } = useLocale();
 const { canDeleteRecords } = useAdminCapabilities();
+
+const registrationFields = [
+    { key: 'plate_number', label: 'Number plate (Latin)', mono: false },
+    { key: 'plate_number_th', label: 'Original plate (Thai)', mono: false },
+    { key: 'chassis_number', label: 'Chassis number', mono: true },
+    { key: 'engine_number', label: 'Engine number', mono: true },
+] as const;
 
 const kindLabels: Record<VehicleCoverageKind, string> = {
     insurance: 'Insurance',
@@ -248,7 +260,20 @@ function oneYear(): void {
             </p>
 
             <!-- Number plate -->
+            <dl
+                v-if="!documentsEditable"
+                class="mt-5 grid max-w-3xl gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]"
+                data-vehicle-registration-readonly
+            >
+                <template v-for="field in registrationFields" :key="field.key">
+                    <dt class="text-muted-foreground">{{ t(field.label) }}</dt>
+                    <dd :class="field.mono ? 'font-mono' : ''">
+                        {{ maintenance[field.key] || '—' }}
+                    </dd>
+                </template>
+            </dl>
             <form
+                v-else
                 class="mt-5 flex flex-wrap items-end gap-3"
                 data-vehicle-plate-form
                 @submit.prevent="savePlate"
@@ -282,7 +307,7 @@ function oneYear(): void {
                     <Input
                         v-model="plate.chassis_number"
                         maxlength="40"
-                        class="font-mono uppercase"
+                        class="font-mono uppercase placeholder:font-sans placeholder:normal-case"
                         :placeholder="t('From the green book')"
                         data-vehicle-chassis-input
                     />
@@ -292,7 +317,7 @@ function oneYear(): void {
                     <Input
                         v-model="plate.engine_number"
                         maxlength="40"
-                        class="font-mono uppercase"
+                        class="font-mono uppercase placeholder:font-sans placeholder:normal-case"
                         :placeholder="t('From the green book')"
                         data-vehicle-engine-input
                     />
@@ -328,6 +353,7 @@ function oneYear(): void {
                     </h3>
 
                     <form
+                        v-if="documentsEditable"
                         class="mt-3 grid gap-2 rounded-lg border p-3 sm:grid-cols-2"
                         data-vehicle-coverage-form
                         @submit.prevent="submitCoverage"
@@ -476,7 +502,10 @@ function oneYear(): void {
                                 class="shrink-0 font-medium tabular-nums"
                                 >{{ formatMoney(item.cost_thb) }}</span
                             >
-                            <div class="flex shrink-0 gap-0.5">
+                            <div
+                                v-if="documentsEditable"
+                                class="flex shrink-0 gap-0.5"
+                            >
                                 <Button
                                     type="button"
                                     variant="ghost"

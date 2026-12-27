@@ -80,8 +80,13 @@ watch(isMobile, (mobile) => {
         setOpenMobile(false);
     }
 });
-const { canManage, canReviewBookings, canViewTimeline, canViewFinance } =
-    useAdminCapabilities();
+const {
+    canManage,
+    canReviewBookings,
+    canViewTimeline,
+    canViewFinance,
+    canMaintainFleet,
+} = useAdminCapabilities();
 const visibleNavItems = computed<NavItem[]>(() => [
     ...mainNavItems.filter(
         (item) =>
@@ -89,6 +94,10 @@ const visibleNavItems = computed<NavItem[]>(() => [
             (canReviewBookings.value && item.href === '/bookings') ||
             (canViewTimeline.value && item.href === '/timeline'),
     ),
+    // Operators get the Fleet without the catalog: service log and mileage only.
+    ...(!canManage.value && canMaintainFleet.value
+        ? [{ title: 'Fleet', href: '/fleet-maintenance', icon: Bike }]
+        : []),
     // Private owner area: listed only for the account holding the finance right.
     ...(canViewFinance.value
         ? [{ title: 'Finance', href: '/finance', icon: Wallet }]

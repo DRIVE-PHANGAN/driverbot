@@ -59,6 +59,7 @@ class HandleInertiaRequests extends Middleware
                 'view_timeline' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'view_timeline'),
                 'view_finance' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'view_finance'),
                 'delete_records' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'delete_records'),
+                'maintain_fleet' => app(AdminCapabilityAuthorizer::class)->allows($actor?->id, 'maintain_fleet'),
             ],
             // The signed-in administrator's own colours, colour schemes and section order.
             'displayPreferences' => $actor === null ? [] : AdminDisplayPreference::query()

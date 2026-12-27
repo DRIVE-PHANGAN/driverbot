@@ -1732,6 +1732,10 @@ const russianMessages: Record<string, string> = {
     'Save plate': 'Сохранить номер',
     'All records (:count)': 'Все записи (:count)',
     'No documents yet': 'Документов пока нет',
+    'Open a vehicle to add a service record or an odometer reading.':
+        'Откройте байк, чтобы добавить запись об обслуживании или пробег.',
+    'Name, plate or chassis number': 'Название, номер или номер шасси',
+    'No vehicles found.': 'Байки не найдены.',
     'Chassis number': 'Номер шасси',
     'Engine number': 'Номер двигателя',
     'From the green book': 'Из зелёной книжки',

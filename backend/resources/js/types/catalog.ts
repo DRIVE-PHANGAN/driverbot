@@ -273,3 +273,18 @@ export type VehicleMileageReading = {
     odometer_km: number;
     note: string | null;
 };
+
+/** A vehicle in the operators' Fleet (fleet-maintenance pages): no catalog or price data. */
+export type FleetMaintenanceVehicle = {
+    id: number;
+    name: string;
+    inventory_code: string | null;
+    external_code: string;
+    year: number | null;
+    plate_number: string | null;
+    plate_number_th: string | null;
+    chassis_number: string | null;
+    engine_number: string | null;
+    is_active: boolean;
+    icon_url: string | null;
+};

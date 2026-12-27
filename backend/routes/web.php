@@ -32,6 +32,7 @@ use App\Http\Controllers\TimelineBookingController;
 use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\TimelineMaintenanceController;
 use App\Http\Controllers\Vehicles\CategoryController;
+use App\Http\Controllers\Vehicles\FleetMaintenanceController;
 use App\Http\Controllers\Vehicles\FleetOrderController;
 use App\Http\Controllers\Vehicles\RentalPolicyController;
 use App\Http\Controllers\Vehicles\VehicleController;
@@ -117,6 +118,9 @@ Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::c
     Route::delete('vehicles/{vehicle}/photos/{photo}', [VehiclePhotoController::class, 'destroy'])->name('vehicles.photos.destroy');
     Route::post('vehicles/{vehicle}/icon', [VehicleIconController::class, 'store'])->name('vehicles.icon.store');
     Route::delete('vehicles/{vehicle}/icon', [VehicleIconController::class, 'destroy'])->name('vehicles.icon.destroy');
+    // Operators' Fleet: service log and mileage without the catalog (capability maintain_fleet).
+    Route::get('fleet-maintenance', [FleetMaintenanceController::class, 'index'])->name('fleet-maintenance.index');
+    Route::get('fleet-maintenance/{vehicle}', [FleetMaintenanceController::class, 'show'])->name('fleet-maintenance.show');
     Route::put('vehicles/{vehicle}/plate', [VehicleMaintenanceController::class, 'updatePlate'])->name('vehicles.plate.update');
     Route::post('vehicles/{vehicle}/mileage', [VehicleMaintenanceController::class, 'storeMileage'])->name('vehicles.mileage.store');
     Route::put('vehicles/{vehicle}/mileage/{reading}', [VehicleMaintenanceController::class, 'updateMileage'])->name('vehicles.mileage.update');

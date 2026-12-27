@@ -267,16 +267,49 @@ class VehicleMaintenanceTest extends TestCase
         $this->assertNull($vehicle->fresh()?->plate_number_th);
     }
 
-    public function test_booking_reviewers_cannot_reach_maintenance_and_partners_cannot_delete(): void
+    public function test_operators_keep_the_service_log_but_not_documents_catalog_or_deleting(): void
     {
-        $vehicle = Vehicle::factory()->create();
+        $vehicle = Vehicle::factory()->create(['name' => 'Click Red']);
+        $archived = Vehicle::factory()->create(['name' => 'Old PCX', 'archived_at' => now()]);
         $coverage = VehicleCoverage::query()->create(['vehicle_id' => $vehicle->id, 'kind' => 'tax', 'valid_until' => '2027-04-01']);
         $reviewer = User::factory()->create(['role' => 'booking_reviewer']);
 
         $this->actingAs($reviewer);
+        // Their own Fleet: every vehicle in service, with documents and service state, read only.
+        $this->get('/fleet-maintenance')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('fleet-maintenance/Index')
+            ->has('vehicles', 1)
+            ->where('vehicles.0.name', 'Click Red')
+            ->missing('vehicles.0.pricing')
+            ->where('vehicles.0.maintenance.coverages.0.kind', 'tax'));
+        $this->get("/fleet-maintenance/{$vehicle->id}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('fleet-maintenance/Show')
+            ->where('vehicle.id', $vehicle->id)
+            ->has('maintenance.coverages', 1));
+        $this->assertNotNull($archived->id);
+
+        // Service records and mileage: add and correct.
+        $this->post("/vehicles/{$vehicle->id}/maintenance", ['entry_on' => '2027-01-01', 'item' => 'oil', 'amount_thb' => 350, 'odometer_km' => 9000])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $entry = FinanceEntry::query()->where('maintenance_item', 'oil')->firstOrFail();
+        $this->put("/vehicles/{$vehicle->id}/maintenance/{$entry->id}", ['entry_on' => '2027-01-02', 'item' => 'oil', 'amount_thb' => 380])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(380, (int) $entry->fresh()?->amount_thb);
+        $this->post("/vehicles/{$vehicle->id}/mileage", ['read_on' => '2027-01-03', 'odometer_km' => 9100])->assertRedirect();
+        $reading = VehicleMileageReading::query()->firstOrFail();
+        $this->put("/vehicles/{$vehicle->id}/mileage/{$reading->id}", ['read_on' => '2027-01-03', 'odometer_km' => 9150])->assertRedirect();
+        $this->assertSame(9150, (int) $reading->fresh()?->odometer_km);
+
+        // Not theirs: deleting, documents, the catalog and Finance.
+        $this->delete("/vehicles/{$vehicle->id}/maintenance/{$entry->id}")->assertForbidden();
+        $this->delete("/vehicles/{$vehicle->id}/mileage/{$reading->id}")->assertForbidden();
+        $this->assertNotNull($entry->fresh());
         $this->put("/vehicles/{$vehicle->id}/plate", ['plate_number' => 'X'])->assertForbidden();
-        $this->post("/vehicles/{$vehicle->id}/maintenance", ['entry_on' => '2027-01-01', 'item' => 'service', 'amount_thb' => 1])->assertForbidden();
         $this->post("/vehicles/{$vehicle->id}/coverages", ['kind' => 'tax', 'valid_until' => '2027-01-01'])->assertForbidden();
+        $this->put("/vehicles/{$vehicle->id}/coverages/{$coverage->id}", ['kind' => 'tax', 'valid_until' => '2027-01-01'])->assertForbidden();
+        $this->get('/vehicles')->assertForbidden();
+        $this->get("/vehicles/{$vehicle->id}/edit")->assertForbidden();
+        $this->get('/finance')->assertForbidden();
 
         $partner = User::factory()->create();
         $partner->forceFill(['can_delete_records' => false])->save();

@@ -25,6 +25,10 @@ class RequireAdminCapability
         if ($request->routeIs('timeline.index')) {
             $capability = 'view_timeline';
         }
+        // Operators keep the service log and mileage; documents, catalog and deleting stay behind 'manage'.
+        if ($request->routeIs('fleet-maintenance.*', 'vehicles.maintenance.store', 'vehicles.maintenance.update', 'vehicles.mileage.store', 'vehicles.mileage.update')) {
+            $capability = 'maintain_fleet';
+        }
         if ($request->routeIs('finance.*')) {
             $capability = 'view_finance';
         }
