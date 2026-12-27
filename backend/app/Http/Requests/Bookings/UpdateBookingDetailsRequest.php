@@ -19,6 +19,8 @@ class UpdateBookingDetailsRequest extends FormRequest
             'passport_held_as_deposit' => ['sometimes', 'required', 'boolean'],
             'incident_amount_thb' => ['sometimes', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:100000000'],
             'incident_reason' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'delivery_start_fee_thb' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000000'],
+            'delivery_finish_fee_thb' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000000'],
         ];
         foreach (['prepayment', 'deposit'] as $payment) {
             $rules["payments.{$payment}"] = ['required_with:payments', 'array:amount,currency,received'];
