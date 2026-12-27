@@ -90,7 +90,7 @@ class CustomerCancellationPolicy
 
     public static function cancellationDays(): int
     {
-        return max(0, (int) config('business.customer_cancellation_days', 17));
+        return max(0, (int) config('booking_rules.customer_cancellation_days', 17));
     }
 
     public function assertAllowed(Booking $booking, ?DateTimeInterface $at = null): void
