@@ -285,7 +285,9 @@ class VehicleMaintenanceTest extends TestCase
         $this->get("/fleet-maintenance/{$vehicle->id}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->component('fleet-maintenance/Show')
             ->where('vehicle.id', $vehicle->id)
-            ->has('maintenance.coverages', 1));
+            ->has('maintenance.coverages', 1)
+            ->where('maintenance.coverages.0.valid_until', '2027-04-01')
+            ->missing('maintenance.coverages.0.cost_thb'));
         $this->assertNotNull($archived->id);
 
         // Service records and mileage: add and correct.

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Vehicles;
 
+use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
 use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Domain\Vehicles\Services\VehicleMaintenanceService;
 use App\Http\Controllers\Controller;
@@ -48,11 +49,20 @@ class FleetMaintenanceController extends Controller
         ]);
     }
 
-    public function show(Vehicle $vehicle): Response
+    public function show(Request $request, Vehicle $vehicle, AdminCapabilityAuthorizer $authorizer): Response
     {
+        $detail = $this->maintenance->detail($vehicle);
+        // Operators see insurance and tax dates only; what they cost is the owner's (Finance).
+        if (! $authorizer->allows($request->user()?->id, 'manage')) {
+            $detail['coverages'] = array_map(
+                fn (array $coverage): array => array_diff_key($coverage, ['cost_thb' => true]),
+                $detail['coverages'],
+            );
+        }
+
         return Inertia::render('fleet-maintenance/Show', [
             'vehicle' => $this->vehicleValues($vehicle),
-            'maintenance' => $this->maintenance->detail($vehicle),
+            'maintenance' => $detail,
         ]);
     }
 

@@ -497,11 +497,7 @@ function oneYear(): void {
                                     {{ item.note }}
                                 </p>
                             </div>
-                            <span
-                                v-if="item.cost_thb"
-                                class="shrink-0 font-medium tabular-nums"
-                                >{{ formatMoney(item.cost_thb) }}</span
-                            >
+                            <!-- Insurance and tax prices are shown in Finance only; the list keeps the dates. -->
                             <div
                                 v-if="documentsEditable"
                                 class="flex shrink-0 gap-0.5"

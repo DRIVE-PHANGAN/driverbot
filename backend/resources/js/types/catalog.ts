@@ -227,7 +227,8 @@ export type VehicleCoverage = {
     policy_number: string | null;
     starts_on: string | null;
     valid_until: string;
-    cost_thb: number;
+    /** Left out for operators: insurance and tax prices belong to Finance. */
+    cost_thb?: number;
     note: string | null;
     in_finance: boolean;
     status: VehicleCoverageStatus;
