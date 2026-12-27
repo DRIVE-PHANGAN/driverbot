@@ -12,6 +12,7 @@ use App\Domain\Bookings\Exceptions\BookingException;
 use App\Domain\Bookings\Presenters\AdminBookingPresenter;
 use App\Domain\Bookings\Queries\AdminBookingQuery;
 use App\Domain\Bookings\Services\BookingService;
+use App\Domain\Bookings\Services\BookingSwapChain;
 use App\Domain\Customers\Services\ManualCustomerService;
 use App\Domain\Pricing\Exceptions\PricingException;
 use App\Domain\Vehicles\Enums\VehicleType;
@@ -48,12 +49,14 @@ class BookingController extends Controller
             'bookings' => $bookings,
             'filters' => $filters,
             'summary' => [
-                'pending' => Booking::query()->where('status', BookingStatus::Pending->value)->count(),
-                'approved' => Booking::query()->where('status', BookingStatus::Approved->value)->count(),
-                'active' => Booking::query()->where('status', BookingStatus::Active->value)->count(),
-                'completed' => Booking::query()->where('status', BookingStatus::Completed->value)->count(),
+                'pending' => $this->rentals(BookingStatus::Pending),
+                'approved' => $this->rentals(BookingStatus::Approved),
+                'active' => $this->rentals(BookingStatus::Active),
+                'completed' => $this->rentals(BookingStatus::Completed),
+                // A bike swap is not a pickup: only the first piece of a rental counts.
                 'pickups_today' => Booking::query()
                     ->whereIn('status', [BookingStatus::Approved->value, BookingStatus::Active->value])
+                    ->whereNull('swapped_from_booking_id')
                     ->whereDate('starts_on', $today)
                     ->count(),
             ],
@@ -72,6 +75,15 @@ class BookingController extends Controller
                     ]),
             ],
         ]);
+    }
+
+    /** Rentals in this status; a rental with a bike swap counts once. */
+    private function rentals(BookingStatus $status): int
+    {
+        $query = Booking::query()->where('status', $status->value);
+        app(BookingSwapChain::class)->onePerChain($query, fn ($previous) => $previous->where('status', $status->value));
+
+        return $query->count();
     }
 
     public function create(Request $request): Response

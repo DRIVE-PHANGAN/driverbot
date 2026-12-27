@@ -1308,6 +1308,12 @@ const russianMessages: Record<string, string> = {
     'Swap bike': 'Сменить байк',
     'Bike swapped from the chosen date.': 'Байк заменён с выбранной даты.',
     'Rental with a bike swap': 'Аренда со сменой байка',
+    'Copy picture (for Telegram)': 'Копировать картинку (для Telegram)',
+    'Picture copied: paste it in Telegram with Ctrl+V':
+        'Картинка скопирована: вставьте её в Telegram через Ctrl+V',
+    'Could not copy the picture. Save it instead.':
+        'Не удалось скопировать картинку. Сохраните её.',
+    'Open the card large': 'Открыть карточку крупно',
     'Total for the whole rental': 'Итого за всю аренду',
     'Choose the swap date and time.': 'Укажите дату и время замены.',
     'A bike can be swapped from a date only in a confirmed or active booking.':

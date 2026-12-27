@@ -496,6 +496,63 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
         '429': {$ref: '#/components/responses/RateLimited'}
+  /bookings/{booking}/dates:
+    post:
+      tags: [Bookings]
+      operationId: changeTelegramCustomerBookingDates
+      description: Moves the booking to new dates on the same vehicle, with one time for pickup and return. Allowed on the same terms as cancelling (changes.can_change_dates). With preview true nothing is saved and data.quote is returned.
+      parameters:
+        - $ref: '#/components/parameters/TelegramUserId'
+        - $ref: '#/components/parameters/BookingId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [starts_on, ends_on, time]
+              properties:
+                starts_on: {type: string, format: date}
+                ends_on: {type: string, format: date}
+                time: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+                preview: {type: boolean}
+      responses:
+        '200': {$ref: '#/components/responses/BookingSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /bookings/{booking}/options:
+    post:
+      tags: [Bookings]
+      operationId: updateTelegramCustomerBookingOptions
+      description: Changes helmets and delivery of a live booking (changes.can_change_options).
+      parameters:
+        - $ref: '#/components/parameters/TelegramUserId'
+        - $ref: '#/components/parameters/BookingId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [helmets_quantity, delivery_required]
+              properties:
+                helmets_quantity: {type: integer, minimum: 0, maximum: 4}
+                delivery_required: {type: boolean}
+                delivery_address: {type: [string, 'null'], maxLength: 2000}
+      responses:
+        '200': {$ref: '#/components/responses/BookingSuccess'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
   /bookings/{booking}/documents:
     post:
       tags: [Documents]
@@ -1010,6 +1067,16 @@ components:
             requires_manager: {type: boolean}
             manager_telegram: {type: [string, 'null']}
             reason: {type: [string, 'null'], maxLength: 2000}
+        changes:
+          type: object
+          description: What the customer may change themselves.
+          properties:
+            can_change_dates: {type: boolean}
+            can_change_options: {type: boolean}
+            cutoff_days: {type: integer}
+        swap:
+          type: [object, 'null']
+          description: Set when the rental has a bike swap; dates, vehicle name and price already cover the whole rental.
         pending_expires_at: {type: [string, 'null'], format: date-time}
         created_at: {type: [string, 'null'], format: date-time}
         updated_at: {type: [string, 'null'], format: date-time}

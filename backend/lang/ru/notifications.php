@@ -23,6 +23,8 @@ return [
         'google_calendar_sync_failed' => "<b>Ошибка синхронизации Google Calendar</b>\nБронирование: #:booking\nСобытие: :event_type\nОперация: :operation\nРевизия: :revision\nПопыток: :attempts",
         'pending_reminder' => "<b>Заявка :booking ожидает решения</b>\nКлиент: :customer\nТехника: :vehicle\nПериод: :period\nДней аренды: :days\nСумма: :price",
         'pending' => "<b>Новая заявка :booking</b>\nКлиент: :customer\nТелефон: :phone\nTelegram: :telegram\nТехника: :vehicle\nПериод: :period\nДней аренды: :days\nСумма: :price\nШлемы: :helmets\nДоставка: :delivery\nАдрес: :address\nКомментарий: :comment",
+        'dates_changed_by_client' => "<b>Клиент изменил даты брони :booking</b>\nКлиент: :customer\nТелефон: :phone\nTelegram: :telegram\nТехника: :vehicle\nБыло: :old_period\nСтало: :new_period\nНовая сумма: :price",
+        'options_changed_by_client' => "<b>Клиент изменил опции брони :booking</b>\nКлиент: :customer\nТелефон: :phone\nTelegram: :telegram\nТехника: :vehicle\nПериод: :period\nШлемы: :helmets\nДоставка: :delivery\nАдрес: :address",
         'cancelled_by_client' => "<b>Клиент отменил бронирование :booking</b>\nКлиент: :customer\nТелефон: :phone\nTelegram: :telegram\nТехника: :vehicle\nПериод: :period",
         'confirmed_by_client' => "<b>Клиент подтвердил бронирование :booking по ссылке</b>\nКлиент: :customer\nТелефон: :phone\nTelegram: :telegram\nТехника: :vehicle\nПериод: :period\nДней аренды: :days\nСумма: :price",
         'expired' => "<b>Срок заявки :booking истек</b>\nКлиент: :customer\nТелефон: :phone\nTelegram: :telegram\nТехника: :vehicle\nПериод: :period\nДней аренды: :days\nЗаявка не была подтверждена вовремя, техника освобождена.",
@@ -31,5 +33,7 @@ return [
         'open_admin' => 'Открыть в админке',
         'booking_details' => 'Детали бронирования',
         'create_booking' => 'Создать новую заявку',
+        'other_dates' => '📅 Другие даты',
+        'other_vehicle' => '🛵 Другой байк',
     ],
 ];

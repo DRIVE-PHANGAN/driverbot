@@ -97,6 +97,8 @@ export type BookingListItem = {
     deposit_note?: string | null;
     created_at: string | null;
     updated_at: string | null;
+    /** Set when the rental has a bike swap: the row already shows the whole rental. */
+    swap?: { bikes: number; pieces: number } | null;
 };
 
 export type PaginationLink = {
@@ -313,6 +315,7 @@ export type BookingSwapChain = {
         return_time: string | null;
         final_total: number | null;
         currency: string | null;
+        total_days: number | null;
         current: boolean;
         removed: boolean;
     }>;

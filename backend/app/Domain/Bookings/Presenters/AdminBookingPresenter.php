@@ -7,6 +7,7 @@ use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Services\BookingExtensionService;
 use App\Domain\Bookings\Services\BookingOfferLinkService;
 use App\Domain\Bookings\Services\BookingService;
+use App\Domain\Bookings\Services\BookingSwapChain;
 use App\Domain\Customers\Enums\ContactType;
 use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Domain\Vehicles\Services\VehiclePhotoService;
@@ -21,7 +22,6 @@ use App\Models\ServiceApiClient;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Arr;
 
 class AdminBookingPresenter
@@ -33,7 +33,7 @@ class AdminBookingPresenter
         return Arr::only($this->listItem($booking), [
             'public_id', 'status', 'source', 'historical_entry', 'historical_recorded_at',
             'customer', 'vehicle', 'starts_on', 'ends_on', 'pickup_time', 'return_time',
-            'total_days', 'client_comment', 'admin_note', 'created_at', 'updated_at',
+            'total_days', 'client_comment', 'admin_note', 'created_at', 'updated_at', 'swap',
         ]);
     }
 
@@ -67,8 +67,9 @@ class AdminBookingPresenter
     public function listItem(Booking $booking): array
     {
         $snapshot = $booking->latestPriceSnapshot;
+        $chain = app(BookingSwapChain::class)->summary($booking);
 
-        return [
+        return $this->mergeSwapChain([
             'public_id' => (string) $booking->public_id,
             'status' => $booking->bookingStatus()->value,
             'source' => (string) $booking->getRawOriginal('source'),
@@ -103,7 +104,35 @@ class AdminBookingPresenter
             'payments' => $booking->paymentsSummary(),
             'created_at' => $this->dateTime($booking->created_at),
             'updated_at' => $this->dateTime($booking->updated_at),
-        ];
+        ], $chain);
+    }
+
+    /**
+     * A rental with a bike swap is one row: whole dates, the bikes in order and one total.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  array<string, mixed>|null  $chain
+     * @return array<string, mixed>
+     */
+    private function mergeSwapChain(array $item, ?array $chain): array
+    {
+        if ($chain === null) {
+            return [...$item, 'swap' => null];
+        }
+        $item['vehicle']['name'] = implode(' → ', $chain['vehicle_names']);
+        $item['starts_on'] = $chain['starts_on'];
+        $item['ends_on'] = $chain['ends_on'];
+        $item['pickup_time'] = $chain['pickup_time'];
+        $item['return_time'] = $chain['return_time'];
+        $item['total_days'] = $chain['total_days'];
+        if ($chain['total'] !== null && is_array($item['price'] ?? null)) {
+            // The swap only re-split the agreed total between the bikes: show it as one price.
+            $item['price'] = [...$item['price'], 'final_total' => $chain['total']['final_total'],
+                'calculated_total' => (string) $chain['total']['final_total'], 'currency' => $chain['total']['currency'],
+                'pricing_source' => 'automatic', 'total_days' => $chain['total_days'], 'extension' => null];
+        }
+
+        return [...$item, 'swap' => ['bikes' => count($chain['vehicle_names']), 'pieces' => $chain['pieces']]];
     }
 
     /** @return list<string> */
@@ -363,27 +392,10 @@ class AdminBookingPresenter
      */
     private function swapChain(Booking $booking): ?array
     {
-        if ($booking->swapped_from_booking_id === null && ! Booking::query()->where('swapped_from_booking_id', $booking->id)->exists()) {
+        $pieces = app(BookingSwapChain::class)->pieces($booking);
+        if ($pieces->isEmpty()) {
             return null;
         }
-        $root = $booking;
-        for ($guard = 0; $root->swapped_from_booking_id !== null && $guard < 50; $guard++) {
-            $parent = Booking::query()->find($root->swapped_from_booking_id);
-            if (! $parent instanceof Booking) {
-                break;
-            }
-            $root = $parent;
-        }
-        $pieces = new EloquentCollection([$root]);
-        $frontier = [$root->id];
-        for ($guard = 0; $frontier !== [] && $guard < 50; $guard++) {
-            $children = Booking::query()->whereIn('swapped_from_booking_id', $frontier)->get();
-            $pieces = $pieces->concat($children);
-            $frontier = $children->pluck('id')->all();
-        }
-        $pieces = $pieces->unique('id');
-        $pieces->load(['vehicle', 'latestPriceSnapshot']);
-        $pieces = $pieces->sortBy(fn (Booking $piece): string => $this->date($piece, 'starts_on').' '.$piece->getRawOriginal('pickup_time'))->values();
         $removed = array_map(fn (BookingStatus $status): string => $status->value, BookingGroup::REMOVED_STATUSES);
         $live = $pieces->filter(fn (Booking $piece): bool => ! in_array($piece->getRawOriginal('status'), $removed, true));
         $currencies = $live->map(fn (Booking $piece): ?string => $piece->latestPriceSnapshot?->currency)->unique();
@@ -406,6 +418,7 @@ class AdminBookingPresenter
                 'return_time' => $this->time($piece, 'return_time'),
                 'final_total' => $piece->latestPriceSnapshot === null ? null : (int) $piece->latestPriceSnapshot->final_total,
                 'currency' => $piece->latestPriceSnapshot?->currency,
+                'total_days' => $piece->latestPriceSnapshot === null ? null : (int) $piece->latestPriceSnapshot->total_days,
                 'current' => (int) $piece->id === (int) $booking->id,
                 'removed' => in_array($piece->getRawOriginal('status'), $removed, true),
             ])->all(),

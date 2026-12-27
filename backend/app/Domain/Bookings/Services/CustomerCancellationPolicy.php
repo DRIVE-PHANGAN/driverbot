@@ -9,7 +9,7 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 
 /**
- * @phpstan-type Cancellation array{can_cancel: bool, requires_manager: bool, manager_telegram: string|null, support_url: string|null, unavailable_reason: string|null, cutoff_at: string|null, reason: string|null}
+ * @phpstan-type Cancellation array{can_cancel: bool, requires_manager: bool, manager_telegram: string|null, support_url: string|null, unavailable_reason: string|null, cutoff_at: string|null, cutoff_days: int, reason: string|null}
  */
 class CustomerCancellationPolicy
 {
@@ -34,10 +34,10 @@ class CustomerCancellationPolicy
             } else {
                 $startsOn = $booking->getAttribute('starts_on')->format('Y-m-d');
                 $start = CarbonImmutable::parse($startsOn.' '.$time, (string) config('business.timezone', 'Asia/Bangkok'));
-                $cutoff = $start->subHours(24);
+                $cutoff = $start->subDays(self::cancellationDays());
                 $canCancel = $now->lte($cutoff);
                 $requiresManager = ! $canCancel;
-                $unavailableReason = $canCancel ? null : 'less_than_24_hours';
+                $unavailableReason = $canCancel ? null : 'less_than_cutoff';
             }
         }
 
@@ -47,8 +47,50 @@ class CustomerCancellationPolicy
             ...$this->support(),
             'unavailable_reason' => $unavailableReason,
             'cutoff_at' => $cutoff?->toIso8601String(),
+            'cutoff_days' => self::cancellationDays(),
             'reason' => $booking->cancellation_reason,
         ];
+    }
+
+    /**
+     * What the customer may change themselves: dates (and the time) on the same terms as cancelling,
+     * options (helmets, delivery) at any time while the rental is live.
+     *
+     * @return array{can_change_dates: bool, can_change_options: bool, cutoff_days: int}
+     */
+    public function describeChanges(Booking $booking, ?DateTimeInterface $at = null): array
+    {
+        $status = $booking->bookingStatus();
+        $canChangeDates = in_array($status, [BookingStatus::Pending, BookingStatus::Approved], true)
+            && $this->describe($booking, $at)['can_cancel']
+            && app(BookingSwapChain::class)->pieces($booking)->isEmpty();
+
+        return [
+            'can_change_dates' => $canChangeDates,
+            'can_change_options' => in_array($status, [BookingStatus::Pending, BookingStatus::Approved, BookingStatus::Active], true),
+            'cutoff_days' => self::cancellationDays(),
+        ];
+    }
+
+    public function assertDatesChangeAllowed(Booking $booking, ?DateTimeInterface $at = null): void
+    {
+        if ($this->describeChanges($booking, $at)['can_change_dates']) {
+            return;
+        }
+        $policy = $this->describe($booking, $at);
+        if ($policy['unavailable_reason'] === 'request_expired') {
+            throw new BookingException('booking_request_expired', 'The request deadline has passed.', 409, $policy);
+        }
+        if (in_array($booking->bookingStatus(), [BookingStatus::Pending, BookingStatus::Approved], true)) {
+            throw new BookingException('client_change_requires_manager', 'Contact support to change the dates of this booking.', 409, $policy);
+        }
+
+        throw new BookingException('booking_dates_locked', 'Dates cannot be changed in the current booking status.', 409, $policy);
+    }
+
+    public static function cancellationDays(): int
+    {
+        return max(0, (int) config('business.customer_cancellation_days', 17));
     }
 
     public function assertAllowed(Booking $booking, ?DateTimeInterface $at = null): void

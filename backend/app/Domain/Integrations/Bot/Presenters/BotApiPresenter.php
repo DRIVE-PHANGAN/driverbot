@@ -2,6 +2,7 @@
 
 namespace App\Domain\Integrations\Bot\Presenters;
 
+use App\Domain\Bookings\Services\BookingSwapChain;
 use App\Domain\Bookings\Services\CustomerCancellationPolicy;
 use App\Domain\Bookings\Services\CustomerRentalPolicy;
 use App\Domain\Customers\Enums\ContactType;
@@ -118,7 +119,7 @@ class BotApiPresenter
             ? $booking->extensions()->where('result_price_snapshot_id', $snapshot->id)->with('baseSnapshot')->first() : null;
         $cancellation = $this->cancellation($booking);
 
-        return [
+        return $this->mergeSwapChain($booking, [
             'public_id' => (string) $booking->public_id,
             'status' => $booking->bookingStatus()->value,
             'vehicle' => $this->vehicle($booking->vehicle),
@@ -153,11 +154,46 @@ class BotApiPresenter
             'documents' => $booking->documents->map(fn (CustomerDocument $document): array => $this->document($document))->values()->all(),
             'can_cancel' => $cancellation['can_cancel'],
             'cancellation' => $cancellation,
+            'changes' => app(CustomerCancellationPolicy::class)->describeChanges($booking),
             'pending_expires_at' => $this->dateTime($booking->getAttribute('pending_expires_at')),
             'payments' => $booking->paymentsSummary(),
             'created_at' => $this->dateTime($booking->created_at),
             'updated_at' => $this->dateTime($booking->updated_at),
-        ];
+        ]);
+    }
+
+    /**
+     * A rental with a bike swap is one booking for the customer: whole dates, the bikes in
+     * order and one total; the bikes and their dates are listed in swap.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    private function mergeSwapChain(Booking $booking, array $item): array
+    {
+        $chain = app(BookingSwapChain::class)->summary($booking);
+        if ($chain === null) {
+            return [...$item, 'swap' => null];
+        }
+        $item['vehicle']['name'] = implode(' → ', $chain['vehicle_names']);
+        $item['starts_on'] = $chain['starts_on'];
+        $item['ends_on'] = $chain['ends_on'];
+        $item['pickup_time'] = $chain['pickup_time'];
+        $item['return_time'] = $chain['return_time'];
+        if ($chain['total'] !== null && is_array($item['price'] ?? null)) {
+            $item['price'] = [...$item['price'], 'total_days' => $chain['total_days'],
+                'calculated_total' => (string) $chain['total']['final_total'],
+                'final_total' => $chain['total']['final_total'], 'currency' => $chain['total']['currency'], 'extension' => null];
+        }
+        $pieces = app(BookingSwapChain::class)->live(app(BookingSwapChain::class)->pieces($booking));
+
+        return [...$item, 'swap' => ['parts' => $pieces->map(fn (Booking $piece): array => [
+            'vehicle_name' => (string) $piece->vehicle?->name,
+            'starts_on' => $this->date($piece->getAttribute('starts_on')),
+            'ends_on' => $this->date($piece->getAttribute('ends_on')),
+            'pickup_time' => $this->time($piece->getRawOriginal('pickup_time')),
+            'return_time' => $this->time($piece->getRawOriginal('return_time')),
+        ])->values()->all()]];
     }
 
     /** @return array<string, mixed> */

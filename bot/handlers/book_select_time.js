@@ -276,6 +276,13 @@ module.exports = async (ctx) => {
 
   const isOptions = booking.timeSource === "options";
 
+  if (isOptions) {
+    // Pickup and return share one time, so the rental length stays whole days.
+    booking.startTime = time;
+    if (booking.endDate) booking.endTime = time;
+    return handleStartTimeOptional(ctx, booking, lang);
+  }
+
   if (kind === "start") {
     booking.startTime = time;
     return isOptions

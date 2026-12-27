@@ -35,6 +35,10 @@ function inferDetailsOrigin(ctx, rental) {
 }
 
 function buildDetailsPayload(rental, lang, {origin = "current", page = 0} = {}) {
+  // A rental with a bike swap is one booking: list which bike is ridden when.
+  const swapParts = Array.isArray(rental.swap?.parts) && rental.swap.parts.length > 1 ? rental.swap.parts : [];
+  const swapDay = (date, time) => `${date.slice(8, 10)}.${date.slice(5, 7)}${time ? " " + time : ""}`;
+  const swapText = swapParts.length ? [escapeHtml(t(lang, "rent_details_swap_title")), ...swapParts.map((part) => escapeHtml(`• ${preview(part.vehicle_name, 36)}: ${swapDay(part.starts_on, part.pickup_time)} → ${swapDay(part.ends_on, part.return_time)}`))].join("\n") : "";
   const period = displayPeriod(rental);
   const days = rentalDays(rental);
   const created = createdLabel(rental);
@@ -47,7 +51,9 @@ function buildDetailsPayload(rental, lang, {origin = "current", page = 0} = {}) 
       category: localizedCategory(rental, lang),
     }),
     tHtml(lang, "rent_details_dates", period),
-    days === null ? "" : tHtml(lang, "rent_details_days", {days}),
+    swapText,
+    // The daily-average line already says how many days; don't repeat it.
+    days === null || rentalDailyAverageLine(rental, lang) ? "" : tHtml(lang, "rent_details_days", {days}),
     tHtml(lang, "rent_details_price", {
       price: rental.total_price ?? t(lang, "booking_price_tbd"),
     }),
@@ -99,6 +105,12 @@ function buildDetailsPayload(rental, lang, {origin = "current", page = 0} = {}) 
   }
 
   const inlineKeyboard = [];
+  if (rental.changes?.can_change_dates || rental.changes?.can_change_options) {
+    inlineKeyboard.push([{
+      text: t(lang, "rent_action_change"),
+      callback_data: `rent:edit:${rental.booking_public_id}`,
+    }]);
+  }
   if (rental.can_cancel) {
     inlineKeyboard.push([{
       text: t(lang, "rent_action_cancel"),

@@ -30,7 +30,21 @@ export type ShareCardBooking = {
         delivery_required: boolean;
         delivery_address: string | null;
     };
+    /** A rental with a bike swap: each bike with its own dates. */
+    swap_chain?: {
+        bookings: Array<{
+            public_id: string;
+            vehicle_name: string;
+            starts_on: string;
+            ends_on: string;
+            pickup_time: string | null;
+            return_time: string | null;
+            removed: boolean;
+        }>;
+    } | null;
 };
+
+export type ShareCardSegment = { vehicle: string; start: string; end: string };
 
 export type ShareCardRow = { label: string; value: string };
 
@@ -57,6 +71,8 @@ export type ShareCardData = {
     total: string | null;
     perDay: string | null;
     rows: ShareCardRow[];
+    /** Two or more when the rental has a bike swap; empty otherwise. */
+    segments: ShareCardSegment[];
     qrUrl: string | null;
     qrCaption: string;
     contacts: ShareCardContact[];
@@ -84,6 +100,8 @@ const TEXT = {
         mapsValue: 'Ban Tai · Google Maps',
         shareIntro: 'Your booking with Drive Phangan',
         greeting: 'Hi! My booking',
+        bike: ['bike', 'bikes', 'bikes'],
+        withSwap: 'with a swap',
     },
     ru: {
         badge: 'Бронь',
@@ -104,6 +122,8 @@ const TEXT = {
         mapsValue: 'Бан Тай · Google Maps',
         shareIntro: 'Ваша бронь в Drive Phangan',
         greeting: 'Здравствуйте! Моя бронь',
+        bike: ['байк', 'байка', 'байков'],
+        withSwap: 'со сменой',
     },
 } as const;
 
@@ -313,10 +333,25 @@ export function shareCardData(
         rows.push({ label: text.note, value: booking.deposit_note.trim() });
     }
 
+    const pieces = (booking.swap_chain?.bookings ?? []).filter(
+        (piece) => !piece.removed,
+    );
+    const segments: ShareCardSegment[] =
+        pieces.length > 1
+            ? pieces.map((piece) => ({
+                  vehicle: piece.vehicle_name,
+                  start: shareDate(piece.starts_on, piece.pickup_time, locale),
+                  end: shareDate(piece.ends_on, piece.return_time, locale),
+              }))
+            : [];
+
     return {
         locale,
-        reference: booking.public_id,
-        vehicle: booking.vehicle.name,
+        // One rental, one number: the first bike's booking.
+        reference: segments.length ? pieces[0].public_id : booking.public_id,
+        vehicle: segments.length
+            ? `${segments.length} ${plural(segments.length, text.bike, locale)} · ${text.withSwap}`
+            : booking.vehicle.name,
         customer: booking.customer.name,
         start: shareDate(booking.starts_on, booking.pickup_time, locale),
         end: shareDate(booking.ends_on, booking.return_time, locale),
@@ -327,6 +362,7 @@ export function shareCardData(
                 ? null
                 : `${shareMoney(totalValue / days, currency)}${text.perDay}`,
         rows,
+        segments,
         qrUrl: whatsappLink(whatsappUrl, booking.public_id, locale),
         qrCaption: text.qr,
         contacts,
@@ -347,6 +383,10 @@ export function shareText(data: ShareCardData): string {
     return [
         `${text.shareIntro}: ${data.vehicle}`,
         `${data.start} → ${data.end} (${data.days})${data.total ? ` · ${data.total}` : ''}`,
+        ...data.segments.map(
+            (segment, index) =>
+                `${index + 1}. ${segment.vehicle}: ${segment.start} → ${segment.end}`,
+        ),
         '',
         ...data.contacts.map((contact) => `${contact.label}: ${contact.url}`),
     ].join('\n');
@@ -816,6 +856,40 @@ export function drawShareCard(
     ctx.fillText(data.days, WIDTH / 2, y + 33);
     ctx.textAlign = 'left';
     y += datesH + 12;
+
+    // Bike swap: which bike from when to when.
+    if (data.segments.length) {
+        const segmentH = 40;
+        const blockH = 8 + data.segments.length * segmentH + 4;
+        glass(ctx, PAD, y, INNER, blockH, 16);
+        data.segments.forEach((segment, index) => {
+            const sy = y + 8 + index * segmentH;
+
+            if (index > 0) {
+                ctx.fillStyle = 'rgba(255,255,255,0.08)';
+                ctx.fillRect(PAD + 14, sy, INNER - 28, 1);
+            }
+
+            ctx.font = `800 12.5px ${FONT}`;
+            ctx.fillStyle = ORANGE_HI;
+            ctx.fillText(`${index + 1}`, PAD + 14, sy + 17);
+            ctx.font = `700 13px ${FONT}`;
+            ctx.fillStyle = TEXT_MAIN;
+            ctx.fillText(
+                fitText(ctx, segment.vehicle, INNER - 50),
+                PAD + 32,
+                sy + 17,
+            );
+            ctx.font = `500 12px ${FONT}`;
+            ctx.fillStyle = TEXT_SOFT;
+            ctx.fillText(
+                fitText(ctx, `${segment.start} → ${segment.end}`, INNER - 50),
+                PAD + 32,
+                sy + 33,
+            );
+        });
+        y += blockH + 12;
+    }
 
     // Extra details (deposit, prepayment, helmets, delivery, note).
     if (data.rows.length) {

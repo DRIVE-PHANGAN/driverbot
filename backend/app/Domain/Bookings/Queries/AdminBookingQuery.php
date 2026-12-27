@@ -3,8 +3,10 @@
 namespace App\Domain\Bookings\Queries;
 
 use App\Domain\Bookings\Enums\BookingStatus;
+use App\Domain\Bookings\Services\BookingSwapChain;
 use App\Models\Booking;
 use App\Models\Vehicle;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\LazyCollection;
@@ -72,8 +74,12 @@ class AdminBookingQuery
      * @param  Builder<Booking>  $query
      * @param  array<string, mixed>  $filters
      */
-    private function applyFilters(Builder $query, array $filters): void
+    private function applyFilters(Builder $query, array $filters, bool $onePerChain = true): void
     {
+        if ($onePerChain) {
+            // A rental with a bike swap is one row, not one row per bike.
+            app(BookingSwapChain::class)->onePerChain($query, fn (Builder $previous) => $this->applyFilters($previous, $filters, false));
+        }
         $search = trim((string) ($filters['search'] ?? ''));
 
         if ($search !== '') {
@@ -100,7 +106,13 @@ class AdminBookingQuery
             $scope = (string) ($filters['scope'] ?? 'active');
 
             if ($scope === 'active') {
-                $query->whereIn('status', [BookingStatus::Pending->value, BookingStatus::Approved->value, BookingStatus::Active->value]);
+                $query->where(fn (Builder $active) => $active
+                    ->whereIn('status', [BookingStatus::Pending->value, BookingStatus::Approved->value, BookingStatus::Active->value])
+                    // A request closed because the bike was confirmed for someone else stays in sight
+                    // next to the others until its dates pass, so the team knows it was there.
+                    ->orWhere(fn (Builder $closed) => $closed
+                        ->where('status', BookingStatus::CancelledUnavailable->value)
+                        ->whereDate('ends_on', '>=', CarbonImmutable::now((string) config('business.timezone', 'Asia/Bangkok'))->toDateString())));
             } elseif ($scope === 'archive') {
                 $query->whereIn('status', [
                     BookingStatus::Completed->value,

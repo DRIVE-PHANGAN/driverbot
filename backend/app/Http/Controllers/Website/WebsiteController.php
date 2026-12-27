@@ -6,6 +6,7 @@ use App\Domain\Availability\Services\BookingAvailabilityService;
 use App\Domain\Bookings\Data\BookingActor;
 use App\Domain\Bookings\Exceptions\BookingException;
 use App\Domain\Bookings\Services\BookingService;
+use App\Domain\Bookings\Services\BookingSwapChain;
 use App\Domain\Bookings\Services\CustomerCancellationPolicy;
 use App\Domain\Bookings\Services\CustomerRentalPolicy;
 use App\Domain\CustomerAuth\Exceptions\CustomerAuthException;
@@ -273,6 +274,17 @@ class WebsiteController extends Controller
         if ($booking['can_claim']) {
             $booking['claim_url'] = '/'.$locale.'/account/claim/'.$model->public_id;
         }
+        // A rental with a bike swap is one booking for the customer: whole dates, bikes in order, one total.
+        $chain = app(BookingSwapChain::class)->summary($model);
+        if ($chain !== null) {
+            $booking = [...$booking, 'starts_on' => $chain['starts_on'], 'ends_on' => $chain['ends_on'],
+                'pickup_time' => $chain['pickup_time'], 'return_time' => $chain['return_time'],
+                'vehicle_name' => implode(' → ', $chain['vehicle_names'])];
+            if ($chain['total'] !== null && $booking['price'] !== null) {
+                $booking['price'] = ['final_total' => $chain['total']['final_total'], 'currency' => $chain['total']['currency'],
+                    'total_days' => $chain['total_days'], 'daily_average' => number_format($chain['total']['final_total'] / max(1, $chain['total_days']), 2, '.', '')];
+            }
+        }
 
         return $this->page($request, 'status', compact('booking'));
     }
@@ -300,7 +312,7 @@ class WebsiteController extends Controller
                 default => 'cancel_unavailable',
             };
 
-            return redirect()->route('website.status', compact('locale', 'reference'), 303)->withErrors(['cancellation' => __('website.'.$key, [], $locale)]);
+            return redirect()->route('website.status', compact('locale', 'reference'), 303)->withErrors(['cancellation' => __('website.'.$key, ['days' => CustomerCancellationPolicy::cancellationDays()], $locale)]);
         }
         if ($request->expectsJson()) {
             return response()->json(['data' => ['reference' => $booking->public_id, 'status' => $booking->bookingStatus()->value,

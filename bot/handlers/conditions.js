@@ -6,6 +6,9 @@ const {markTermsAccepted, restoreTermsAcceptance} = require("../services/session
 const gateway = require("../services/laravelGateway");
 const {botScreenRenderer} = require("../services/botScreenRenderer");
 const {loadBotTextConfiguration, renderBotText} = require("../services/botTexts");
+const {escapeHtml} = require("../utils/html");
+
+const TELEGRAM_TEXT_LIMIT = 4096;
 
 const TERMS_ORIGINS = new Set(["main_menu", "booking_confirmation"]);
 const VERSIONED_ACCEPT_ACTION = /^conditions:accept:([a-f0-9]{24})$/;
@@ -80,9 +83,14 @@ async function sendConditions(ctx, langOverride, options = {}) {
       && ctx.session.acceptedTermsVersion === version
     : await hasAcceptedTerms(ctx, api);
 
+  // On «Подтвердить» the terms come with one line saying why, so the customer
+  // reads and accepts on a single screen (asked once per terms version).
+  const intro = origin === "booking_confirmation" && !accepted
+    ? `<b>${escapeHtml(t(lang, "conditions_accept_required"))}</b>\n\n`
+    : "";
   const result = await (options.renderer || botScreenRenderer).renderText(ctx, {
     screen: "conditions",
-    text,
+    text: intro && (intro + text).length <= TELEGRAM_TEXT_LIMIT ? intro + text : text,
     parseMode: "HTML",
     replyMarkup: conditionsKeyboard(lang, accepted, canAccept, version),
     returnContext: {termsOrigin: origin},
@@ -115,6 +123,10 @@ async function returnFromConditions(ctx, options = {}) {
   );
   if (ctx.session) ctx.session.termsOrigin = null;
 
+  if (origin === "booking_confirmation" && options.submit) {
+    // Accepted from the booking: send the request right away, no second «Подтвердить».
+    return require("./book_confirm")(ctx);
+  }
   if (origin === "booking_confirmation") {
     return require("./book_draft").showBookingDraft(ctx, {
       renderer: options.renderer,
@@ -171,7 +183,7 @@ async function handleConditionsActionWithDeps(ctx, dependencies = {}) {
       return sendConditions(ctx, lang, {renderer, gateway: api, origin});
     }
   }
-  return returnFromConditions(ctx, {origin, renderer});
+  return returnFromConditions(ctx, {origin, renderer, submit: !accepted});
 }
 
 async function handleConditionsAction(ctx) {
