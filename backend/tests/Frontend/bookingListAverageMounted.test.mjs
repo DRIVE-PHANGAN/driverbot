@@ -180,6 +180,8 @@ function props(price, days) {
         filters: {
             search: '',
             scope: 'active',
+            event: '',
+            delivery: '',
             status: '',
             source: '',
             vehicle_id: null,
@@ -191,7 +193,16 @@ function props(price, days) {
             direction: 'desc',
             per_page: 25,
         },
-        summary: { pending: 0, approved: 0, active: 1, pickups_today: 0 },
+        eventDays: {},
+        scopeCounts: {},
+        today: '2026-12-15',
+        summary: {
+            pending: 0,
+            approved: 0,
+            active: 1,
+            pickups_today: 0,
+            returns_today: 0,
+        },
         options: { statuses: [], sources: [], vehicle_types: [], vehicles: [] },
     };
 }

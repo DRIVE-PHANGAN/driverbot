@@ -177,7 +177,9 @@ class CompletedBookingTimelineTest extends TestCase
         $completed = $this->booking(BookingStatus::Completed);
         $active = $this->booking(BookingStatus::Active, ['starts_on' => '2026-11-20', 'ends_on' => '2026-11-25']);
         $this->actingAs($this->admin)->get(route('dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('summary.completed', 1)->where('summary.active', 1)->has('bookings', 1)->where('bookings.0.public_id', $active->public_id));
+            ->where('summary.completed', 1)->where('summary.active', 1)
+            ->where('agenda', fn ($agenda) => collect($agenda)->pluck('public_id')->doesntContain($completed->public_id)));
+        $this->assertSame(BookingStatus::Active, $active->fresh()->bookingStatus());
         foreach ([$this->admin, User::factory()->create(['role' => 'booking_reviewer'])] as $user) {
             $this->actingAs($user)->get(route('bookings.index', ['scope' => 'archive', 'status' => 'completed', 'search' => $completed->public_id]))
                 ->assertOk()->assertInertia(fn (Assert $page) => $page->where('summary.completed', 1)->where('summary.active', 1)

@@ -99,3 +99,35 @@ export function formatDateTime(
 export function shortBookingId(value: string): string {
     return value.replaceAll('-', '').slice(-12).toUpperCase();
 }
+
+/** Whole days from `today` to `date` (both Y-m-d); negative for past days. */
+export function daysFromToday(date: string, today: string): number {
+    const from = Date.parse(`${today}T00:00:00Z`);
+    const to = Date.parse(`${date}T00:00:00Z`);
+
+    return Math.round((to - from) / 86_400_000);
+}
+
+/** Weekday and date, e.g. "Mon, 28 Dec". */
+export function formatWeekdayDate(value: string): string {
+    return new Intl.DateTimeFormat(
+        getActiveLocale() === 'ru' ? 'ru-RU' : 'en-GB',
+        { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' },
+    ).format(new Date(`${value}T00:00:00Z`));
+}
+
+/**
+ * English key for a day relative to today ("Today", "Tomorrow", "Yesterday"), or null for other days.
+ * Translate the result with t().
+ */
+export function relativeDayKey(date: string, today: string): string | null {
+    const days = daysFromToday(date, today);
+
+    return days === 0
+        ? 'Today'
+        : days === 1
+          ? 'Tomorrow'
+          : days === -1
+            ? 'Yesterday'
+            : null;
+}
