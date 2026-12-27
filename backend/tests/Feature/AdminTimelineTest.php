@@ -103,7 +103,7 @@ class AdminTimelineTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_timeline_requires_authentication_and_defaults_to_two_business_months(): void
+    public function test_timeline_requires_authentication_and_defaults_to_ninety_days_from_a_week_before_today(): void
     {
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-07-21 14:00:00', 'Asia/Bangkok'));
 
@@ -114,13 +114,13 @@ class AdminTimelineTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('timeline/Index')
-                ->where('filters.starts_on', '2026-07-01')
-                ->where('filters.ends_on', '2026-08-31')
+                ->where('filters.starts_on', '2026-07-14')
+                ->where('filters.ends_on', '2026-10-11')
                 ->where('timeline.range.today', '2026-07-21')
-                ->where('timeline.range.days', 62)
-                ->where('timeline.dates.0.date', '2026-07-01')
-                ->where('timeline.dates.30.date', '2026-07-31')
-                ->where('timeline.dates.61.date', '2026-08-31')
+                ->where('timeline.range.days', 90)
+                ->where('timeline.dates.0.date', '2026-07-14')
+                ->where('timeline.dates.7.date', '2026-07-21')
+                ->where('timeline.dates.89.date', '2026-10-11')
                 ->where('timeline.rows.0.id', $this->longNameVehicle->id)
                 ->where('timeline.rows.0.name', $this->longNameVehicle->name)
                 ->where('timeline.stats.vehicles', 4)

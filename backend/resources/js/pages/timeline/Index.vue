@@ -27,6 +27,8 @@ import {
 import AdminDateInput from '@/components/AdminDateInput.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import TimelineBookingSheet from '@/components/timeline/TimelineBookingSheet.vue';
+import TimelineBookingMenu from '@/components/timeline/TimelineBookingMenu.vue';
+import TimelineBookingPeek from '@/components/timeline/TimelineBookingPeek.vue';
 import TimelineMaintenanceDialog from '@/components/timeline/TimelineMaintenanceDialog.vue';
 import TimelineVehicleName from '@/components/timeline/TimelineVehicleName.vue';
 import TimelineVehicleInfo from '@/components/timeline/TimelineVehicleInfo.vue';
@@ -38,6 +40,7 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
+import { useAdminStyle } from '@/composables/useAdminStyle';
 import { getActiveLocale, useLocale } from '@/composables/useLocale';
 import { lockBodyScroll } from '@/lib/bodyScrollLock';
 import { formatDateTime } from '@/lib/bookings';
@@ -74,6 +77,7 @@ import {
     timelineVehicleModels,
     timelineVisibleStats,
     occupancyLanes,
+    timelineHistoryColor,
     timelineMonthBands,
     vehicleNameLines,
     vehicleNameParts,
@@ -84,10 +88,11 @@ import {
     shiftTimelineRange,
     timelineQuickRangeDays,
     timelineRangeFromToday,
-    timelineTwoMonthRange,
 } from '@/lib/timelinePeriod';
 import type { TimelineQuickRangeDays } from '@/lib/timelinePeriod';
 import type {
+    BookingWindowAction,
+    TimelineBookingMenuPick,
     TimelineData,
     TimelineBookingSelection,
     TimelineFilters,
@@ -102,7 +107,18 @@ const props = defineProps<{
     filters: TimelineFilters;
     options: TimelineOptions;
     status_colors?: TimelineStatusColors;
+    theme_status_colors?: Partial<Record<string, TimelineStatusColors>>;
 }>();
+
+// Status colours of the admin design style in use: Classic uses its own
+// palette (overrides of the CSS defaults), each dark style a full palette.
+const { adminStyle } = useAdminStyle();
+const statusColors = computed<TimelineStatusColors | undefined>(() =>
+    adminStyle.value === 'classic'
+        ? props.status_colors
+        : (props.theme_status_colors?.[adminStyle.value] ??
+          props.status_colors),
+);
 
 defineOptions({
     layout: {
@@ -157,6 +173,18 @@ const localizedDates = computed(() =>
     })),
 );
 const monthBands = computed(() => timelineMonthBands(localizedDates.value));
+// Mondays (after the first day) start a week: a thin line through the grid.
+const weekStarts = computed(
+    () =>
+        new Set(
+            props.timeline.dates.flatMap((date, index) =>
+                index > 0 &&
+                new Date(`${date.date}T00:00:00Z`).getUTCDay() === 1
+                    ? [index]
+                    : [],
+            ),
+        ),
+);
 const timelineHead = ref<HTMLElement | null>(null);
 const timelineBody = ref<HTMLElement | null>(null);
 let visibleDay = 0;
@@ -210,7 +238,63 @@ function syncHorizontal(event: Event, target: HTMLElement | null): void {
         target.scrollLeft = source.scrollLeft;
     }
 }
-const hoverDateIndex = ref<number | null>(null);
+// Hover highlight of a day column, its date head and its month. Kept out of
+// Vue state on purpose: a reactive index re-rendered every cell of the grid
+// (vehicles x days) on each pointer move, which made the timeline lag.
+let hoveredColumn: number | null = null;
+let hoveredMonth: string | null = null;
+
+function setHoveredMonth(month: string | null): void {
+    if (month === hoveredMonth) {
+        return;
+    }
+
+    hoveredMonth = month;
+    timelineContainer.value
+        ?.querySelectorAll<HTMLElement>('[data-month-band]')
+        .forEach((band) =>
+            band.classList.toggle(
+                'timeline-month-hover',
+                month !== null && band.dataset.monthBand === month,
+            ),
+        );
+}
+
+function setHoveredColumn(index: number | null): void {
+    if (index === hoveredColumn) {
+        return;
+    }
+
+    const root = timelineContainer.value;
+
+    if (root && hoveredColumn !== null) {
+        root.querySelectorAll(`[data-day-index="${hoveredColumn}"]`).forEach(
+            (element) =>
+                element.classList.remove(
+                    'timeline-day-column-hover',
+                    'timeline-date-hover',
+                ),
+        );
+    }
+
+    if (root && index !== null) {
+        root.querySelectorAll(`[data-day-index="${index}"]`).forEach(
+            (element) =>
+                element.classList.add(
+                    element.classList.contains('timeline-date-head')
+                        ? 'timeline-date-hover'
+                        : 'timeline-day-column-hover',
+                ),
+        );
+    }
+
+    hoveredColumn = index;
+    setHoveredMonth(
+        index === null
+            ? null
+            : (props.timeline.dates[index]?.date.slice(0, 7) ?? null),
+    );
+}
 const loading = ref(false);
 const isFullscreen = ref(false);
 const timelineContainer = ref<HTMLElement | null>(null);
@@ -260,7 +344,7 @@ watch(vehicleModelOptions, (options) => {
 });
 watch([vehicleNameSearch, vehicleModelFilter], () => {
     clearTimelineSelection();
-    hoverDateIndex.value = null;
+    setHoveredColumn(null);
 });
 let releaseBodyScroll: (() => void) | undefined;
 
@@ -651,16 +735,20 @@ function handleDateClick(
 const rangeLabel = computed(() =>
     formatRange(props.timeline.range.starts_on, props.timeline.range.ends_on),
 );
-const activeQuickRangeDays = computed(() => {
-    if (filterState.starts_on !== props.timeline.range.today) {
-        return null;
-    }
+const activeQuickRangeDays = computed(
+    () =>
+        timelineQuickRangeDays.find((days) => {
+            const range = timelineRangeFromToday(
+                props.timeline.range.today,
+                days,
+            );
 
-    const start = parseIsoDate(filterState.starts_on);
-    const end = parseIsoDate(filterState.ends_on);
-
-    return start && end ? inclusiveDays(start, end) : null;
-});
+            return (
+                range?.startsOn === filterState.starts_on &&
+                range.endsOn === filterState.ends_on
+            );
+        }) ?? null,
+);
 const filteredCategories = computed(() =>
     props.options.categories.filter(
         (category) =>
@@ -714,8 +802,98 @@ const selectionPreview = computed(() => {
     };
 });
 
+// Where the timeline was scrolled, so coming back from a booking lands on
+// the same days and vehicles. Only for the same period and filters, and only
+// for a while: an old position would be a surprise.
+const positionKey = 'timeline-position';
+type TimelinePosition = {
+    href: string;
+    left: number;
+    top: number;
+    page: number;
+    window: number;
+    savedAt: number;
+};
+
+function timelineScrollParent(): HTMLElement | null {
+    return timelineContainer.value?.closest('main') ?? null;
+}
+
+function rememberTimelinePosition(): void {
+    const body = timelineBody.value;
+
+    if (!body) {
+        return;
+    }
+
+    const position: TimelinePosition = {
+        href: appliedTimelineHref.value,
+        left: body.scrollLeft,
+        top: body.scrollTop,
+        page: timelineScrollParent()?.scrollTop ?? 0,
+        window: window.scrollY,
+        savedAt: Date.now(),
+    };
+
+    try {
+        sessionStorage.setItem(positionKey, JSON.stringify(position));
+    } catch {
+        // Private mode or full storage: just start at the default position.
+    }
+}
+
+function restoreTimelinePosition(): void {
+    let position: TimelinePosition | null = null;
+
+    try {
+        position = JSON.parse(
+            sessionStorage.getItem(positionKey) ?? 'null',
+        ) as TimelinePosition | null;
+    } catch {
+        return;
+    }
+
+    if (
+        !position ||
+        position.href !== appliedTimelineHref.value ||
+        Date.now() - position.savedAt > 30 * 60_000
+    ) {
+        return;
+    }
+
+    const saved = position;
+    const apply = (): void => {
+        const body = timelineBody.value;
+
+        if (!body) {
+            return;
+        }
+
+        body.scrollLeft = saved.left;
+        body.scrollTop = saved.top;
+
+        if (timelineHead.value) {
+            timelineHead.value.scrollLeft = saved.left;
+        }
+
+        const parent = timelineScrollParent();
+
+        if (parent) {
+            parent.scrollTop = saved.page;
+        }
+
+        window.scrollTo(0, saved.window);
+    };
+
+    // Inertia resets scroll positions after a visit: apply again after it.
+    requestAnimationFrame(apply);
+    window.setTimeout(apply, 120);
+    window.setTimeout(apply, 400);
+}
+
 onMounted(() => {
     document.addEventListener('keydown', onTimelineKeydown);
+    restoreTimelinePosition();
 
     if (window.matchMedia('(max-width: 640px)').matches) {
         zoom.value = 0.7;
@@ -745,6 +923,7 @@ watch([viewportWidth, isFullscreen], () => {
     pinchOwned = false;
 });
 onBeforeUnmount(() => {
+    rememberTimelinePosition();
     document.removeEventListener('keydown', onTimelineKeydown);
     releaseBodyScroll?.();
     resizeObserver?.disconnect();
@@ -895,7 +1074,8 @@ function shiftPeriod(direction: -1 | 1): void {
 }
 
 function goToToday(): void {
-    const range = timelineTwoMonthRange(props.timeline.range.today);
+    // Same window as the default timeline: 90 days from a week before today.
+    const range = timelineRangeFromToday(props.timeline.range.today, 90);
 
     if (!range) {
         return;
@@ -992,7 +1172,7 @@ function selectTimelineDate(
 }
 
 function previewTimelineDate(row: TimelineVehicle, index: number): void {
-    hoverDateIndex.value = index;
+    setHoveredColumn(index);
     const selection = rangeSelection.value;
 
     if (selection?.vehicleId === row.id && index >= selection.startIndex) {
@@ -1001,7 +1181,7 @@ function previewTimelineDate(row: TimelineVehicle, index: number): void {
 }
 
 function clearHoveredCell(vehicleId: number): void {
-    hoverDateIndex.value = null;
+    setHoveredColumn(null);
 
     if (hoveredCell.value?.vehicleId === vehicleId) {
         hoveredCell.value = null;
@@ -1159,6 +1339,173 @@ function cellSelectionLabel(
         : label;
 }
 
+// Booking dates shown inside a bar ("18 Dec – 18 Mar"), when it is wide
+// enough to keep the name readable.
+const barDateFormat = computed(
+    () =>
+        new Intl.DateTimeFormat(
+            getActiveLocale() === 'ru' ? 'ru-RU' : 'en-GB',
+            {
+                day: 'numeric',
+                month: 'short',
+                timeZone: 'UTC',
+            },
+        ),
+);
+
+function occupancyDates(occupancy: TimelineOccupancy): string {
+    if (occupancy.span_days * dayWidth.value < 150) {
+        return '';
+    }
+
+    const start = parseIsoDate(occupancy.starts_on);
+    const end = parseIsoDate(occupancy.ends_on);
+
+    return start && end
+        ? `${barDateFormat.value.format(start)} – ${barDateFormat.value.format(end)}`
+        : '';
+}
+
+// A plain click on a booking bar opens the booking over the timeline;
+// Ctrl / Cmd / Shift / middle click keep the browser's own link behaviour.
+const peekOpen = ref(false);
+const peekBookingId = ref<string | null>(null);
+const peekMode = ref<'view' | 'edit'>('view');
+const peekAction = ref<BookingWindowAction | null>(null);
+const peekActionKey = ref(0);
+
+// Right mouse button, or a long press on a phone / iPad, opens quick actions.
+const menuOpen = ref(false);
+const menuBookingId = ref<string | null>(null);
+const menuPoint = ref({ x: 0, y: 0 });
+const LONG_PRESS_MS = 500;
+let longPressTimer: number | undefined;
+let longPressStart: { x: number; y: number } | null = null;
+// A long press ends with a click on the bar: that click must not open the window too.
+let swallowNextClick = false;
+
+function openBookingMenu(
+    event: { clientX: number; clientY: number },
+    occupancy: TimelineOccupancy,
+): void {
+    if (!occupancy.booking_public_id) {
+        return;
+    }
+
+    menuBookingId.value = occupancy.booking_public_id;
+    menuPoint.value = { x: event.clientX, y: event.clientY };
+    menuOpen.value = true;
+}
+
+function onBookingContextMenu(
+    event: MouseEvent,
+    occupancy: TimelineOccupancy,
+): void {
+    if (!occupancy.booking_public_id) {
+        return;
+    }
+
+    event.preventDefault();
+    cancelLongPress();
+    openBookingMenu(event, occupancy);
+}
+
+function startLongPress(
+    event: PointerEvent,
+    occupancy: TimelineOccupancy,
+): void {
+    // A new touch starts fresh, also when iOS sent no click after the last long press.
+    swallowNextClick = false;
+
+    if (event.pointerType === 'mouse' || !occupancy.booking_public_id) {
+        return;
+    }
+
+    cancelLongPress();
+    longPressStart = { x: event.clientX, y: event.clientY };
+    const point = { clientX: event.clientX, clientY: event.clientY };
+    longPressTimer = window.setTimeout(() => {
+        longPressTimer = undefined;
+        swallowNextClick = true;
+        navigator.vibrate?.(10);
+        openBookingMenu(point, occupancy);
+    }, LONG_PRESS_MS);
+}
+
+function moveLongPress(event: PointerEvent): void {
+    if (
+        longPressStart &&
+        Math.hypot(
+            event.clientX - longPressStart.x,
+            event.clientY - longPressStart.y,
+        ) > 10
+    ) {
+        cancelLongPress();
+    }
+}
+
+function cancelLongPress(): void {
+    window.clearTimeout(longPressTimer);
+    longPressTimer = undefined;
+    longPressStart = null;
+}
+
+function onBookingMenuPick(pick: TimelineBookingMenuPick): void {
+    const publicId = menuBookingId.value;
+
+    if (!publicId) {
+        return;
+    }
+
+    if (pick.kind === 'page') {
+        router.visit(bookingHref(publicId));
+
+        return;
+    }
+
+    peekBookingId.value = publicId;
+    peekMode.value = pick.kind === 'edit' ? 'edit' : 'view';
+    peekAction.value = pick.kind === 'edit' ? pick.action : null;
+    peekActionKey.value++;
+    peekOpen.value = true;
+}
+
+watch(peekOpen, (open) => {
+    if (!open) {
+        peekMode.value = 'view';
+        peekAction.value = null;
+    }
+});
+
+function openBookingPeek(
+    event: MouseEvent,
+    occupancy: TimelineOccupancy,
+): void {
+    if (swallowNextClick) {
+        swallowNextClick = false;
+        event.preventDefault();
+
+        return;
+    }
+
+    if (
+        !occupancy.booking_public_id ||
+        event.button !== 0 ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey
+    ) {
+        return;
+    }
+
+    event.preventDefault();
+    peekBookingId.value = occupancy.booking_public_id;
+    peekMode.value = 'view';
+    peekAction.value = null;
+    peekOpen.value = true;
+}
+
 function bookingHref(publicId: string): string {
     const params = new URLSearchParams({
         return_to: appliedTimelineHref.value,
@@ -1183,8 +1530,19 @@ function occupancyStyle(
         occupancy.lane,
     );
 
+    const statusColor = statusColors.value?.[occupancy.status];
+    // Dark design styles tint each finished booking with a hue of its own.
+    const barColor =
+        statusColor &&
+        adminStyle.value !== 'classic' &&
+        occupancy.status === 'completed'
+            ? timelineHistoryColor(statusColor, occupancy.id)
+            : statusColor;
+
     return {
-        ...timelineColorStyle(props.status_colors?.[occupancy.status]),
+        ...timelineColorStyle(barColor),
+        // Glow colour of the bar in the dark admin design styles.
+        '--admin-glow': barColor ?? '',
         top: `${layout.top}px`,
         height: `${layout.height}px`,
         left: `${geometry.left}px`,
@@ -1344,480 +1702,523 @@ function formatRange(startsOn: string, endsOn: string): string {
         "
         :data-fullscreen="isFullscreen ? 'true' : undefined"
     >
-        <header
-            v-if="!isFullscreen"
-            class="flex flex-col gap-4 border-b px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"
-        >
-            <div class="min-w-0">
-                <p class="text-sm text-muted-foreground">
-                    {{ t('Fleet availability') }}
-                </p>
-                <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h1 class="text-2xl font-semibold">
-                        {{ t('Timeline') }}
-                    </h1>
-                    <span class="text-sm text-muted-foreground tabular-nums">{{
-                        rangeLabel
-                    }}</span>
-                </div>
-            </div>
-            <div class="flex items-center gap-2 self-end sm:self-auto">
-                <Button v-if="canManage" variant="outline" as-child>
-                    <Link
-                        href="/settings/timeline-colors"
-                        data-timeline-colors-link
-                    >
-                        <Palette />{{ t('Timeline colors') }}
-                    </Link>
-                </Button>
-                <Button as-child>
-                    <Link :href="newBookingHref"
-                        ><Plus />{{ t('New booking') }}</Link
-                    >
-                </Button>
-                <Tooltip v-if="timeline.rows.length === 0">
-                    <TooltipTrigger as-child>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            data-timeline-fullscreen-toggle
-                            aria-keyshortcuts="Escape"
-                            :aria-label="
-                                t(
-                                    isFullscreen
-                                        ? 'Collapse calendar'
-                                        : 'Expand calendar',
-                                )
-                            "
-                            :aria-pressed="isFullscreen"
-                            :title="
-                                t(
-                                    isFullscreen
-                                        ? 'Collapse calendar'
-                                        : 'Expand calendar',
-                                )
-                            "
-                            @click="toggleFullscreen"
+        <!-- Top menu: title, schedule settings and filters. It uses the panel
+             font, like other admin pages; only the grid uses the timeline font. -->
+        <div v-if="!isFullscreen" class="timeline-toolbar">
+            <header
+                v-if="!isFullscreen"
+                class="flex flex-col gap-4 border-b px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"
+            >
+                <div class="min-w-0">
+                    <p class="text-sm text-muted-foreground">
+                        {{ t('Fleet availability') }}
+                    </p>
+                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <h1 class="text-2xl font-semibold">
+                            {{ t('Timeline') }}
+                        </h1>
+                        <span
+                            class="text-sm text-muted-foreground tabular-nums"
+                            >{{ rangeLabel }}</span
                         >
-                            <Expand />
-                        </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 self-end sm:self-auto">
+                    <Button v-if="canManage" variant="outline" as-child>
+                        <Link
+                            href="/settings/appearance#timeline-colors"
+                            data-timeline-colors-link
+                        >
+                            <Palette />{{ t('Timeline colors') }}
+                        </Link>
+                    </Button>
+                    <Button as-child>
+                        <Link :href="newBookingHref"
+                            ><Plus />{{ t('New booking') }}</Link
+                        >
+                    </Button>
+                    <Tooltip v-if="timeline.rows.length === 0">
+                        <TooltipTrigger as-child>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                data-timeline-fullscreen-toggle
+                                aria-keyshortcuts="Escape"
+                                :aria-label="
+                                    t(
+                                        isFullscreen
+                                            ? 'Collapse calendar'
+                                            : 'Expand calendar',
+                                    )
+                                "
+                                :aria-pressed="isFullscreen"
+                                :title="
+                                    t(
+                                        isFullscreen
+                                            ? 'Collapse calendar'
+                                            : 'Expand calendar',
+                                    )
+                                "
+                                @click="toggleFullscreen"
+                            >
+                                <Expand />
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            {{
+                                t(
+                                    isFullscreen
+                                        ? 'Collapse calendar'
+                                        : 'Expand calendar',
+                                )
+                            }}
+                        </TooltipContent>
+                    </Tooltip>
+                </div>
+            </header>
+
+            <section
+                v-if="!isFullscreen"
+                class="border-b px-4 py-4 sm:px-6 lg:px-8"
+            >
+                <div class="mb-3 flex items-center justify-between gap-3">
+                    <h2 class="text-sm font-semibold">
+                        {{ t('Schedule settings') }}
+                    </h2>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        :aria-expanded="display.filtersOpen"
+                        aria-controls="timeline-filter-panel"
+                        @click="display.filtersOpen = !display.filtersOpen"
+                    >
                         {{
                             t(
-                                isFullscreen
-                                    ? 'Collapse calendar'
-                                    : 'Expand calendar',
+                                display.filtersOpen
+                                    ? 'Collapse filters'
+                                    : 'Expand filters',
                             )
                         }}
-                    </TooltipContent>
-                </Tooltip>
-            </div>
-        </header>
+                        <ChevronDown
+                            class="transition-transform duration-[350ms] motion-reduce:transition-none"
+                            :class="display.filtersOpen ? 'rotate-180' : ''"
+                        />
+                    </Button>
+                </div>
+                <div
+                    class="timeline-collapse"
+                    :class="{ 'is-collapsed': !display.filtersOpen }"
+                    :inert="!display.filtersOpen"
+                >
+                    <div
+                        id="timeline-filter-panel"
+                        class="min-h-0 overflow-hidden"
+                    >
+                        <div
+                            class="flex flex-col gap-3 xl:flex-row xl:items-end"
+                        >
+                            <div class="flex items-center gap-1">
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    :title="t('Previous period')"
+                                    :disabled="loading"
+                                    @click="shiftPeriod(-1)"
+                                >
+                                    <ChevronLeft />
+                                    <span class="sr-only">{{
+                                        t('Previous period')
+                                    }}</span>
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    :disabled="loading"
+                                    @click="goToToday"
+                                >
+                                    <CalendarDays />{{ t('Today') }}
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    :title="t('Next period')"
+                                    :disabled="loading"
+                                    @click="shiftPeriod(1)"
+                                >
+                                    <ChevronRight />
+                                    <span class="sr-only">{{
+                                        t('Next period')
+                                    }}</span>
+                                </Button>
+                            </div>
 
-        <section
-            v-if="!isFullscreen"
-            class="border-b px-4 py-4 sm:px-6 lg:px-8"
-        >
-            <div class="mb-3 flex items-center justify-between gap-3">
-                <h2 class="text-sm font-semibold">
-                    {{ t('Schedule settings') }}
-                </h2>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    :aria-expanded="display.filtersOpen"
-                    aria-controls="timeline-filter-panel"
-                    @click="display.filtersOpen = !display.filtersOpen"
+                            <div
+                                class="flex flex-wrap items-center gap-1.5"
+                                role="group"
+                                :aria-label="t('Calendar range')"
+                            >
+                                <Button
+                                    v-for="days in timelineQuickRangeDays"
+                                    :key="days"
+                                    variant="outline"
+                                    :class="
+                                        activeQuickRangeDays === days
+                                            ? 'timeline-range-active'
+                                            : ''
+                                    "
+                                    :aria-pressed="
+                                        activeQuickRangeDays === days
+                                    "
+                                    :disabled="loading"
+                                    @click="applyQuickRange(days)"
+                                    >{{
+                                        t(':count days', { count: days })
+                                    }}</Button
+                                >
+                            </div>
+                            <Button
+                                variant="ghost"
+                                :aria-expanded="display.customRange"
+                                @click="
+                                    display.customRange = !display.customRange
+                                "
+                                >{{ t('Other period') }}</Button
+                            >
+                        </div>
+                        <form
+                            v-if="display.customRange"
+                            class="flex flex-1 flex-col gap-3 sm:flex-row sm:items-end"
+                            @submit.prevent="applyFilters"
+                        >
+                            <div class="w-full sm:max-w-44">
+                                <Label for="timeline_starts_on">{{
+                                    t('From')
+                                }}</Label>
+                                <AdminDateInput
+                                    id="timeline_starts_on"
+                                    v-model="filterState.starts_on"
+                                    class="mt-1.5"
+                                />
+                            </div>
+                            <div class="w-full sm:max-w-44">
+                                <Label for="timeline_ends_on">{{
+                                    t('To')
+                                }}</Label>
+                                <AdminDateInput
+                                    id="timeline_ends_on"
+                                    v-model="filterState.ends_on"
+                                    class="mt-1.5"
+                                />
+                            </div>
+                            <Button type="submit" :disabled="loading">{{
+                                t('Apply')
+                            }}</Button>
+                            <p
+                                v-if="rangeError"
+                                class="pb-2 text-sm text-destructive"
+                                role="alert"
+                            >
+                                {{ rangeError }}
+                            </p>
+                        </form>
+
+                        <form
+                            class="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[repeat(5,minmax(0,1fr))_auto_auto]"
+                            @submit.prevent="applyFilters"
+                        >
+                            <div>
+                                <Label for="timeline_type">{{
+                                    t('Type')
+                                }}</Label>
+                                <AdminSelect
+                                    id="timeline_type"
+                                    v-model="filterState.vehicle_type"
+                                    class="mt-1.5"
+                                    :options="[
+                                        { value: '', label: t('All types') },
+                                        ...options.vehicle_types.map(
+                                            (type) => ({
+                                                value: type,
+                                                label: t(type),
+                                            }),
+                                        ),
+                                    ]"
+                                    @change="onVehicleTypeChange"
+                                />
+                            </div>
+                            <div>
+                                <Label for="timeline_category">{{
+                                    t('Category')
+                                }}</Label>
+                                <AdminSelect
+                                    id="timeline_category"
+                                    v-model="filterState.category_id"
+                                    class="mt-1.5"
+                                    :options="[
+                                        {
+                                            value: null,
+                                            label: t('All categories'),
+                                        },
+                                        ...filteredCategories.map(
+                                            (category) => ({
+                                                value: category.id,
+                                                label: category.name,
+                                            }),
+                                        ),
+                                    ]"
+                                    @change="onCategoryChange"
+                                />
+                            </div>
+                            <div>
+                                <Label for="timeline_vehicle">{{
+                                    t('Vehicle')
+                                }}</Label>
+                                <AdminSelect
+                                    id="timeline_vehicle"
+                                    v-model="filterState.vehicle_id"
+                                    class="mt-1.5"
+                                    :options="[
+                                        {
+                                            value: null,
+                                            label: t('All vehicles'),
+                                        },
+                                        ...filteredVehicles.map((vehicle) => ({
+                                            value: vehicle.id,
+                                            label: vehicle.name,
+                                        })),
+                                    ]"
+                                />
+                            </div>
+                            <div>
+                                <Label for="timeline_visibility">{{
+                                    t('Visibility')
+                                }}</Label>
+                                <AdminSelect
+                                    id="timeline_visibility"
+                                    v-model="filterState.visibility"
+                                    class="mt-1.5"
+                                    :options="[
+                                        {
+                                            value: 'active',
+                                            label: t('All active'),
+                                        },
+                                        {
+                                            value: 'visible',
+                                            label: t('Client-visible'),
+                                        },
+                                        {
+                                            value: 'hidden',
+                                            label: t('Internal only'),
+                                        },
+                                        {
+                                            value: 'inactive',
+                                            label: t('Inactive'),
+                                        },
+                                        {
+                                            value: 'all',
+                                            label: t('All records'),
+                                        },
+                                    ]"
+                                />
+                            </div>
+                            <div>
+                                <Label for="timeline_status">{{
+                                    t('Bookings and availability')
+                                }}</Label>
+                                <AdminSelect
+                                    id="timeline_status"
+                                    v-model="filterState.status"
+                                    class="mt-1.5"
+                                    :options="[
+                                        {
+                                            value: '',
+                                            label: t('All bookings and blocks'),
+                                        },
+                                        ...options.statuses.map((status) => ({
+                                            value: status,
+                                            label: t(
+                                                timelineStatusLabels[status],
+                                            ),
+                                        })),
+                                    ]"
+                                    @change="onStatusChange"
+                                />
+                            </div>
+                            <label
+                                class="flex h-9 cursor-pointer items-center gap-2 self-end rounded-md border px-3 text-sm whitespace-nowrap"
+                            >
+                                <input
+                                    v-model="filterState.available_only"
+                                    type="checkbox"
+                                    class="size-4 accent-foreground"
+                                    @change="onAvailabilityChange"
+                                />
+                                {{ t('Available only') }}
+                            </label>
+                            <div
+                                class="flex flex-wrap items-end gap-2 sm:col-span-full lg:col-span-1 lg:gap-1"
+                            >
+                                <Button
+                                    type="submit"
+                                    variant="secondary"
+                                    :disabled="loading"
+                                    >{{ t('Filter') }}</Button
+                                >
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    :title="t('Reset filters')"
+                                    :disabled="loading"
+                                    @click="resetFilters"
+                                >
+                                    <FilterX />
+                                    <span class="sr-only">{{
+                                        t('Reset filters')
+                                    }}</span>
+                                </Button>
+                                <input
+                                    id="timeline_vehicle_search_mobile"
+                                    v-model="vehicleNameSearch"
+                                    type="search"
+                                    class="h-9 min-w-0 flex-1 basis-28 rounded-md border bg-background px-3 text-sm lg:hidden"
+                                    :placeholder="t('Search by name or model')"
+                                    :aria-label="t('Search by name')"
+                                    @keydown.enter.prevent
+                                />
+                                <AdminSelect
+                                    id="timeline_model_filter_mobile"
+                                    v-model="vehicleModelFilter"
+                                    :aria-label="t('Model')"
+                                    class="w-32 shrink-0 lg:hidden"
+                                    :options="vehicleModelOptions"
+                                />
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <section
+                v-if="!isFullscreen"
+                class="flex flex-wrap items-center gap-x-4 gap-y-3 border-b px-4 py-3 text-sm sm:px-6 lg:px-8"
+            >
+                <div
+                    class="flex w-full flex-wrap gap-x-5 gap-y-1 tabular-nums lg:w-auto"
+                >
+                    <span>{{
+                        t('Vehicles count', { count: visibleStats.vehicles })
+                    }}</span>
+                    <span class="text-emerald-700 dark:text-emerald-400">{{
+                        t('Fully free count', { count: visibleStats.available })
+                    }}</span>
+                    <span class="text-muted-foreground">{{
+                        t('Blocks count', { count: visibleStats.occupancies })
+                    }}</span>
+                </div>
+                <div
+                    class="hidden items-center gap-2 lg:flex lg:flex-[1_1_24rem]"
+                >
+                    <label class="sr-only" for="timeline_vehicle_search">{{
+                        t('Search by name')
+                    }}</label>
+                    <input
+                        id="timeline_vehicle_search"
+                        v-model="vehicleNameSearch"
+                        type="search"
+                        class="h-9 max-w-60 min-w-44 flex-1 rounded-md border bg-background px-3 text-sm"
+                        :placeholder="t('Search by name or model')"
+                    />
+                    <label class="sr-only" for="timeline_model_filter">{{
+                        t('Model')
+                    }}</label>
+                    <AdminSelect
+                        id="timeline_model_filter"
+                        v-model="vehicleModelFilter"
+                        class="w-44 flex-none"
+                        :options="vehicleModelOptions"
+                    />
+                </div>
+                <div
+                    class="flex w-full flex-wrap items-center gap-x-4 gap-y-1 lg:w-auto"
+                >
+                    <span
+                        v-for="status in options.statuses"
+                        :key="status"
+                        class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                    >
+                        <span
+                            class="size-2.5 rounded-full border"
+                            :class="timelineStatusClasses[status]"
+                            :style="timelineColorStyle(statusColors?.[status])"
+                            :data-timeline-legend-status="status"
+                        />
+                        {{ t(timelineStatusLabels[status]) }}
+                    </span>
+                </div>
+                <p
+                    class="w-full text-xs text-muted-foreground"
+                    data-timeline-history-note
                 >
                     {{
                         t(
-                            display.filtersOpen
-                                ? 'Collapse filters'
-                                : 'Expand filters',
+                            'To book dates under a completed rental, select the free cells below its bar.',
                         )
                     }}
-                    <ChevronDown
-                        class="transition-transform duration-[350ms] motion-reduce:transition-none"
-                        :class="display.filtersOpen ? 'rotate-180' : ''"
-                    />
-                </Button>
-            </div>
-            <div
-                class="timeline-collapse"
-                :class="{ 'is-collapsed': !display.filtersOpen }"
-                :inert="!display.filtersOpen"
+                </p>
+            </section>
+            <section
+                v-if="!isFullscreen && rangeSelection"
+                class="border-b border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 sm:px-6 lg:px-8 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-100"
+                aria-live="polite"
             >
-                <div id="timeline-filter-panel" class="min-h-0 overflow-hidden">
-                    <div class="flex flex-col gap-3 xl:flex-row xl:items-end">
-                        <div class="flex items-center gap-1">
-                            <Button
-                                variant="outline"
-                                size="icon"
-                                :title="t('Previous period')"
-                                :disabled="loading"
-                                @click="shiftPeriod(-1)"
+                <div class="flex items-start justify-between gap-4">
+                    <div class="flex min-w-0 gap-3">
+                        <CalendarDays class="mt-0.5 size-4 shrink-0" />
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold">
+                                {{
+                                    t('Start selected: :vehicle, :date', {
+                                        vehicle: rangeSelection.vehicleName,
+                                        date: rangeSelection.startsOn,
+                                    })
+                                }}
+                            </p>
+                            <p
+                                class="mt-0.5 text-xs text-amber-800 dark:text-amber-200"
                             >
-                                <ChevronLeft />
-                                <span class="sr-only">{{
-                                    t('Previous period')
-                                }}</span>
-                            </Button>
-                            <Button
-                                variant="outline"
-                                :disabled="loading"
-                                @click="goToToday"
+                                {{
+                                    t(
+                                        maintenanceMode
+                                            ? 'Choose the maintenance end date in the same row.'
+                                            : 'Choose the rental end date in the same row.',
+                                    )
+                                }}
+                            </p>
+                            <p
+                                v-if="selectionError"
+                                class="mt-1 text-sm font-medium text-destructive"
+                                role="alert"
                             >
-                                <CalendarDays />{{ t('Today') }}
-                            </Button>
-                            <Button
-                                variant="outline"
-                                size="icon"
-                                :title="t('Next period')"
-                                :disabled="loading"
-                                @click="shiftPeriod(1)"
-                            >
-                                <ChevronRight />
-                                <span class="sr-only">{{
-                                    t('Next period')
-                                }}</span>
-                            </Button>
+                                {{ selectionError }}
+                            </p>
                         </div>
-
-                        <div
-                            class="flex flex-wrap items-center gap-1.5"
-                            role="group"
-                            :aria-label="t('Calendar range')"
-                        >
-                            <Button
-                                v-for="days in timelineQuickRangeDays"
-                                :key="days"
-                                variant="outline"
-                                :class="
-                                    activeQuickRangeDays === days
-                                        ? 'timeline-range-active'
-                                        : ''
-                                "
-                                :aria-pressed="activeQuickRangeDays === days"
-                                :disabled="loading"
-                                @click="applyQuickRange(days)"
-                                >{{ t(':count days', { count: days }) }}</Button
-                            >
-                        </div>
-                        <Button
-                            variant="ghost"
-                            :aria-expanded="display.customRange"
-                            @click="display.customRange = !display.customRange"
-                            >{{ t('Other period') }}</Button
-                        >
                     </div>
-                    <form
-                        v-if="display.customRange"
-                        class="flex flex-1 flex-col gap-3 sm:flex-row sm:items-end"
-                        @submit.prevent="applyFilters"
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="shrink-0"
+                        @click="clearTimelineSelection"
                     >
-                        <div class="w-full sm:max-w-44">
-                            <Label for="timeline_starts_on">{{
-                                t('From')
-                            }}</Label>
-                            <AdminDateInput
-                                id="timeline_starts_on"
-                                v-model="filterState.starts_on"
-                                class="mt-1.5"
-                            />
-                        </div>
-                        <div class="w-full sm:max-w-44">
-                            <Label for="timeline_ends_on">{{ t('To') }}</Label>
-                            <AdminDateInput
-                                id="timeline_ends_on"
-                                v-model="filterState.ends_on"
-                                class="mt-1.5"
-                            />
-                        </div>
-                        <Button type="submit" :disabled="loading">{{
-                            t('Apply')
-                        }}</Button>
-                        <p
-                            v-if="rangeError"
-                            class="pb-2 text-sm text-destructive"
-                            role="alert"
-                        >
-                            {{ rangeError }}
-                        </p>
-                    </form>
-
-                    <form
-                        class="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[repeat(5,minmax(0,1fr))_auto_auto]"
-                        @submit.prevent="applyFilters"
-                    >
-                        <div>
-                            <Label for="timeline_type">{{ t('Type') }}</Label>
-                            <AdminSelect
-                                id="timeline_type"
-                                v-model="filterState.vehicle_type"
-                                class="mt-1.5"
-                                :options="[
-                                    { value: '', label: t('All types') },
-                                    ...options.vehicle_types.map((type) => ({
-                                        value: type,
-                                        label: t(type),
-                                    })),
-                                ]"
-                                @change="onVehicleTypeChange"
-                            />
-                        </div>
-                        <div>
-                            <Label for="timeline_category">{{
-                                t('Category')
-                            }}</Label>
-                            <AdminSelect
-                                id="timeline_category"
-                                v-model="filterState.category_id"
-                                class="mt-1.5"
-                                :options="[
-                                    { value: null, label: t('All categories') },
-                                    ...filteredCategories.map((category) => ({
-                                        value: category.id,
-                                        label: category.name,
-                                    })),
-                                ]"
-                                @change="onCategoryChange"
-                            />
-                        </div>
-                        <div>
-                            <Label for="timeline_vehicle">{{
-                                t('Vehicle')
-                            }}</Label>
-                            <AdminSelect
-                                id="timeline_vehicle"
-                                v-model="filterState.vehicle_id"
-                                class="mt-1.5"
-                                :options="[
-                                    { value: null, label: t('All vehicles') },
-                                    ...filteredVehicles.map((vehicle) => ({
-                                        value: vehicle.id,
-                                        label: vehicle.name,
-                                    })),
-                                ]"
-                            />
-                        </div>
-                        <div>
-                            <Label for="timeline_visibility">{{
-                                t('Visibility')
-                            }}</Label>
-                            <AdminSelect
-                                id="timeline_visibility"
-                                v-model="filterState.visibility"
-                                class="mt-1.5"
-                                :options="[
-                                    { value: 'active', label: t('All active') },
-                                    {
-                                        value: 'visible',
-                                        label: t('Client-visible'),
-                                    },
-                                    {
-                                        value: 'hidden',
-                                        label: t('Internal only'),
-                                    },
-                                    { value: 'inactive', label: t('Inactive') },
-                                    { value: 'all', label: t('All records') },
-                                ]"
-                            />
-                        </div>
-                        <div>
-                            <Label for="timeline_status">{{
-                                t('Bookings and availability')
-                            }}</Label>
-                            <AdminSelect
-                                id="timeline_status"
-                                v-model="filterState.status"
-                                class="mt-1.5"
-                                :options="[
-                                    {
-                                        value: '',
-                                        label: t('All bookings and blocks'),
-                                    },
-                                    ...options.statuses.map((status) => ({
-                                        value: status,
-                                        label: t(timelineStatusLabels[status]),
-                                    })),
-                                ]"
-                                @change="onStatusChange"
-                            />
-                        </div>
-                        <label
-                            class="flex h-9 cursor-pointer items-center gap-2 self-end rounded-md border px-3 text-sm whitespace-nowrap"
-                        >
-                            <input
-                                v-model="filterState.available_only"
-                                type="checkbox"
-                                class="size-4 accent-foreground"
-                                @change="onAvailabilityChange"
-                            />
-                            {{ t('Available only') }}
-                        </label>
-                        <div
-                            class="flex flex-wrap items-end gap-2 sm:col-span-full lg:col-span-1 lg:gap-1"
-                        >
-                            <Button
-                                type="submit"
-                                variant="secondary"
-                                :disabled="loading"
-                                >{{ t('Filter') }}</Button
-                            >
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                :title="t('Reset filters')"
-                                :disabled="loading"
-                                @click="resetFilters"
-                            >
-                                <FilterX />
-                                <span class="sr-only">{{
-                                    t('Reset filters')
-                                }}</span>
-                            </Button>
-                            <input
-                                id="timeline_vehicle_search_mobile"
-                                v-model="vehicleNameSearch"
-                                type="search"
-                                class="h-9 min-w-0 flex-1 basis-28 rounded-md border bg-background px-3 text-sm lg:hidden"
-                                :placeholder="t('Search by name or model')"
-                                :aria-label="t('Search by name')"
-                                @keydown.enter.prevent
-                            />
-                            <AdminSelect
-                                id="timeline_model_filter_mobile"
-                                v-model="vehicleModelFilter"
-                                :aria-label="t('Model')"
-                                class="w-32 shrink-0 lg:hidden"
-                                :options="vehicleModelOptions"
-                            />
-                        </div>
-                    </form>
+                        <X />{{ t('Cancel selection') }}
+                    </Button>
                 </div>
-            </div>
-        </section>
+            </section>
+        </div>
 
         <section
-            v-if="!isFullscreen"
-            class="flex flex-wrap items-center gap-x-4 gap-y-3 border-b px-4 py-3 text-sm sm:px-6 lg:px-8"
-        >
-            <div
-                class="flex w-full flex-wrap gap-x-5 gap-y-1 tabular-nums lg:w-auto"
-            >
-                <span>{{
-                    t('Vehicles count', { count: visibleStats.vehicles })
-                }}</span>
-                <span class="text-emerald-700 dark:text-emerald-400">{{
-                    t('Fully free count', { count: visibleStats.available })
-                }}</span>
-                <span class="text-muted-foreground">{{
-                    t('Blocks count', { count: visibleStats.occupancies })
-                }}</span>
-            </div>
-            <div class="hidden items-center gap-2 lg:flex lg:flex-[1_1_24rem]">
-                <label class="sr-only" for="timeline_vehicle_search">{{
-                    t('Search by name')
-                }}</label>
-                <input
-                    id="timeline_vehicle_search"
-                    v-model="vehicleNameSearch"
-                    type="search"
-                    class="h-9 max-w-60 min-w-44 flex-1 rounded-md border bg-background px-3 text-sm"
-                    :placeholder="t('Search by name or model')"
-                />
-                <label class="sr-only" for="timeline_model_filter">{{
-                    t('Model')
-                }}</label>
-                <AdminSelect
-                    id="timeline_model_filter"
-                    v-model="vehicleModelFilter"
-                    class="w-44 flex-none"
-                    :options="vehicleModelOptions"
-                />
-            </div>
-            <div
-                class="flex w-full flex-wrap items-center gap-x-4 gap-y-1 lg:w-auto"
-            >
-                <span
-                    v-for="status in options.statuses"
-                    :key="status"
-                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
-                >
-                    <span
-                        class="size-2.5 rounded-full border"
-                        :class="timelineStatusClasses[status]"
-                        :style="timelineColorStyle(status_colors?.[status])"
-                        :data-timeline-legend-status="status"
-                    />
-                    {{ t(timelineStatusLabels[status]) }}
-                </span>
-            </div>
-            <p
-                class="w-full text-xs text-muted-foreground"
-                data-timeline-history-note
-            >
-                {{
-                    t(
-                        'To book dates under a completed rental, select the free cells below its bar.',
-                    )
-                }}
-            </p>
-        </section>
-        <section
-            v-if="!isFullscreen && rangeSelection"
-            class="border-b border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 sm:px-6 lg:px-8 dark:border-amber-800 dark:bg-amber-950/35 dark:text-amber-100"
-            aria-live="polite"
-        >
-            <div class="flex items-start justify-between gap-4">
-                <div class="flex min-w-0 gap-3">
-                    <CalendarDays class="mt-0.5 size-4 shrink-0" />
-                    <div class="min-w-0">
-                        <p class="text-sm font-semibold">
-                            {{
-                                t('Start selected: :vehicle, :date', {
-                                    vehicle: rangeSelection.vehicleName,
-                                    date: rangeSelection.startsOn,
-                                })
-                            }}
-                        </p>
-                        <p
-                            class="mt-0.5 text-xs text-amber-800 dark:text-amber-200"
-                        >
-                            {{
-                                t(
-                                    maintenanceMode
-                                        ? 'Choose the maintenance end date in the same row.'
-                                        : 'Choose the rental end date in the same row.',
-                                )
-                            }}
-                        </p>
-                        <p
-                            v-if="selectionError"
-                            class="mt-1 text-sm font-medium text-destructive"
-                            role="alert"
-                        >
-                            {{ selectionError }}
-                        </p>
-                    </div>
-                </div>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    class="shrink-0"
-                    @click="clearTimelineSelection"
-                >
-                    <X />{{ t('Cancel selection') }}
-                </Button>
-            </div>
-        </section>
-
-        <section
-            class="relative min-h-0 min-w-0 flex-1"
+            class="timeline-grid-panel relative min-h-0 min-w-0 flex-1"
             :style="
                 isFullscreen
                     ? { display: 'flex', flexDirection: 'column' }
@@ -1881,7 +2282,7 @@ function formatRange(startsOn: string, endsOn: string): string {
             <div
                 v-if="timeline.rows.length > 0"
                 ref="timelineHead"
-                class="sticky top-0 z-30 shrink-0 overflow-x-auto bg-background"
+                class="timeline-grid-font sticky top-0 z-30 shrink-0 overflow-x-auto bg-background"
                 @scroll="syncHorizontal($event, timelineBody)"
                 :style="zoomStyles"
             >
@@ -1947,12 +2348,12 @@ function formatRange(startsOn: string, endsOn: string): string {
                                         activeQuickRangeDays === days
                                     "
                                     :aria-label="
-                                        t('Show :count days from today', {
+                                        t('Show :count days', {
                                             count: days,
                                         })
                                     "
                                     :title="
-                                        t('Show :count days from today', {
+                                        t('Show :count days', {
                                             count: days,
                                         })
                                     "
@@ -2181,24 +2582,50 @@ function formatRange(startsOn: string, endsOn: string): string {
                             :style="{ height: `${vehicleHeaderHeight / 2}px` }"
                         >
                             <div
-                                v-for="band in monthBands"
+                                v-for="(band, bandIndex) in monthBands"
                                 :key="band.start"
                                 class="timeline-month flex shrink-0 items-center justify-center border-r text-xs font-extrabold tracking-widest uppercase"
+                                :data-month-band="band.month"
+                                :class="{
+                                    'timeline-month-change':
+                                        bandIndex > 0 &&
+                                        monthBands[bandIndex - 1].month !==
+                                            band.month,
+                                }"
+                                @mouseenter="setHoveredMonth(band.month)"
+                                @mouseleave="setHoveredMonth(null)"
                                 :style="{
                                     width: `${band.span * dayWidth}px`,
                                 }"
                             >
-                                {{ band.label }}
+                                <!-- A short piece of a week shows the first letters, a single day none. -->
+                                <span
+                                    class="timeline-month-label truncate px-3"
+                                    :title="band.label"
+                                    >{{
+                                        band.span * dayWidth < 60
+                                            ? ''
+                                            : band.span * dayWidth < 110
+                                              ? band.label.slice(0, 3)
+                                              : band.label
+                                    }}</span
+                                >
                             </div>
                         </div>
                         <div
                             v-for="(date, index) in localizedDates"
                             :key="date.date"
                             class="timeline-date-head flex shrink-0 flex-col items-center justify-center border-r text-xs tabular-nums"
+                            :data-day-index="index"
+                            @mouseenter="setHoveredColumn(index)"
+                            @mouseleave="setHoveredColumn(null)"
                             :class="[
                                 date.is_weekend ? 'timeline-weekend-head' : '',
-                                hoverDateIndex === index
-                                    ? 'timeline-date-hover'
+                                date.date.endsWith('-01') && index > 0
+                                    ? 'timeline-month-start'
+                                    : '',
+                                weekStarts.has(index)
+                                    ? 'timeline-week-start'
                                     : '',
                                 date.is_today
                                     ? 'bg-cyan-50 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-100'
@@ -2238,7 +2665,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                 @touchcancel.capture="endTimelineTouch"
                 @click.capture="guardGestureClick"
                 :style="zoomStyles"
-                class="timeline-scroll-area max-w-full overflow-auto overscroll-x-contain overscroll-y-auto [contain:paint]"
+                class="timeline-scroll-area timeline-grid-font max-w-full overflow-auto overscroll-x-contain overscroll-y-auto [contain:paint]"
                 :class="[
                     isFullscreen
                         ? 'max-h-none min-h-0 flex-1'
@@ -2287,43 +2714,70 @@ function formatRange(startsOn: string, endsOn: string): string {
                                 "
                             >
                                 <div class="min-w-0 flex-1">
-                                    <Link
-                                        v-if="canManage"
-                                        :href="`/vehicles/${row.id}/edit`"
-                                        class="timeline-name block w-full min-w-0 text-xs font-bold whitespace-nowrap"
-                                        :title="row.name"
-                                        :aria-label="
-                                            t('Edit :vehicle', {
-                                                vehicle: row.name,
-                                            })
-                                        "
-                                        ><TimelineVehicleName
-                                            :name="row.name"
-                                            :stacked="narrowVehicleColumn"
-                                    /></Link>
-                                    <span
-                                        v-else
-                                        class="timeline-name block w-full min-w-0 text-xs font-bold whitespace-nowrap"
-                                        :title="row.name"
-                                        ><TimelineVehicleName
-                                            :name="row.name"
-                                            :stacked="narrowVehicleColumn"
-                                    /></span>
-                                    <span
-                                        v-if="
-                                            display.compact &&
-                                            (!row.is_active || !row.is_visible)
-                                        "
-                                        class="mt-1 inline-block rounded border px-1 py-0.5 text-[9px] leading-none font-medium text-muted-foreground"
+                                    <div
+                                        class="flex min-w-0 items-center gap-1"
                                     >
-                                        {{
-                                            t(
-                                                !row.is_active
-                                                    ? 'inactive'
-                                                    : 'internal',
-                                            )
-                                        }}
-                                    </span>
+                                        <Link
+                                            v-if="canManage"
+                                            :href="`/vehicles/${row.id}/edit`"
+                                            class="timeline-name block w-full min-w-0 text-xs font-bold whitespace-nowrap"
+                                            :title="row.name"
+                                            :aria-label="
+                                                t('Edit :vehicle', {
+                                                    vehicle: row.name,
+                                                })
+                                            "
+                                            ><TimelineVehicleName
+                                                :name="row.name"
+                                                :stacked="narrowVehicleColumn"
+                                        /></Link>
+                                        <span
+                                            v-else
+                                            class="timeline-name block w-full min-w-0 text-xs font-bold whitespace-nowrap"
+                                            :title="row.name"
+                                            ><TimelineVehicleName
+                                                :name="row.name"
+                                                :stacked="narrowVehicleColumn"
+                                        /></span>
+                                        <!-- Short mark beside the name; the full word shows on hover. -->
+                                        <span
+                                            v-if="
+                                                !row.is_active ||
+                                                !row.is_visible
+                                            "
+                                            class="timeline-vehicle-flag relative shrink-0 rounded border px-1 py-0.5 text-[9px] leading-none font-medium text-muted-foreground"
+                                            :title="
+                                                t(
+                                                    !row.is_active
+                                                        ? 'inactive'
+                                                        : 'internal',
+                                                )
+                                            "
+                                            tabindex="0"
+                                        >
+                                            <span
+                                                class="timeline-vehicle-flag-short"
+                                                >{{
+                                                    t(
+                                                        !row.is_active
+                                                            ? 'OFF'
+                                                            : 'INT',
+                                                    )
+                                                }}</span
+                                            >
+                                            <span
+                                                class="timeline-vehicle-flag-full"
+                                                aria-hidden="true"
+                                                >{{
+                                                    t(
+                                                        !row.is_active
+                                                            ? 'inactive'
+                                                            : 'internal',
+                                                    )
+                                                }}</span
+                                            >
+                                        </span>
+                                    </div>
                                 </div>
                                 <TimelineVehicleInfo
                                     v-if="display.compact"
@@ -2350,22 +2804,6 @@ function formatRange(startsOn: string, endsOn: string): string {
                                                 · {{ row.inventory_code }}</span
                                             >
                                         </p>
-                                        <span
-                                            v-if="
-                                                !row.is_active ||
-                                                !row.is_visible
-                                            "
-                                            class="inline-block rounded border px-1 py-0.5 text-[9px] leading-none font-medium text-muted-foreground"
-                                            :title="vehicleDetails(row)"
-                                        >
-                                            {{
-                                                t(
-                                                    !row.is_active
-                                                        ? 'inactive'
-                                                        : 'internal',
-                                                )
-                                            }}
-                                        </span>
                                     </div>
                                     <TimelineVehicleInfo
                                         :vehicle="row"
@@ -2387,10 +2825,17 @@ function formatRange(startsOn: string, endsOn: string): string {
                                     (row.is_active && isCellFree(row, index))
                                 "
                                 type="button"
+                                :data-day-index="index"
                                 class="timeline-day relative shrink-0 self-stretch border-r p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600"
                                 :class="[
                                     date.is_weekend
                                         ? 'timeline-weekend-cell'
+                                        : '',
+                                    date.date.endsWith('-01') && index > 0
+                                        ? 'timeline-month-start'
+                                        : '',
+                                    weekStarts.has(index)
+                                        ? 'timeline-week-start'
                                         : '',
                                     date.is_today
                                         ? 'bg-cyan-50/50 dark:bg-cyan-950/30'
@@ -2446,10 +2891,17 @@ function formatRange(startsOn: string, endsOn: string): string {
                             <div
                                 v-else
                                 class="timeline-day shrink-0 self-stretch border-r"
-                                @mouseenter="hoverDateIndex = index"
+                                :data-day-index="index"
+                                @mouseenter="setHoveredColumn(index)"
                                 :class="[
                                     date.is_weekend
                                         ? 'timeline-weekend-cell'
+                                        : '',
+                                    date.date.endsWith('-01') && index > 0
+                                        ? 'timeline-month-start'
+                                        : '',
+                                    weekStarts.has(index)
+                                        ? 'timeline-week-start'
                                         : '',
                                     date.is_today
                                         ? 'bg-cyan-50/50 dark:bg-cyan-950/30'
@@ -2473,9 +2925,18 @@ function formatRange(startsOn: string, endsOn: string): string {
                             )"
                             :key="occupancy.id"
                         >
-                            <Link
+                            <a
                                 v-if="occupancy.booking_public_id"
                                 :href="bookingHref(occupancy.booking_public_id)"
+                                @click="openBookingPeek($event, occupancy)"
+                                @contextmenu="
+                                    onBookingContextMenu($event, occupancy)
+                                "
+                                @pointerdown="startLongPress($event, occupancy)"
+                                @pointermove="moveLongPress"
+                                @pointerup="cancelLongPress"
+                                @pointercancel="cancelLongPress"
+                                @pointerleave="cancelLongPress"
                                 class="timeline-occupancy absolute z-10 flex items-center overflow-hidden rounded-sm border px-2 text-xs font-semibold shadow-xs transition-colors duration-[350ms] hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
                                 :class="[
                                     occupancyClass(occupancy),
@@ -2488,10 +2949,15 @@ function formatRange(startsOn: string, endsOn: string): string {
                                 :data-booking-id="occupancy.booking_public_id"
                                 :tabindex="maintenanceMode ? -1 : undefined"
                             >
-                                <span class="truncate">{{
+                                <span class="min-w-0 shrink truncate">{{
                                     timelineEntryLabel(occupancy, t)
                                 }}</span>
-                            </Link>
+                                <span
+                                    v-if="occupancyDates(occupancy)"
+                                    class="timeline-occupancy-dates"
+                                    >{{ occupancyDates(occupancy) }}</span
+                                >
+                            </a>
                             <button
                                 v-else-if="canManage"
                                 type="button"
@@ -2507,9 +2973,14 @@ function formatRange(startsOn: string, endsOn: string): string {
                                 :tabindex="maintenanceMode ? -1 : undefined"
                                 @click="openMaintenance(row, occupancy)"
                             >
-                                <span class="truncate">{{
+                                <span class="min-w-0 shrink truncate">{{
                                     occupancy.label
                                 }}</span>
+                                <span
+                                    v-if="occupancyDates(occupancy)"
+                                    class="timeline-occupancy-dates"
+                                    >{{ occupancyDates(occupancy) }}</span
+                                >
                             </button>
                             <div
                                 v-else
@@ -2520,9 +2991,14 @@ function formatRange(startsOn: string, endsOn: string): string {
                                 :data-timeline-status="occupancy.status"
                                 data-maintenance-readonly
                             >
-                                <span class="truncate">{{
+                                <span class="min-w-0 shrink truncate">{{
                                     occupancy.label
                                 }}</span>
+                                <span
+                                    v-if="occupancyDates(occupancy)"
+                                    class="timeline-occupancy-dates"
+                                    >{{ occupancyDates(occupancy) }}</span
+                                >
                             </div>
                         </template>
                     </div>
@@ -2535,8 +3011,24 @@ function formatRange(startsOn: string, endsOn: string): string {
         :open="bookingSheetOpen"
         :selection="bookingSelection"
         :return-to="appliedTimelineHref"
-        :status-colors="status_colors"
+        :status-colors="statusColors"
         @update:open="handleBookingSheetOpen"
+    />
+    <TimelineBookingPeek
+        v-model:open="peekOpen"
+        v-model:mode="peekMode"
+        :public-id="peekBookingId"
+        :href="peekBookingId ? bookingHref(peekBookingId) : null"
+        :return-to="appliedTimelineHref"
+        :initial-action="peekAction"
+        :action-key="peekActionKey"
+    />
+    <TimelineBookingMenu
+        v-model:open="menuOpen"
+        :public-id="menuBookingId"
+        :x="menuPoint.x"
+        :y="menuPoint.y"
+        @pick="onBookingMenuPick"
     />
     <TimelineMaintenanceDialog
         :open="maintenanceSheetOpen"
@@ -2585,6 +3077,91 @@ main:has(> .timeline-page) {
 .timeline-month {
     background: color-mix(in srgb, #55c5a8 10%, var(--background));
 }
+/* Top menu and grid are two separate panels. */
+.timeline-toolbar,
+.timeline-page:not([data-fullscreen]) > .timeline-grid-panel {
+    margin: 12px 12px 0;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: clip;
+}
+.timeline-page:not([data-fullscreen]) > .timeline-grid-panel {
+    margin-bottom: 12px;
+}
+.timeline-toolbar > :last-child {
+    border-bottom: 0;
+}
+@media (min-width: 640px) {
+    .timeline-toolbar,
+    .timeline-page:not([data-fullscreen]) > .timeline-grid-panel {
+        margin-inline: 16px;
+    }
+}
+.timeline-month {
+    position: relative;
+    border-left: 2px solid transparent;
+    transition:
+        background-color 250ms ease,
+        color 250ms ease,
+        box-shadow 250ms ease;
+}
+.timeline-month + .timeline-month {
+    border-left: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+.timeline-month.timeline-month-change {
+    border-left: 2px solid color-mix(in srgb, currentColor 45%, transparent);
+}
+.timeline-month:hover,
+.timeline-month.timeline-month-hover {
+    background: color-mix(in srgb, #55c5a8 26%, var(--background));
+    box-shadow: inset 0 -2px 0 #55c5a8;
+}
+.dark .timeline-month:hover,
+.dark .timeline-month.timeline-month-hover {
+    background: #2c3534;
+    color: #ffffff;
+}
+/* The first day of a month: a strong line through the head and every row. */
+.timeline-date-head.timeline-month-start,
+.timeline-day.timeline-month-start {
+    border-left: 2px solid color-mix(in srgb, #55c5a8 70%, transparent) !important;
+}
+/* Weekends: a deeper wash and a light frame so Saturday + Sunday read as a block. */
+.timeline-date-head.timeline-weekend-head,
+.timeline-day.timeline-weekend-cell {
+    background-image: linear-gradient(
+        color-mix(in srgb, #3988ff 9%, transparent),
+        color-mix(in srgb, #ec4899 7%, transparent)
+    );
+}
+/* Vehicle flag (internal / inactive): short beside the name, full on hover. */
+.timeline-vehicle-flag {
+    cursor: default;
+    letter-spacing: 0.04em;
+}
+.timeline-vehicle-flag-full {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    z-index: 30;
+    padding: 3px 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--popover);
+    color: var(--popover-foreground);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-50%) scale(0.92);
+    transition:
+        opacity 180ms ease,
+        transform 180ms ease;
+}
+.timeline-vehicle-flag:hover .timeline-vehicle-flag-full,
+.timeline-vehicle-flag:focus-visible .timeline-vehicle-flag-full {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+}
 .dark .timeline-month {
     background: #222626;
     color: #d9e6e2;
@@ -2594,9 +3171,13 @@ main:has(> .timeline-page) {
 .dark .timeline-vehicle-head {
     background: #171919;
 }
-.timeline-page,
-.timeline-page * {
-    font-family: 'Rajdhani', ui-sans-serif, system-ui, sans-serif;
+.timeline-grid-font,
+.timeline-grid-font * {
+    /* Grid only: the top menu keeps the panel font. --admin-timeline-font is
+       the timeline font chosen in Design & colors. */
+    font-family:
+        var(--admin-timeline-font, 'Rajdhani'), ui-sans-serif, system-ui,
+        sans-serif;
     font-weight: 700;
 }
 .timeline-vehicle-row {
@@ -2650,15 +3231,12 @@ main:has(> .timeline-page) {
     );
     border: 1px solid #252a2a;
 }
+/* Weekend day names: a quiet tint of their own colour, no outline. */
 .timeline-saturday-label {
-    color: #050505 !important;
-    -webkit-text-stroke: 1px #3988ff;
-    paint-order: stroke fill;
+    color: color-mix(in srgb, #5b8def 60%, var(--muted-foreground)) !important;
 }
 .timeline-sunday-label {
-    color: #050505 !important;
-    -webkit-text-stroke: 1px #ec4899;
-    paint-order: stroke fill;
+    color: color-mix(in srgb, #e0719f 60%, var(--muted-foreground)) !important;
 }
 .timeline-vehicle-row,
 .timeline-vehicle-label,
@@ -2712,21 +3290,98 @@ main:has(> .timeline-page) {
 .timeline-vehicle-row .timeline-day.timeline-weekend-cell:focus-visible {
     background: color-mix(in srgb, var(--bike-color) 92%, white);
 }
+/* Hovered day: a filled head with an accent underline and a soft column
+   through every row (--timeline-highlight follows the design style). */
+.timeline-page {
+    --timeline-highlight: var(--admin-accent, #3988ff);
+}
 .timeline-date-hover,
 .timeline-date-head:hover {
-    outline: 2px solid #69b7ff;
-    outline-offset: -2px;
+    background-color: color-mix(
+        in srgb,
+        var(--timeline-highlight) 24%,
+        var(--background)
+    ) !important;
     box-shadow:
-        inset 0 0 6px #4da3ff55,
-        0 0 7px 2px #3988ff,
-        0 0 15px 4px #3988ff88;
-    color: #2878ff;
-    text-shadow:
-        0 0 2px #b9faff,
-        0 0 6px #3988ff;
+        inset 0 -3px 0 var(--timeline-highlight),
+        inset 1px 0 0
+            color-mix(in srgb, var(--timeline-highlight) 55%, transparent),
+        inset -1px 0 0
+            color-mix(in srgb, var(--timeline-highlight) 55%, transparent);
+    color: var(--foreground);
+}
+.timeline-day.timeline-day-column-hover {
+    box-shadow:
+        inset 0 0 0 9999px
+            color-mix(in srgb, var(--timeline-highlight) 11%, transparent),
+        inset 1px 0 0
+            color-mix(in srgb, var(--timeline-highlight) 40%, transparent),
+        inset -1px 0 0
+            color-mix(in srgb, var(--timeline-highlight) 40%, transparent);
+}
+/* On a hovered row the label turns light: keep the INT / OFF flag readable. */
+.timeline-vehicle-row:is(:hover, :focus-within) .timeline-vehicle-flag {
+    border-color: rgb(0 0 0 / 0.35);
+    background: rgb(0 0 0 / 0.55);
+    color: #ffffff;
+}
+/* Dates inside a booking bar: lighter than the name and the first to give
+   way when the bar is short. */
+.timeline-occupancy-dates {
+    margin-left: 0.6em;
+    min-width: 0;
+    flex-shrink: 100;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.72;
+}
+.timeline-occupancy-dates::before {
+    content: '·';
+    margin-right: 0.6em;
+    opacity: 0.6;
+}
+/* The free cell under the pointer: an accent ring and an outer glow, raised
+   above its neighbours so they do not cover the glow. */
+.timeline-vehicle-row button.timeline-day:is(:hover, :focus-visible) {
+    z-index: 6;
+    box-shadow:
+        inset 0 0 0 2px var(--timeline-highlight),
+        0 0 0 1px color-mix(in srgb, var(--timeline-highlight) 55%, white),
+        0 0 14px 3px
+            color-mix(in srgb, var(--timeline-highlight) 70%, transparent),
+        0 0 30px 8px
+            color-mix(in srgb, var(--timeline-highlight) 30%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .timeline-vehicle-row button.timeline-day:hover {
+        animation: timeline-cell-glow 1.6s ease-in-out infinite alternate;
+    }
+}
+@keyframes timeline-cell-glow {
+    to {
+        box-shadow:
+            inset 0 0 0 2px var(--timeline-highlight),
+            0 0 0 1px color-mix(in srgb, var(--timeline-highlight) 70%, white),
+            0 0 18px 5px
+                color-mix(in srgb, var(--timeline-highlight) 85%, transparent),
+            0 0 38px 12px
+                color-mix(in srgb, var(--timeline-highlight) 38%, transparent);
+    }
+}
+/* Weeks: a thin line before every Monday. */
+.timeline-date-head.timeline-week-start,
+.timeline-day.timeline-week-start {
+    border-left: 1px solid rgb(0 0 0 / 0.22);
+}
+.dark .timeline-date-head.timeline-week-start,
+.dark .timeline-day.timeline-week-start {
+    border-left-color: rgb(255 255 255 / 0.16);
 }
 .timeline-name {
-    font-family: 'Rajdhani', sans-serif;
+    font-family: var(--admin-timeline-font, 'Rajdhani'), sans-serif;
     font-weight: 700;
     min-height: 24px;
     padding: calc(1px * var(--timeline-zoom, 1))
@@ -2833,6 +3488,9 @@ main:has(> .timeline-page) {
 }
 .timeline-occupancy {
     padding-inline: calc(8px * var(--timeline-zoom, 1));
+    /* A long press opens the quick-action menu, not the iOS link preview. */
+    -webkit-touch-callout: none;
+    user-select: none;
     transition:
         background-color 350ms ease,
         border-color 350ms ease,

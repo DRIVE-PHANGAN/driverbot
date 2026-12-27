@@ -1,0 +1,127 @@
+/* Scooters and cars pages: the dates form is its own card, like the home page
+   "When do you need a ride?" card (.v2-dates-card). */
+body.source-page .catalog-search-panel .catalog-dates-card {
+    grid-column: 1 / -1;
+    margin: 6px 0 0;
+    padding: 24px;
+    border: 1px solid rgba(244, 241, 234, 0.18);
+    border-radius: 14px;
+    /* No backdrop-filter: it would trap the fixed calendar popover inside the card. */
+    background: rgba(10, 14, 24, 0.9);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+body.source-page .catalog-search-panel:has(.catalog-dates-card) {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+body.source-page .catalog-dates-card .catalog-dates-heading {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+}
+body.source-page .catalog-dates-card .catalog-dates-heading h2 {
+    margin: 0 0 14px;
+    font:
+        400 24px/1.2 Anton,
+        'Noto Sans Thai',
+        Impact,
+        sans-serif;
+    text-transform: uppercase;
+    color: #f4f1ea;
+}
+body.source-page .catalog-dates-card .catalog-search-panel .field > label,
+body.source-page .catalog-dates-card .field > label {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+body.source-page .catalog-dates-card .date-picker-trigger {
+    min-height: 48px;
+    border-radius: 12px;
+}
+body.source-page
+    .catalog-search-panel
+    .catalog-dates-card
+    .filter-date-row
+    > button {
+    min-height: 48px;
+    margin-top: 29px;
+    padding: 10px 26px;
+    border-radius: 999px;
+}
+body.source-page .catalog-dates-card .field-help {
+    margin-top: 8px;
+    font-size: 12px;
+}
+/* "Minimum rental period for booking: N days" sits right after the "Pickup date" label. */
+body.source-page .catalog-dates-card .date-label-note {
+    margin-left: 14px;
+    color: #ff8a3d;
+    font-size: 13px;
+    font-weight: 600;
+}
+body.source-page .catalog-dates-card .catalog-pending-notice {
+    margin: 10px 0 0;
+}
+body.source-page .catalog-dates-card .catalog-filter-toolbar {
+    margin: 14px 0 0;
+    justify-content: space-between;
+}
+body.source-page .catalog-dates-card .catalog-filter-toolbar .reset-link {
+    padding-top: 0;
+}
+@media (max-width: 950px) {
+    body.source-page .catalog-search-panel .catalog-dates-card {
+        padding: 18px;
+    }
+}
+@media (max-width: 720px) {
+    /* On phones the whole filter panel is already a bordered card: no card inside a card. */
+    body.source-page .catalog-search-panel .catalog-dates-card {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+    body.source-page
+        .catalog-search-panel
+        .catalog-dates-card
+        .filter-date-row
+        > button {
+        width: 100%;
+        margin-top: 12px;
+    }
+}
+/* The filters box above the dates card gets the same rounded corners. */
+@media (min-width: 721px) {
+    body.source-page .catalog-advanced-content {
+        border-radius: 14px;
+    }
+}
+/* Phones: two narrow columns leave no room beside "Pickup date", so the note
+   becomes its own line above both date fields. */
+@media (max-width: 720px) {
+    body.source-page .catalog-dates-card .date-fields {
+        position: relative;
+        padding-top: 24px;
+    }
+    body.source-page .catalog-dates-card .date-label-note {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        margin: 0;
+        font-size: 12px;
+    }
+}
+/* No dates yet: the results summary row has nothing visible, so it takes no space. */
+body.source-page .catalog-results-summary.catalog-results-summary-empty {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-height: 0;
+}

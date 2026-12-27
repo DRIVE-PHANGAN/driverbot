@@ -36,6 +36,8 @@ class TimelineController extends Controller
             'timeline' => $timeline,
             'filters' => $filters,
             'status_colors' => (object) $colors->overrides(),
+            // Palettes of the dark admin design styles; the page picks the one in use.
+            'theme_status_colors' => $colors->themeColors(),
             'options' => [
                 'vehicle_types' => array_column(VehicleType::cases(), 'value'),
                 'statuses' => [

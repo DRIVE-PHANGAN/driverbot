@@ -1,3 +1,4 @@
+import { setupCardGlow } from './cardGlow';
 import { setupVehicleGalleries } from './gallery';
 import { setupPhoneControls } from './phone';
 import { setupDatePickers } from './datePicker';
@@ -1561,6 +1562,7 @@ setupHomeDates();
 setupQuotes();
 setupCalendar();
 setupVehicleGalleries();
+setupCardGlow();
 setupCustomerCancellation();
 setupInformationPages();
 setupCustomerBotLogin();

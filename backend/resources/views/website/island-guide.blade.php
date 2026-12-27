@@ -22,19 +22,14 @@
 @if(!empty($cms_page))
     @include('website.partials.cms-blocks')
 @else
-<div class="information-page guide-page">
+<div class="information-page guide-page" data-guide>
     <section class="catalog-hero guide-hero" aria-labelledby="guide-title" data-source-section="hero" data-source-node="206:4717">
         <picture class="catalog-picture"><img src="/website/images/original-island-hero-optimized.webp" width="1440" height="580" alt="" fetchpriority="high"></picture>
         <div class="container catalog-hero-content"><p class="eyebrow">{{ $p('guide.hero_kicker') }}</p><h1 id="guide-title">{{ $p('guide.hero_title') }}<span>{{ $p('guide.hero_accent') }}</span></h1><p>{{ $p('guide.hero_body') }}</p>
-            <div class="catalog-category-group" data-source-section="categories"><p class="catalog-category-heading">{{ $t('categories') }}:</p><nav class="catalog-hero-categories" aria-label="{{ $t('categories') }}"><a class="button button-outline" href="{{ $navigation['scooters'] }}">{{ $t('all_scooters') }} <span aria-hidden="true">›</span></a>@foreach($guideCategories ?? [] as $category)<a class="button button-outline" href="{{ $category['url'] }}">{{ $category['name'] }} <span aria-hidden="true">›</span></a>@endforeach</nav></div>
+            <div class="catalog-category-group" data-source-section="categories"><p class="catalog-category-heading">{{ $t('categories') }}:</p><div class="catalog-hero-categories guide-filters" role="group" aria-label="{{ $p('guide.filter_label') }}" data-guide-controls hidden>@foreach(['all', 'beaches', 'nature', 'food', 'viewpoints'] as $category)<button class="button button-outline" type="button" data-guide-filter="{{ $category }}" aria-pressed="{{ $category === 'all' ? 'true' : 'false' }}">{{ $p('guide.'.$category) }}</button>@endforeach</div></div>
         </div>
     </section>
-    <section class="information-container information-section" aria-labelledby="guide-spots-title" data-source-section="spots" data-source-node="193:4422" data-guide>
-        <div class="guide-filters" role="group" aria-label="{{ $p('guide.filter_label') }}" data-guide-controls hidden>
-            @foreach(['all', 'beaches', 'nature', 'food', 'viewpoints'] as $category)
-                <button class="button button-outline" type="button" data-guide-filter="{{ $category }}" aria-pressed="{{ $category === 'all' ? 'true' : 'false' }}">{{ $p('guide.'.$category) }}</button>
-            @endforeach
-        </div>
+    <section class="information-container information-section" aria-labelledby="guide-spots-title" data-source-section="spots" data-source-node="193:4422">
         <p class="information-eyebrow">{{ $p('guide.spots_kicker') }}</p><h2 id="guide-spots-title">{{ $p('guide.spots_title') }}</h2>
         <p class="guide-filter-count" role="status" aria-live="polite" data-guide-count data-count-label="{{ $p('guide.place_count', ['count' => ':count']) }}">{{ $p('guide.place_count', ['count' => count($spots)]) }}</p>
         <div class="guide-spots">
@@ -67,7 +62,6 @@
         <p class="information-eyebrow">{{ $p('guide.safety_kicker') }}</p><h2 id="guide-safety-title">{{ $p('guide.safety_title') }}</h2>
         <ul class="guide-safety">@foreach(range(1, 4) as $tip)<li><img src="/website/icons/guide-safety-{{ $tip }}.svg" width="28" height="28" alt=""><span>{{ $p('guide.safety_'.$tip) }}</span></li>@endforeach</ul>
     </section>
-    @include('website.partials.information-cta')
 </div>
 @endif
 @endsection

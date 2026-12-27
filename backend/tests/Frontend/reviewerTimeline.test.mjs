@@ -18,7 +18,7 @@ test('timeline keeps owner-only controls behind manage', async () => {
     const page = await source('js/pages/timeline/Index.vue');
 
     for (const marker of [
-        /<Button v-if="canManage" variant="outline" as-child>\s*<Link\s+href="\/settings\/timeline-colors"/,
+        /<Button v-if="canManage" variant="outline" as-child>\s*<Link\s+href="\/settings\/appearance#timeline-colors"/,
         /v-if="canManage"\s+type="button"[\s\S]{0,200}data-maintenance-mode/,
         /v-if="canManage"\s+:href="`\/vehicles\/\$\{row\.id\}\/edit`"/,
         /v-else-if="canManage"[\s\S]{0,2000}@click="openMaintenance\(row, occupancy\)"/,

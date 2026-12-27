@@ -456,7 +456,24 @@ class WebsiteTest extends TestCase
         $this->post('/en/book/'.$this->vehicle->id, $this->payload())->assertStatus(303);
     }
 
-    public function test_card_price_preview_uses_shared_minimum_period_and_actual_calendar_month_dates(): void
+    public function test_card_day_price_is_the_one_day_tariff_even_with_a_longer_minimum_rental(): void
+    {
+        RentalPolicy::query()->updateOrCreate(['id' => 1], ['minimum_days' => 5]);
+        $this->vehicle->priceTiers()->where('tier_key', '1d')->update(['package_total' => 1500]);
+
+        $preview = app(PublicCatalog::class)->present($this->vehicle->refresh(), 'en')['pricePreview'];
+        $this->assertSame(5, $preview['minimum_days']);
+        $this->assertSame(1, $preview['day']['total_days']);
+        $this->assertSame(1500, $preview['day']['final_total']);
+        $this->assertSame(1500.0, $preview['day']['average_daily']);
+        // The minimum still applies to real quotes and bookings.
+        $start = WebsitePickupDate::earliest();
+        $this->getJson('/en/vehicles/'.$this->vehicle->id.'/quote?starts_on='.$start->format('Y-m-d').'&ends_on='.$start->addDay()->format('Y-m-d'))->assertUnprocessable();
+        $this->get('/en/cars')->assertOk()->assertSee('1,500');
+        $this->get(route('website.vehicle', ['locale' => 'en', 'slug' => app(PublicCatalog::class)->slug($this->vehicle)]))->assertOk()->assertSee('Minimum rental: 5 days');
+    }
+
+    public function test_card_price_preview_uses_the_one_day_tariff_and_actual_calendar_month_dates(): void
     {
         RentalPolicy::query()->updateOrCreate(['id' => 1], ['minimum_days' => 3]);
         foreach ([['2027-01-31', '2027-02-28', 28], ['2027-03-01', '2027-04-01', 31]] as [$start, $end, $days]) {
@@ -464,8 +481,9 @@ class WebsiteTest extends TestCase
             $preview = app(PublicCatalog::class)->present($this->vehicle, 'en')['pricePreview'];
             $this->assertSame($start, $preview['starts_on']);
             $this->assertSame(3, $preview['minimum_days']);
-            $this->assertSame(3, $preview['day']['total_days']);
-            $this->assertSame(3000, $preview['day']['final_total']);
+            // "/ day" is the 1-day tariff, not the average over the minimum period.
+            $this->assertSame(1, $preview['day']['total_days']);
+            $this->assertSame(1000, $preview['day']['final_total']);
             $this->assertSame(1000.0, $preview['day']['average_daily']);
             $this->assertSame($end, $preview['month']['end_date']);
             $this->assertSame($days, $preview['month']['total_days']);

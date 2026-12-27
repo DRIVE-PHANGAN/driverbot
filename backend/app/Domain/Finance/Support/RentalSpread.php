@@ -10,7 +10,8 @@ use Carbon\CarbonImmutable;
 /**
  * Shared rules for spreading a booking's agreed money over its rental days.
  *
- * Money is the latest immutable price snapshot. It is spread evenly over the rental days,
+ * Money is the latest immutable price snapshot plus the delivery fees (bringing and
+ * collecting the bike). It is spread evenly over the rental days,
  * so a rental that crosses a period boundary only counts the days inside the period.
  * The return day is not a rental day, and a same-day rental still bills one day.
  */
@@ -43,13 +44,26 @@ final class RentalSpread
         return [$start, $end->greaterThan($start) ? $end : $start->addDay()];
     }
 
-    /** Agreed total of the booking; the latestPriceSnapshot relation must be loaded. */
+    /**
+     * Agreed total of the booking: rental price plus delivery fees. The
+     * latestPriceSnapshot relation and the delivery fee columns must be loaded.
+     */
     public static function total(Booking $booking): float
     {
         $snapshot = $booking->getRelation('latestPriceSnapshot');
+        $rental = $snapshot instanceof BookingPriceSnapshot ? (float) $snapshot->getAttribute('final_total') : 0.0;
 
-        return $snapshot instanceof BookingPriceSnapshot ? (float) $snapshot->getAttribute('final_total') : 0.0;
+        return $rental + self::delivery($booking);
     }
+
+    /** Delivery fees of the booking in whole baht (bringing plus collecting the bike). */
+    public static function delivery(Booking $booking): int
+    {
+        return (int) $booking->getAttribute('delivery_start_fee_thb') + (int) $booking->getAttribute('delivery_finish_fee_thb');
+    }
+
+    /** Columns that RentalSpread::total() reads besides the price snapshot. */
+    public const TOTAL_COLUMNS = ['delivery_start_fee_thb', 'delivery_finish_fee_thb'];
 
     /** Whole days shared by two half-open day ranges. */
     public static function overlap(CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $from, CarbonImmutable $to): int

@@ -75,7 +75,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Refuse before route-model binding, so a blocked delete never even loads the record.
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsureAdminMayDelete::class);
 
-        $middleware->encryptCookies(except: ['admin_locale', 'appearance', 'sidebar_state']);
+        $middleware->encryptCookies(except: ['admin_locale', 'appearance', 'admin_style', 'sidebar_state']);
 
         $middleware->web(prepend: [SelectCustomerSession::class], append: [
             EnsureCustomerSession::class,

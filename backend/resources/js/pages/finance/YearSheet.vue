@@ -34,6 +34,7 @@ type CellBooking = {
     status: BookingStatus;
     days: number;
     total: number;
+    delivery: number;
     share: number;
 };
 type CellRecord = {
@@ -560,6 +561,16 @@ function removeEntry(entry: CellRecord): void {
                                                 total: money(booking.total),
                                             })
                                         }}
+                                        <template v-if="booking.delivery">
+                                            ·
+                                            {{
+                                                t('incl. delivery :amount', {
+                                                    amount: money(
+                                                        booking.delivery,
+                                                    ),
+                                                })
+                                            }}
+                                        </template>
                                     </small>
                                     <strong>{{ money(booking.share) }}</strong>
                                 </li>

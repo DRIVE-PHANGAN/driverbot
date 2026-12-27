@@ -109,6 +109,23 @@ export function vehicleNameSegments(
         .map((text) => ({ text, ink: paints[text.toLowerCase()] ?? null }));
 }
 
+// Catalogue names put ABS in different places ("Filano 125cc, ABS, Blue, 2027"
+// next to "PCX 160cc, Black, 2022"). Show it last so every row reads model,
+// colour, year, then extras. Display only: the stored name is unchanged.
+export function vehicleDisplayName(name: string): string {
+    if (!/\bABS\b/i.test(name) || /,\s*ABS\s*$/i.test(name)) {
+        return name;
+    }
+
+    const parts = name
+        .replace(/\bABS\b/gi, '')
+        .split(',')
+        .map((part) => part.replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+
+    return parts.length > 0 ? [...parts, 'ABS'].join(', ') : name;
+}
+
 export function vehicleRowColor(id: number): string {
     return rowColors[Math.abs(Math.trunc(id) - 1) % rowColors.length];
 }
@@ -173,7 +190,11 @@ export function timelineMonthBands(
         const month = day.date.slice(0, 7);
         const previous = bands.at(-1);
 
-        if (previous && previous.month === month && previous.span < 7) {
+        // A band per week (Monday to Sunday), cut at month changes, so the
+        // month name repeats over every week.
+        const monday = new Date(`${day.date}T00:00:00Z`).getUTCDay() === 1;
+
+        if (previous && previous.month === month && !monday) {
             previous.span += 1;
         } else {
             bands.push({ start: index, span: 1, label: day.month, month });
@@ -358,4 +379,46 @@ export function occupancyLanes<T extends OccupancyRange>(
             display_span_days: bounds.end - bounds.start,
         };
     });
+}
+
+// Hues that tint finished bookings in the dark admin design styles, so
+// neighbouring history bars are told apart instead of one flat grey.
+const historyHues = [
+    '#6366F1',
+    '#0EA5E9',
+    '#14B8A6',
+    '#22C55E',
+    '#EAB308',
+    '#F97316',
+    '#EC4899',
+    '#A855F7',
+];
+
+export function timelineHistoryColor(
+    base: string,
+    id: number | string,
+    amount = 0.42,
+): string {
+    if (!/^#[0-9a-f]{6}$/i.test(base)) {
+        return base;
+    }
+
+    const key = String(id);
+    let hash = 0;
+
+    for (let index = 0; index < key.length; index += 1) {
+        hash = (hash * 31 + key.charCodeAt(index)) >>> 0;
+    }
+
+    const hue = historyHues[hash % historyHues.length];
+    const mix = [1, 3, 5].map((offset) => {
+        const from = Number.parseInt(base.slice(offset, offset + 2), 16);
+        const to = Number.parseInt(hue.slice(offset, offset + 2), 16);
+
+        return Math.round(from + (to - from) * amount)
+            .toString(16)
+            .padStart(2, '0');
+    });
+
+    return `#${mix.join('')}`.toUpperCase();
 }

@@ -1,5 +1,12 @@
 import type { ComputedRef, Ref } from 'vue';
 import { computed, onMounted, ref } from 'vue';
+import {
+    applyAdminStyle,
+    isDarkOnlyStyle,
+    readAdminStyle,
+} from '@/lib/adminStyles';
+import { applyAdminFonts, readAdminFonts } from '@/lib/adminFonts';
+import { initializePointerGlow } from '@/lib/adminPointerGlow';
 import type { Appearance, ResolvedAppearance } from '@/types';
 
 export type { Appearance, ResolvedAppearance };
@@ -12,6 +19,16 @@ export type UseAppearanceReturn = {
 
 export function updateTheme(value: Appearance): void {
     if (typeof window === 'undefined') {
+        return;
+    }
+
+    const style = readAdminStyle();
+    applyAdminStyle(style);
+
+    // The new design styles are dark designs, so they ignore Light / System.
+    if (isDarkOnlyStyle(style)) {
+        document.documentElement.classList.add('dark');
+
         return;
     }
 
@@ -81,6 +98,12 @@ export function initializeTheme(): void {
 
     // Set up system theme change listener...
     mediaQuery()?.addEventListener('change', handleSystemThemeChange);
+
+    // Pointer light of the dark admin design styles (no effect in Classic).
+    initializePointerGlow();
+
+    // Personal fonts chosen in Design & colors.
+    applyAdminFonts(readAdminFonts());
 }
 
 const appearance = ref<Appearance>('system');

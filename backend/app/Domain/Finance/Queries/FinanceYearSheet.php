@@ -70,7 +70,7 @@ final class FinanceYearSheet
             ->whereDate('ends_on', '>=', $yearStart->toDateString())
             ->with('latestPriceSnapshot')
             ->orderBy('starts_on')->orderBy('id')
-            ->get(['id', 'vehicle_id', 'starts_on', 'ends_on', 'status']);
+            ->get(['id', 'vehicle_id', 'starts_on', 'ends_on', 'status', ...RentalSpread::TOTAL_COLUMNS]);
 
         foreach ($bookings as $booking) {
             $id = $assetByVehicle[(int) $booking->vehicle_id];
@@ -93,6 +93,7 @@ final class FinanceYearSheet
                     'status' => (string) $booking->getRawOriginal('status'),
                     'days' => $inside,
                     'total' => (int) round($total),
+                    'delivery' => RentalSpread::delivery($booking),
                     'share' => (int) round($share),
                 ];
             }

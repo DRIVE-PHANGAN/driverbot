@@ -231,6 +231,8 @@ export type BookingDetail = BookingListItem & {
         helmets_quantity: number;
         delivery_required: boolean;
         delivery_address: string | null;
+        delivery_start_fee_thb: number | null;
+        delivery_finish_fee_thb: number | null;
     };
     terms: {
         version: string | null;
@@ -281,6 +283,22 @@ export type BookingDetail = BookingListItem & {
     group?: BookingGroupSummary | null;
     swap_chain?: BookingSwapChain | null;
 };
+
+/** An action picked in the timeline menu that the booking window opens. */
+export type BookingWindowAction =
+    | 'approve'
+    | 'activate'
+    | 'complete'
+    | 'dates'
+    | 'cancel'
+    | 'no_show'
+    | 'price';
+
+/** What was picked in the timeline booking menu. */
+export type TimelineBookingMenuPick =
+    | { kind: 'view' }
+    | { kind: 'edit'; action: BookingWindowAction | null }
+    | { kind: 'page' };
 
 /** One rental split by bike swaps: each piece is its own booking with its own bike and dates. */
 export type BookingSwapChain = {

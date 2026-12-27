@@ -240,6 +240,8 @@ class AdminBookingPresenter
                 'helmets_quantity' => (int) $booking->helmets_quantity,
                 'delivery_required' => (bool) $booking->delivery_required,
                 'delivery_address' => $this->nullableString($booking->delivery_address),
+                'delivery_start_fee_thb' => $booking->delivery_start_fee_thb === null ? null : (int) $booking->delivery_start_fee_thb,
+                'delivery_finish_fee_thb' => $booking->delivery_finish_fee_thb === null ? null : (int) $booking->delivery_finish_fee_thb,
             ],
             'terms' => $booking->terms_accepted_at === null ? null : [
                 'version' => $this->nullableString($booking->terms_version),

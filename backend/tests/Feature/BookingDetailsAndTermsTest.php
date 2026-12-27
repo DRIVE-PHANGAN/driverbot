@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Bookings\Enums\BookingStatus;
+use App\Domain\Bookings\Services\BookingStatusMutationGuard;
 use App\Domain\Customers\Services\CustomerTermsService;
 use App\Models\Booking;
 use App\Models\Customer;
@@ -54,6 +56,57 @@ class BookingDetailsAndTermsTest extends TestCase
         $this->assertNull($booking->deposit_received_by_admin_id);
         $this->assertNull($booking->prepayment_received_at);
         $this->assertDatabaseHas('audit_logs', ['action' => 'booking.details_updated']);
+    }
+
+    public function test_delivery_fees_are_saved_alone_also_after_completion(): void
+    {
+        $booking = app(BookingStatusMutationGuard::class)->run(fn (): Booking => Booking::factory()->create([
+            'status' => BookingStatus::Completed, 'prepayment_amount' => '500.00',
+        ]));
+        $url = route('bookings.details.update', $booking);
+        $this->patch($url, ['expected_details_version' => 1, 'delivery_start_fee_thb' => 300])->assertRedirect('/login');
+        $this->actingAs(User::factory()->create());
+
+        $this->patch($url, ['expected_details_version' => 1, 'delivery_start_fee_thb' => 300, 'delivery_finish_fee_thb' => 250])
+            ->assertSessionHasNoErrors();
+        $booking->refresh();
+        $this->assertSame(300, $booking->delivery_start_fee_thb);
+        $this->assertSame(250, $booking->delivery_finish_fee_thb);
+        // Saving only the fees keeps everything else as it was.
+        $this->assertSame('completed', $booking->getRawOriginal('status'));
+        $this->assertSame('500.00', $booking->prepayment_amount);
+        $this->assertSame(2, $booking->details_version);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'booking.details_updated']);
+
+        // An empty or zero fee clears it.
+        $this->patch($url, ['expected_details_version' => 2, 'delivery_start_fee_thb' => null, 'delivery_finish_fee_thb' => 0])
+            ->assertSessionHasNoErrors();
+        $booking->refresh();
+        $this->assertNull($booking->delivery_start_fee_thb);
+        $this->assertNull($booking->delivery_finish_fee_thb);
+
+        foreach ([-1, 1000001, 10.5, 'abc'] as $invalid) {
+            $this->patchJson($url, ['expected_details_version' => 3, 'delivery_finish_fee_thb' => $invalid])
+                ->assertUnprocessable()->assertJsonValidationErrors('delivery_finish_fee_thb');
+        }
+    }
+
+    public function test_the_timeline_window_stays_on_the_timeline_after_saving(): void
+    {
+        $booking = Booking::factory()->create();
+        $this->actingAs(User::factory()->create());
+        $timeline = '/timeline?starts_on=2027-01-01&ends_on=2027-01-31';
+        $url = route('bookings.details.update', ['booking' => $booking, 'return_to' => $timeline]);
+        $data = ['expected_details_version' => 1, 'delivery_start_fee_thb' => 100];
+
+        $this->patch($url, $data, ['X-Timeline-Stay' => '1'])->assertRedirect($timeline);
+        $data = ['expected_details_version' => 2, 'delivery_start_fee_thb' => 200];
+        // Without the header the booking page opens, as before.
+        $this->patch($url, $data)->assertRedirect(route('bookings.show', ['booking' => $booking, 'return_to' => $timeline]));
+        // The header never sends anywhere but a safe timeline address.
+        $data = ['expected_details_version' => 3, 'delivery_start_fee_thb' => 300];
+        $this->patch(route('bookings.details.update', ['booking' => $booking, 'return_to' => 'https://evil.test/timeline']), $data, ['X-Timeline-Stay' => '1'])
+            ->assertRedirect(route('bookings.show', $booking));
     }
 
     public function test_receipt_requires_amount_and_money_precision_is_validated(): void

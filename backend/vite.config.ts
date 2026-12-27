@@ -15,6 +15,50 @@ export default defineConfig({
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600],
                 }),
+                // Optional admin fonts (Settings → Design & colors, see
+                // resources/js/lib/adminFonts.ts). Not preloaded: a browser
+                // downloads one only when an administrator picks it.
+                // Panel text fonts.
+                ...[
+                    'Inter',
+                    'Manrope',
+                    'Montserrat',
+                    'Rubik',
+                    'Roboto',
+                    'Open Sans',
+                    'IBM Plex Sans',
+                    'Fira Sans',
+                    'Golos Text',
+                    'Onest',
+                    'Nunito',
+                    'Ubuntu',
+                ].map((family) =>
+                    bunny(family, {
+                        weights: [400, 500, 700],
+                        subsets: ['latin', 'cyrillic'],
+                        preload: false,
+                    }),
+                ),
+                // Timeline-only fonts (the grid is always bold).
+                ...[
+                    'Exo 2',
+                    'Oswald',
+                    'Roboto Condensed',
+                    'Play',
+                    'JetBrains Mono',
+                    'Fira Code',
+                ].map((family) =>
+                    bunny(family, {
+                        weights: [700],
+                        subsets: ['latin', 'cyrillic'],
+                        preload: false,
+                    }),
+                ),
+                bunny('Russo One', {
+                    weights: [400],
+                    subsets: ['latin', 'cyrillic'],
+                    preload: false,
+                }),
             ],
         }),
         inertia(),

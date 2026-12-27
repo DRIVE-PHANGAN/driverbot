@@ -189,6 +189,8 @@ class Booking extends Model
             'historical_recorded_at' => 'immutable_datetime',
             'prepayment_amount' => 'decimal:2',
             'deposit_amount' => 'decimal:2',
+            'delivery_start_fee_thb' => 'integer',
+            'delivery_finish_fee_thb' => 'integer',
             'passport_held_as_deposit' => 'boolean',
             'incident_amount_thb' => 'decimal:2',
             'prepayment_received_at' => 'datetime',

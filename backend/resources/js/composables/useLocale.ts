@@ -59,6 +59,16 @@ const russianMessages: Record<string, string> = {
         'Эти цвета статусов увидят все, у кого есть доступ к таймлайну.',
     'Choose a color for :status': 'Выбрать цвет для статуса «:status»',
     'Use color :color': 'Выбрать цвет :color',
+    'Any color (RGB)': 'Любой цвет (RGB)',
+    'Booking details': 'Бронь',
+    'Pickup date': 'Выдача',
+    Return: 'Возврат',
+    'Not received': 'Не получено',
+    'Client comment': 'Комментарий клиента',
+    'Admin note': 'Заметка администратора',
+    'Loading...': 'Загрузка...',
+    'Could not load the booking.': 'Не удалось загрузить бронь.',
+    'Any color for :status': 'Любой цвет для :status',
     'Use six hexadecimal digits after #.':
         'Введите # и шесть символов от 0 до 9 или от A до F.',
     'Timeline colors changed. Load the current colors before saving.':
@@ -569,6 +579,52 @@ const russianMessages: Record<string, string> = {
     'Appearance settings': 'Настройки оформления',
     'Update the appearance settings for your account':
         'Настройте оформление своего аккаунта',
+    'Design style': 'Стиль оформления',
+    'Choose how the admin panel looks. Every style except Classic is always dark.':
+        'Выберите, как выглядит админка. Все стили, кроме классического, всегда тёмные.',
+    Classic: 'Классический',
+    'The original look, follows Light / Dark / System':
+        'Исходный вид, следует выбору Светлая / Тёмная / Системная',
+    'Midnight blue': 'Полночный синий',
+    'Deep navy with indigo glow': 'Глубокий тёмно-синий с индиго-свечением',
+    'Silver grey': 'Серебристо-серый',
+    'Graphite and brushed silver, soft light':
+        'Графит и матовое серебро, мягкий свет',
+    'Black style': 'Чёрный',
+    'Pure black, hairlines, warm amber details':
+        'Чистый чёрный, тонкие линии, тёплые янтарные акценты',
+    'This style is always dark': 'Этот стиль всегда тёмный',
+    'Design & colors': 'Дизайн и цвета',
+    'The look of the admin panel for your account: theme, style and fonts.':
+        'Как выглядит админка в вашем аккаунте: тема, стиль и шрифты.',
+    Fonts: 'Шрифты',
+    'Saved in this browser, for your account only.':
+        'Сохраняется в этом браузере, только для вас.',
+    'Each style has its own status colors. They are shared with everyone who uses the timeline in that style.':
+        'У каждого стиля свои цвета статусов. Их видят все, кто открывает таймлайн в этом стиле.',
+    'in use': 'выбран',
+    'Panel text': 'Текст админки',
+    'Menus, tables, forms and buttons.': 'Меню, таблицы, формы и кнопки.',
+    'Timeline text': 'Текст таймлайна',
+    'Vehicle names and booking bars on the timeline.':
+        'Названия транспорта и брони на таймлайне.',
+    original: 'исходный',
+    'no Cyrillic': 'без кириллицы',
+    'Finance Blue': 'Финансы: синий',
+    'Finance Black': 'Финансы: чёрный',
+    'Finance Silver': 'Финансы: серебро',
+    'Finance look: navy, neon blue and violet glass':
+        'Как в финансах: тёмно-синий, неоново-синее и фиолетовое стекло',
+    'Finance look: hairline grid, sharp corners, no glow':
+        'Как в финансах: тонкая сетка, острые углы, без свечения',
+    'Finance look: blue-grey steel, light from the top':
+        'Как в финансах: сине-серая сталь, свет сверху',
+    'Timeline preview': 'Превью таймлайна',
+    Palette: 'Палитра',
+    'Changes show here at once. Colors apply to the timeline after saving; style and fonts right away.':
+        'Изменения видны здесь сразу. Цвета попадут на таймлайн после сохранения, стиль и шрифты — сразу.',
+    INT: 'ВНУТР',
+    OFF: 'ВЫКЛ',
     'Profile settings': 'Настройки профиля',
     'Update your name and email address':
         'Измените имя и адрес электронной почты',
@@ -682,6 +738,11 @@ const russianMessages: Record<string, string> = {
     'The 1-day tariff equals the seasonal base price. Packages from 7 days are calculated by the discount formula and rounded down to 50 THB.':
         'Тариф на 1 день равен базовой цене сезона. Пакеты от 7 дней рассчитываются по формуле скидок и округляются вниз до 50 бат.',
     'Price must be a multiple of 50 THB.': 'Цена должна быть кратна 50 бат.',
+    'Base prices must be multiples of 50 THB.':
+        'Базовые цены должны быть кратны 50 бат.',
+    'Select a discount template.': 'Выберите шаблон скидок.',
+    'Package totals in THB. Amounts are saved exactly as entered, without rounding.':
+        'Итоговые цены за период в THB. Суммы сохраняются точно как введены, без округления.',
     'Price must be a positive whole number.':
         'Цена должна быть положительным целым числом.',
     'Price must be a positive whole number divisible by 50 THB.':
@@ -716,6 +777,25 @@ const russianMessages: Record<string, string> = {
     'Interpolation mode': 'Способ интерполяции',
     'Linear between packages': 'Линейно между пакетами',
     'Delayed discount': 'Отложенная скидка',
+    'Smooth daily rate': 'Плавная цена за день',
+    'Package daily rate': 'Цена дня из пакета',
+    'Late discount (curve)': 'Поздняя скидка (кривая)',
+    'Early discount (curve)': 'Ранняя скидка (кривая)',
+    'Every extra day adds the same amount until the next package price is reached.':
+        'Каждый дополнительный день добавляет одинаковую сумму, пока не будет достигнута цена следующего пакета.',
+    'The first extra days cost the full package daily rate, then the price moves evenly to the next package.':
+        'Первые дополнительные дни стоят по полной дневной цене пакета, затем цена равномерно идёт к следующему пакету.',
+    'The price per day decreases evenly from one package daily rate to the next.':
+        'Цена за день равномерно снижается от дневной цены одного пакета к дневной цене следующего.',
+    'Each extra day costs the daily rate of the previous package, never more than the next package.':
+        'Каждый дополнительный день стоит по дневной цене предыдущего пакета, но не дороже следующего пакета.',
+    'Extra days are expensive at first and get cheaper closer to the next package.':
+        'Сначала дополнительные дни дорогие, ближе к следующему пакету они дешевеют.',
+    'The first extra days are cheap; the price climbs faster closer to the next package.':
+        'Первые дополнительные дни дешёвые, ближе к следующему пакету цена растёт быстрее.',
+    'Used only by Delayed discount.':
+        'Используется только в режиме «Отложенная скидка».',
+    ':amount/day': ':amount/день',
     'Rounding increment, THB': 'Шаг округления, THB',
     'Days before discount starts': 'Дней до начала скидки',
     'Cap at next package': 'Ограничивать следующим пакетом',
@@ -1036,6 +1116,7 @@ const russianMessages: Record<string, string> = {
     'Collapse calendar': 'Свернуть календарь',
     'Calendar range': 'Период календаря',
     'Show :count days from today': 'Показать :count дней от сегодня',
+    'Show :count days': 'Показать :count дней',
     'Rental operations': 'Управление арендой',
     'Export CSV': 'Экспорт CSV',
     active: 'активные',
@@ -1403,6 +1484,15 @@ const russianMessages: Record<string, string> = {
     'Entries in this cell': 'Записей в этой клетке',
     'Days in this month: :count': 'Дней в этом месяце: :count',
     'booking total :total': 'вся бронь :total',
+    'incl. delivery :amount': 'в т.ч. доставка :amount',
+    'Delivery fees': 'Доставка (оплата)',
+    'Delivery to customer': 'Доставка к клиенту',
+    'Pickup from customer': 'Забор у клиента',
+    'Delivery fees count as booking income in Finance and can be changed after the rental too.':
+        'Доставка входит в доход брони в Финансах; её можно менять и после завершения аренды.',
+    'Delivery fees saved.': 'Доставка сохранена.',
+    'Change dates': 'Изменить даты',
+    'Edit booking': 'Редактировать бронь',
     'No rentals in this month.': 'В этом месяце аренд нет.',
     'No expenses in this month.': 'В этом месяце расходов нет.',
     'Income comes from confirmed bookings, spread over the rental days, plus typed income. Expenses are the typed amounts and the purchase price in the month of purchase. To put an amount in a cell, select it and type the number, then press Enter. Tap a cell to see its amounts, add one with a date, category and note, change or remove it.':

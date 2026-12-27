@@ -2,6 +2,7 @@
 
 use App\Domain\Website\WebsiteImages;
 use App\Http\Controllers\Auth\PinLoginController;
+use App\Http\Controllers\Settings\AppearanceController;
 use App\Http\Controllers\Settings\BotTextsController;
 use App\Http\Controllers\Settings\PinController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -40,7 +41,7 @@ Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::c
         ->middleware('throttle:6,1')
         ->name('user-password.update');
 
-    Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
+    Route::get('settings/appearance', [AppearanceController::class, 'edit'])->name('appearance.edit');
 
     Route::get('settings/bot-texts', [BotTextsController::class, 'edit'])->name('bot-texts.edit');
     Route::patch('settings/bot-texts/draft', [BotTextsController::class, 'draft'])->name('bot-texts.draft');

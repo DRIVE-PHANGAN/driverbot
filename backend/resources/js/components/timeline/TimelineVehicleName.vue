@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import {
+    vehicleDisplayName,
     vehicleNameLines,
     vehicleNameSegments,
 } from '@/lib/timelinePresentation';
 const props = defineProps<{ name: string; stacked?: boolean }>();
-const segments = computed(() => vehicleNameSegments(props.name));
-const lines = computed(() => vehicleNameLines(props.name));
+const displayName = computed(() => vehicleDisplayName(props.name));
+const segments = computed(() => vehicleNameSegments(displayName.value));
+const lines = computed(() => vehicleNameLines(displayName.value));
 </script>
 
 <template>

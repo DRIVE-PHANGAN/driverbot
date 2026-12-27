@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import PerDayHint from '@/components/pricing/PerDayHint.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,10 +9,14 @@ import { useLocale } from '@/composables/useLocale';
 import {
     pricingSeasons,
     pricingTiers,
+    pricingTierDays,
     pricingTierLabels,
     pricingSeasonLabels,
 } from '@/lib/pricingTools';
-import type { PricingCalculationSettings } from '@/types';
+import type {
+    PricingCalculationSettings,
+    PricingInterpolationMode,
+} from '@/types';
 
 const settings = defineModel<PricingCalculationSettings>({ required: true });
 const props = defineProps<{
@@ -20,6 +25,7 @@ const props = defineProps<{
     autoMatrix?: Record<string, number[]> | null;
     previewPending?: boolean;
     autoLongTotal?: number | null;
+    prices?: Record<string, Record<string, number | string>>;
 }>();
 const error = (field: string) =>
     props.errors?.['calculation_settings.' + field];
@@ -32,6 +38,51 @@ const emit = defineEmits<{
     ];
 }>();
 const { t, locale } = useLocale();
+const modeOptions: {
+    value: PricingInterpolationMode;
+    label: string;
+    description: string;
+}[] = [
+    {
+        value: 'linear',
+        label: 'Linear between packages',
+        description:
+            'Every extra day adds the same amount until the next package price is reached.',
+    },
+    {
+        value: 'delayed',
+        label: 'Delayed discount',
+        description:
+            'The first extra days cost the full package daily rate, then the price moves evenly to the next package.',
+    },
+    {
+        value: 'daily_rate',
+        label: 'Smooth daily rate',
+        description:
+            'The price per day decreases evenly from one package daily rate to the next.',
+    },
+    {
+        value: 'package_rate',
+        label: 'Package daily rate',
+        description:
+            'Each extra day costs the daily rate of the previous package, never more than the next package.',
+    },
+    {
+        value: 'late_discount',
+        label: 'Late discount (curve)',
+        description:
+            'Extra days are expensive at first and get cheaper closer to the next package.',
+    },
+    {
+        value: 'early_discount',
+        label: 'Early discount (curve)',
+        description:
+            'The first extra days are cheap; the price climbs faster closer to the next package.',
+    },
+];
+const selectedMode = computed(() =>
+    modeOptions.find((option) => option.value === settings.value.rules.mode),
+);
 const overrideSeason = ref<'high' | 'middle' | 'low'>('high');
 const overrideDay = ref(32);
 watch(
@@ -110,14 +161,19 @@ function override(day: number, event: Event): void {
                 }}<AdminSelect
                     v-model="settings.rules.mode"
                     :disabled="disabled"
-                    :options="[
-                        {
-                            value: 'linear',
-                            label: t('Linear between packages'),
-                        },
-                        { value: 'delayed', label: t('Delayed discount') },
-                    ]"
-            /></label>
+                    :options="
+                        modeOptions.map((option) => ({
+                            value: option.value,
+                            label: t(option.label),
+                        }))
+                    "
+                /><span
+                    v-if="selectedMode"
+                    class="mt-1 block text-xs text-muted-foreground"
+                    data-mode-description
+                    >{{ t(selectedMode.description) }}</span
+                ></label
+            >
             <label
                 >{{ t('Rounding increment, THB')
                 }}<Input
@@ -135,8 +191,13 @@ function override(day: number, event: Event): void {
                     type="number"
                     min="0"
                     max="30"
-                    :disabled="disabled" /><InputError
-                    :message="error('rules.holdDays')"
+                    :disabled="
+                        disabled || settings.rules.mode !== 'delayed'
+                    " /><span
+                    v-if="settings.rules.mode !== 'delayed'"
+                    class="mt-1 block text-xs text-muted-foreground"
+                    >{{ t('Used only by Delayed discount.') }}</span
+                ><InputError :message="error('rules.holdDays')"
             /></label>
             <label
                 ><input
@@ -236,26 +297,34 @@ function override(day: number, event: Event): void {
                             class="p-2"
                         >
                             <label class="text-xs"
-                                >{{ t('Rounding, THB')
-                                }}<Input
-                                    v-model.number="
-                                        settings.prefs.roundSteps[season][index]
-                                    "
-                                    type="number"
-                                    min="1"
-                                    max="100000"
-                                    :disabled="
-                                        disabled ||
-                                        season === 'high' ||
-                                        !settings.prefs[
-                                            season === 'middle'
-                                                ? 'linkMiddle'
-                                                : 'linkLow'
-                                        ]
-                                    "
-                                    :aria-label="`${t(pricingSeasonLabels[season])} ${t(pricingTierLabels[tier])} ${t('Rounding, THB')}`"
-                                    @change="emit('recalculate')"
-                            /></label>
+                                >{{ t('Rounding, THB') }}
+                                <div class="relative">
+                                    <Input
+                                        v-model.number="
+                                            settings.prefs.roundSteps[season][
+                                                index
+                                            ]
+                                        "
+                                        class="pr-20"
+                                        type="number"
+                                        min="1"
+                                        max="100000"
+                                        :disabled="
+                                            disabled ||
+                                            season === 'high' ||
+                                            !settings.prefs[
+                                                season === 'middle'
+                                                    ? 'linkMiddle'
+                                                    : 'linkLow'
+                                            ]
+                                        "
+                                        :aria-label="`${t(pricingSeasonLabels[season])} ${t(pricingTierLabels[tier])} ${t('Rounding, THB')}`"
+                                        @change="emit('recalculate')"
+                                    /><PerDayHint
+                                        :total="prices?.[season]?.[tier]"
+                                        :days="pricingTierDays[tier]"
+                                    /></div
+                            ></label>
                             <label v-if="season !== 'high'" class="text-xs"
                                 >{{ t('Discount, %')
                                 }}<Input
@@ -339,23 +408,40 @@ function override(day: number, event: Event): void {
                 v-for="day in 31"
                 :key="`${overrideSeason}:${day}`"
                 class="text-xs"
-                >{{ day }} {{ t('days')
-                }}<Input
-                    :model-value="
-                        settings.dayOverrides[`${overrideSeason}:${day}`] ?? ''
-                    "
-                    type="number"
-                    min="0"
-                    max="100000000"
-                    :disabled="disabled"
-                    :placeholder="t('Auto')"
-                    :aria-label="`${day} ${t('days')}: ${t('Total, THB')}`"
-                    :aria-invalid="
-                        Boolean(
-                            error('dayOverrides.' + overrideSeason + ':' + day),
-                        )
-                    "
-                    @input="override(day, $event)" /><span
+                >{{ day }} {{ t('days') }}
+                <div class="relative">
+                    <Input
+                        :model-value="
+                            settings.dayOverrides[`${overrideSeason}:${day}`] ??
+                            ''
+                        "
+                        class="pr-20"
+                        type="number"
+                        min="0"
+                        max="100000000"
+                        :disabled="disabled"
+                        :placeholder="t('Auto')"
+                        :aria-label="`${day} ${t('days')}: ${t('Total, THB')}`"
+                        :aria-invalid="
+                            Boolean(
+                                error(
+                                    'dayOverrides.' +
+                                        overrideSeason +
+                                        ':' +
+                                        day,
+                                ),
+                            )
+                        "
+                        @input="override(day, $event)"
+                    /><PerDayHint
+                        :total="
+                            settings.dayOverrides[`${overrideSeason}:${day}`] ??
+                            auto(day)
+                        "
+                        :days="day"
+                    />
+                </div>
+                <span
                     class="mt-1 block text-muted-foreground"
                     :data-auto-day="day"
                     >{{
@@ -399,34 +485,46 @@ function override(day: number, event: Event): void {
                     max="365"
                     :disabled="disabled" /></label
             ><label class="text-sm"
-                >{{ t('Long-period override, THB')
-                }}<Input
-                    :model-value="
-                        settings.dayOverrides[
-                            `${overrideSeason}:${overrideDay}`
-                        ] ?? ''
-                    "
-                    type="number"
-                    min="0"
-                    max="100000000"
-                    :disabled="
-                        disabled ||
-                        !Number.isInteger(overrideDay) ||
-                        overrideDay < 1 ||
-                        overrideDay > 365
-                    "
-                    :placeholder="t('Auto')"
-                    :aria-invalid="
-                        Boolean(
-                            error(
-                                'dayOverrides.' +
-                                    overrideSeason +
-                                    ':' +
-                                    overrideDay,
-                            ),
-                        )
-                    "
-                    @input="override(overrideDay, $event)" /><span
+                >{{ t('Long-period override, THB') }}
+                <div class="relative">
+                    <Input
+                        class="pr-20"
+                        :model-value="
+                            settings.dayOverrides[
+                                `${overrideSeason}:${overrideDay}`
+                            ] ?? ''
+                        "
+                        type="number"
+                        min="0"
+                        max="100000000"
+                        :disabled="
+                            disabled ||
+                            !Number.isInteger(overrideDay) ||
+                            overrideDay < 1 ||
+                            overrideDay > 365
+                        "
+                        :placeholder="t('Auto')"
+                        :aria-invalid="
+                            Boolean(
+                                error(
+                                    'dayOverrides.' +
+                                        overrideSeason +
+                                        ':' +
+                                        overrideDay,
+                                ),
+                            )
+                        "
+                        @input="override(overrideDay, $event)"
+                    /><PerDayHint
+                        :total="
+                            settings.dayOverrides[
+                                `${overrideSeason}:${overrideDay}`
+                            ] ?? autoLongTotal
+                        "
+                        :days="overrideDay"
+                    />
+                </div>
+                <span
                     class="mt-1 block text-xs text-muted-foreground"
                     data-auto-long-period
                     >{{
