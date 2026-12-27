@@ -13,6 +13,7 @@ use App\Domain\Bookings\Data\SwapBookingVehicleData;
 use App\Domain\Bookings\Enums\BookingSource;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Exceptions\BookingException;
+use App\Domain\Pricing\Data\PriceQuote;
 use App\Domain\Pricing\Services\BookingPriceSnapshotService;
 use App\Domain\Pricing\Services\PricingService;
 use App\Domain\Pricing\ValueObjects\RentalPeriod;
@@ -204,14 +205,53 @@ class BookingService
         }
     }
 
-    public function approve(Booking $booking, BookingActor $actor, ?string $requestId = null): Booking
+    /** @param bool $closeOnConflict false when a larger operation (a group approval) decides what to close */
+    public function approve(Booking $booking, BookingActor $actor, ?string $requestId = null, bool $closeOnConflict = true): Booking
     {
         $this->assertActor($actor, ActorType::Admin);
 
-        return $this->transition($booking, BookingStatus::Approved, $actor, [
-            'approved_at' => now(),
-            'pending_expires_at' => null,
-        ], requestId: $requestId);
+        try {
+            // The vehicle is re-checked and pinned to this booking in the same locked transaction.
+            return $this->transition($booking, BookingStatus::Approved, $actor, [
+                'approved_at' => now(),
+                'pending_expires_at' => null,
+            ], requestId: $requestId);
+        } catch (BookingException $exception) {
+            if ($exception->errorCode !== 'vehicle_unavailable' || ! $closeOnConflict) {
+                throw $exception;
+            }
+            $this->closeUnavailableRequests([$booking], $requestId);
+
+            throw self::closedUnavailable($exception);
+        }
+    }
+
+    /**
+     * Another confirmed booking already holds the vehicle: the open request cannot be confirmed,
+     * so it is closed and the customer is told to pick other dates or another vehicle.
+     *
+     * @param  iterable<Booking>  $bookings
+     */
+    public function closeUnavailableRequests(iterable $bookings, ?string $requestId = null): void
+    {
+        DB::transaction(function () use ($bookings, $requestId): void {
+            foreach ($bookings as $booking) {
+                $locked = $this->lockBooking($booking);
+                if ($locked->bookingStatus() !== BookingStatus::Pending) {
+                    continue;
+                }
+                $this->transitionLocked($locked, BookingStatus::CancelledUnavailable, BookingActor::system(), [
+                    'cancelled_at' => now(), 'cancellation_reason' => 'vehicle_unavailable',
+                ], context: ['closed_on_approval' => true], requestId: $requestId);
+            }
+        }, 3);
+    }
+
+    public static function closedUnavailable(BookingException $previous): BookingException
+    {
+        return new BookingException('booking_closed_vehicle_unavailable',
+            'The vehicle is already confirmed for another booking on these dates. The request was closed and the customer was offered other dates or another vehicle.',
+            409, $previous->context, $previous);
     }
 
     /**
@@ -477,6 +517,117 @@ class BookingService
         } catch (QueryException $exception) {
             $this->availability->rethrowAsBookingConflict($exception, (int) $booking->vehicle_id, $data->startsOn, $data->endsOn);
         }
+    }
+
+    /**
+     * The customer moves their own booking to new dates on the same bike, with one time for pickup
+     * and return. Allowed on the same terms as cancelling it themselves. With $preview nothing is
+     * saved: the checks run and the new price comes back for the customer to confirm.
+     *
+     * @return array{booking: Booking, quote: PriceQuote}
+     */
+    public function changeDatesByClient(
+        Booking $booking,
+        string $startsOn,
+        string $endsOn,
+        string $time,
+        BookingActor $actor,
+        bool $preview = false,
+        ?string $requestId = null,
+    ): array {
+        $this->assertActor($actor, ActorType::Customer);
+        $period = $this->period($startsOn, $endsOn);
+        $pickupTime = $this->normalizeTime($time);
+        $this->assertRentalTimeRange($startsOn, $endsOn, $pickupTime, $pickupTime);
+
+        try {
+            return DB::transaction(function () use ($booking, $startsOn, $endsOn, $actor, $preview, $requestId, $period, $pickupTime): array {
+                $locked = $this->lockBooking($booking);
+                if ($actor->customerId !== (int) $locked->customer_id) {
+                    throw new BookingException('booking_customer_mismatch', 'The booking belongs to another customer.', 403);
+                }
+                app(CustomerCancellationPolicy::class)->assertDatesChangeAllowed($locked);
+
+                $vehicle = $this->availability->lockVehicle((int) $locked->vehicle_id);
+                $this->assertAdmission($vehicle, $period, $actor, false, $pickupTime, $pickupTime);
+                $this->availability->assertAvailable($vehicle, $startsOn, $endsOn, $locked->id, $pickupTime, $pickupTime);
+                $quote = $this->pricing->quote($vehicle, $period);
+                if ($preview) {
+                    return ['booking' => $locked, 'quote' => $quote];
+                }
+
+                $oldValues = $this->bookingDateValues($locked);
+                $attributes = ['starts_on' => $startsOn, 'ends_on' => $endsOn, 'pickup_time' => $pickupTime, 'return_time' => $pickupTime];
+                if ($locked->bookingStatus() === BookingStatus::Approved) {
+                    $attributes['reminder_version'] = (int) $locked->reminder_version + 1;
+                }
+                if ($locked->bookingStatus() === BookingStatus::Pending && (int) $locked->request_policy_version >= PendingRequestPolicy::VERSION) {
+                    $submittedAt = $locked->submittedAt();
+                    if ($submittedAt === null) {
+                        throw new BookingException('invalid_request_timestamp', 'Request submission timestamp is missing.', 500);
+                    }
+                    $deadline = $this->pendingPolicy->deadline($submittedAt, $startsOn, $pickupTime);
+                    $this->pendingPolicy->assertOpen($deadline);
+                    $attributes['pending_expires_at'] = $deadline;
+                }
+
+                $locked->forceFill($attributes)->save();
+                $this->availability->syncBookingOccupancy($locked);
+                $this->snapshots->createAutomatic($locked, $quote, $requestId);
+                $this->events->recordDatesChanged($locked, $actor, $oldValues, $this->bookingDateValues($locked), $requestId);
+                if ($locked->bookingStatus() === BookingStatus::Pending) {
+                    $this->scheduleExpiry($locked);
+                } else {
+                    $this->closeCompetingRequests($locked, $requestId);
+                }
+
+                return ['booking' => $locked->fresh(['priceSnapshots', 'occupancy']) ?? $locked, 'quote' => $quote];
+            }, 3);
+        } catch (QueryException $exception) {
+            $this->availability->rethrowAsBookingConflict($exception, (int) $booking->vehicle_id, $startsOn, $endsOn);
+        }
+    }
+
+    /** The customer changes helmets or delivery of their own booking; the team is told. */
+    public function updateOptionsByClient(
+        Booking $booking,
+        int $helmetsQuantity,
+        bool $deliveryRequired,
+        ?string $deliveryAddress,
+        BookingActor $actor,
+        ?string $requestId = null,
+    ): Booking {
+        $this->assertActor($actor, ActorType::Customer);
+        if ($helmetsQuantity < 0 || $helmetsQuantity > 4) {
+            throw new BookingException('invalid_helmets_quantity', 'Helmets quantity must be between 0 and 4.', 422);
+        }
+        $address = $this->nullableString($deliveryAddress);
+        if ($deliveryRequired && $address === null) {
+            throw new BookingException('delivery_address_required', 'A delivery address is required when delivery is requested.', 422);
+        }
+
+        return DB::transaction(function () use ($booking, $helmetsQuantity, $deliveryRequired, $address, $actor, $requestId): Booking {
+            $locked = $this->lockBooking($booking);
+            if ($actor->customerId !== (int) $locked->customer_id) {
+                throw new BookingException('booking_customer_mismatch', 'The booking belongs to another customer.', 403);
+            }
+            if (! app(CustomerCancellationPolicy::class)->describeChanges($locked)['can_change_options']) {
+                throw new BookingException('booking_options_locked', 'Options cannot be changed in the current booking status.', 409, [
+                    'status' => $locked->bookingStatus()->value,
+                ]);
+            }
+            $old = ['helmets_quantity' => (int) $locked->helmets_quantity, 'delivery_required' => (bool) $locked->delivery_required,
+                'delivery_address' => $this->nullableString($locked->delivery_address)];
+            $new = ['helmets_quantity' => $helmetsQuantity, 'delivery_required' => $deliveryRequired,
+                'delivery_address' => $deliveryRequired ? $address : null];
+            if ($old === $new) {
+                return $locked;
+            }
+            $locked->forceFill($new)->save();
+            $this->events->recordOptionsChangedByClient($locked, $actor, $old, $new, $requestId);
+
+            return $locked;
+        }, 3);
     }
 
     /** Moves a live booking to another vehicle that is free for the same period. */

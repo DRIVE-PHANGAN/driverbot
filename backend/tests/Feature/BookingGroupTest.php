@@ -240,10 +240,18 @@ class BookingGroupTest extends TestCase
         $other = $this->request($this->pcx, Customer::factory()->create());
         app(BookingService::class)->approve($other, BookingActor::admin($this->admin->id));
 
+        // One bike is already confirmed for someone else: nothing is confirmed and the whole request
+        // is closed, so the customer is offered other dates or another bike.
         $this->actingAs($this->admin)->post(route('bookings.group-approve', $first))->assertSessionHasErrors('action');
-        $this->assertSame(BookingStatus::Pending, $first->refresh()->bookingStatus());
+        $this->assertSame(BookingStatus::CancelledUnavailable, $first->refresh()->bookingStatus());
+        $this->assertSame(BookingStatus::CancelledUnavailable, $second->refresh()->bookingStatus());
+        $this->assertSame(0, Booking::query()->whereKey([$first->id, $second->id])->where('status', BookingStatus::Approved->value)->count());
+    }
 
-        app(BookingService::class)->cancelByAdmin($other->refresh(), BookingActor::admin($this->admin->id), 'Synthetic release');
+    public function test_admin_approves_every_free_bike_of_a_group_together(): void
+    {
+        CustomerIdentity::query()->create(['customer_id' => $this->customer->id, 'provider' => 'telegram', 'external_id' => '700101']);
+        [$first, $second] = $this->group();
         $this->actingAs($this->admin)->post(route('bookings.group-approve', $first))->assertSessionHasNoErrors();
         $this->assertSame(BookingStatus::Approved, $first->refresh()->bookingStatus());
         $this->assertSame(BookingStatus::Approved, $second->refresh()->bookingStatus());

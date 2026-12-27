@@ -234,8 +234,9 @@ class BookingServiceTest extends TestCase
         $this->assertDatabaseHas('notification_outbox', ['event_type' => 'booking.dates_changed']);
     }
 
-    public function test_client_cancellation_enforces_the_24_hour_boundary(): void
+    public function test_client_cancellation_enforces_the_configured_day_boundary(): void
     {
+        config(['booking_rules.customer_cancellation_days' => 1]);
         $booking = $this->createApproved('2026-08-20', '2026-08-23', '10:00');
 
         try {
@@ -427,6 +428,28 @@ class BookingServiceTest extends TestCase
             $this->assertSame('booking_customer_mismatch', $exception->errorCode);
             $this->assertSame(403, $exception->httpStatus);
         }
+    }
+
+    public function test_approving_a_request_for_a_bike_already_confirmed_closes_it_and_offers_alternatives(): void
+    {
+        $pending = $this->createPending();
+        // A legacy request is not auto-closed when another booking is confirmed, so the conflict reaches approval.
+        Booking::query()->whereKey($pending->id)->update(['request_policy_version' => 1]);
+        $this->createApproved('2026-08-11', '2026-08-15', '12:00');
+
+        try {
+            $this->bookings->approve($pending->fresh(), BookingActor::admin($this->admin->id));
+            $this->fail('Two bookings of one bike on overlapping dates were confirmed.');
+        } catch (BookingException $exception) {
+            $this->assertSame('booking_closed_vehicle_unavailable', $exception->errorCode);
+        }
+
+        $closed = $pending->fresh();
+        $this->assertSame(BookingStatus::CancelledUnavailable, $closed->bookingStatus());
+        $this->assertSame('vehicle_unavailable', $closed->cancellation_reason);
+        $this->assertSame(1, Booking::query()->where('vehicle_id', $this->vehicle->id)
+            ->where('status', BookingStatus::Approved->value)->count());
+        $this->assertTrue(NotificationOutbox::query()->where('event_type', 'booking.cancelled_unavailable')->exists());
     }
 
     private function createPending(

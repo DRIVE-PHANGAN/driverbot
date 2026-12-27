@@ -6,6 +6,7 @@ return [
         'phone' => 'Phone', 'email' => 'Email', 'telegram_username' => 'Telegram', 'whatsapp' => 'WhatsApp',
         'verified' => 'Verified', 'unverified' => 'Not verified', 'booking' => 'Booking correction', 'booking_snapshot' => 'Submitted with request', 'customer_profile' => 'Customer profile',
     ],
+    'delivery' => ['requested' => 'requested (price to be agreed)', 'none' => 'no'],
     'booking_sources' => ['website' => 'Website', 'telegram' => 'Telegram bot', 'admin_phone' => 'Admin: phone', 'admin_whatsapp' => 'Admin: WhatsApp', 'admin_instagram' => 'Admin: Instagram', 'admin_manual' => 'Admin: manual entry'],
     'customer' => [
         'pending' => "<b>Request :booking received</b>\nCustomer: :customer\nVehicle: :vehicle\nRental period: :period\nRental days: :days\nTotal: :price\nWe will process your request within 48 hours and before the rental starts. Until confirmation, the vehicle remains available to other customers.",
@@ -23,6 +24,8 @@ return [
         'google_calendar_sync_failed' => "<b>Google Calendar synchronization failed</b>\nBooking: #:booking\nEvent: :event_type\nOperation: :operation\nRevision: :revision\nAttempts: :attempts",
         'pending_reminder' => "<b>Request :booking needs a decision</b>\nCustomer: :customer\nVehicle: :vehicle\nRental period: :period\nRental days: :days\nTotal: :price",
         'pending' => "<b>New request :booking</b>\nCustomer: :customer\nPhone: :phone\nTelegram: :telegram\nVehicle: :vehicle\nRental period: :period\nRental days: :days\nTotal: :price\nHelmets: :helmets\nDelivery: :delivery\nAddress: :address\nComment: :comment",
+        'dates_changed_by_client' => "<b>Customer changed the dates of booking :booking</b>\nCustomer: :customer\nPhone: :phone\nTelegram: :telegram\nVehicle: :vehicle\nWas: :old_period\nNow: :new_period\nNew total: :price",
+        'options_changed_by_client' => "<b>Customer changed the options of booking :booking</b>\nCustomer: :customer\nPhone: :phone\nTelegram: :telegram\nVehicle: :vehicle\nPeriod: :period\nHelmets: :helmets\nDelivery: :delivery\nAddress: :address",
         'cancelled_by_client' => "<b>Customer cancelled booking :booking</b>\nCustomer: :customer\nPhone: :phone\nTelegram: :telegram\nVehicle: :vehicle\nRental period: :period",
         'confirmed_by_client' => "<b>Customer confirmed booking :booking by link</b>\nCustomer: :customer\nPhone: :phone\nTelegram: :telegram\nVehicle: :vehicle\nRental period: :period\nRental days: :days\nTotal: :price",
         'expired' => "<b>Booking request :booking expired</b>\nCustomer: :customer\nPhone: :phone\nTelegram: :telegram\nVehicle: :vehicle\nRental period: :period\nRental days: :days\nThe request was not confirmed before the deadline and the vehicle was released.",
@@ -31,5 +34,7 @@ return [
         'open_admin' => 'Open admin',
         'booking_details' => 'Booking details',
         'create_booking' => 'Create a new request',
+        'other_dates' => '📅 Other dates',
+        'other_vehicle' => '🛵 Another bike',
     ],
 ];

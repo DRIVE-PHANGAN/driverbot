@@ -276,7 +276,12 @@ const rows = computed<ListRow[]>(() => {
     let currentDay: string | null = null;
 
     for (const booking of props.bookings.data) {
-        const date = booking.next_event?.date ?? null;
+        // A request closed as unavailable has no next event but is shown on its start day.
+        const date =
+            booking.next_event?.date ??
+            (booking.status === 'cancelled_unavailable'
+                ? booking.starts_on
+                : null);
 
         if (groupedByDay.value && date && date !== currentDay) {
             currentDay = date;
@@ -824,6 +829,15 @@ const tableColumns = computed(() => (canManage.value ? 10 : 9));
                                                 {{ booking.vehicle.name }}
                                             </p>
                                             <p
+                                                v-if="booking.swap"
+                                                class="mt-0.5 text-xs text-amber-700"
+                                            >
+                                                🔁
+                                                {{
+                                                    t('Rental with a bike swap')
+                                                }}
+                                            </p>
+                                            <p
                                                 class="mt-0.5 text-xs text-muted-foreground capitalize"
                                             >
                                                 {{ t(booking.vehicle.type) }}
@@ -1161,7 +1175,9 @@ const tableColumns = computed(() => (canManage.value ? 10 : 9));
                                             <p
                                                 class="mt-0.5 truncate text-sm text-muted-foreground"
                                             >
-                                                {{ booking.vehicle.name }}
+                                                <span v-if="booking.swap"
+                                                    >🔁 </span
+                                                >{{ booking.vehicle.name }}
                                             </p>
                                         </div>
                                         <BookingStatusBadge

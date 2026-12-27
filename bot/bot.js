@@ -77,6 +77,7 @@ bot.callbackQuery(
     "book:options:continue",
     "book:options:address",
     "book:options:notes",
+    "book:options:time",
     "book:options:time_start",
     "book:options:time_end",
     "book:options:back",
@@ -91,6 +92,7 @@ bot.callbackQuery("book:menu", async ctx => {
   return require("./handlers/book_draft").showBookingDraft(ctx, {navigationMode: "replace"});
 });
 bot.callbackQuery("book:back_to_bikes", require("./handlers/book_back_to_bikes"));
+bot.callbackQuery(/^book:retry_(dates:\d+|bike:\d{4}-\d{2}-\d{2}:\d{4}-\d{2}-\d{2}(:\d{2}:\d{2})?)$/, require("./handlers/book_retry"));
 bot.callbackQuery("book:show_available_bikes", require("./handlers/book_show_available_bikes"));
 bot.callbackQuery(
   [
@@ -138,9 +140,14 @@ bot.callbackQuery(
     /^rent:details:[0-9a-f-]+$/i,
     /^rent:cancel:[0-9a-f-]+$/i,
     /^rent:cancel_confirm:[0-9a-f-]+$/i,
+    /^rent:edit:[0-9a-f-]+$/i,
+    /^redit:(menu|dates|prev|next|delivery|address|save|confirm|helm:[+-]|d:\d{4}-\d{2}-\d{2}|t:\d{2}:\d{2})$/,
   ],
   (ctx, next) => {
     const data = ctx.callbackQuery?.data || "";
+    if (data.startsWith("rent:edit:") || data.startsWith("redit:")) {
+      return require("./handlers/laravel_rent_edit")(ctx);
+    }
     if (data.startsWith("rent:details:")) {
       return require("./handlers/rent_details")(ctx);
     }

@@ -98,6 +98,8 @@ export type BookingListItem = {
     next_event?: BookingNextEvent | null;
     created_at: string | null;
     updated_at: string | null;
+    /** Set when the rental has a bike swap: the row already shows the whole rental. */
+    swap?: { bikes: number; pieces: number } | null;
 };
 
 /** The next pickup (pending / approved) or return (active) of an open booking. */
@@ -325,6 +327,7 @@ export type BookingSwapChain = {
         return_time: string | null;
         final_total: number | null;
         currency: string | null;
+        total_days: number | null;
         current: boolean;
         removed: boolean;
     }>;

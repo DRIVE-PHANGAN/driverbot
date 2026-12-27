@@ -31,7 +31,7 @@ return [
         'faq_1_question' => 'Does a request confirm my rental?',
         'faq_1_answer' => 'No. Wait for the team to confirm it. An unconfirmed request expires after 48 hours, or at pickup time if that is sooner.',
         'faq_2_question' => 'Can I cancel my booking?',
-        'faq_2_answer' => 'You can cancel a pending request until it expires. A confirmed booking can be cancelled at least 24 hours before pickup, using Koh Phangan time. Later, contact support about cancellation. Ask support about any refund.',
+        'faq_2_answer' => 'You can cancel a pending request until it expires. A confirmed booking can be cancelled by you at least 17 days before pickup, using Koh Phangan time. Later, contact support about cancellation. Ask support about any refund.',
         'faq_3_question' => 'What does the rental price include?',
         'faq_3_answer' => 'The quote shows the full rental price for your dates. The team will confirm the deposit and the amount to pay in advance.',
         'faq_4_question' => 'How do I follow my request?',

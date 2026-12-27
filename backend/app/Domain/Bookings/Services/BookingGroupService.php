@@ -93,19 +93,31 @@ class BookingGroupService
     {
         $this->assertAdmin($actor);
 
-        return DB::transaction(function () use ($booking, $actor, $requestId): Booking {
-            $members = $this->lockMembers($booking);
-            foreach ($members as $member) {
-                if ($member->bookingStatus() !== BookingStatus::Pending) {
-                    throw new BookingException('booking_group_not_pending', 'Every bike in the booking must still be a pending request.', 409);
+        try {
+            return DB::transaction(function () use ($booking, $actor, $requestId): Booking {
+                $members = $this->lockMembers($booking);
+                foreach ($members as $member) {
+                    if ($member->bookingStatus() !== BookingStatus::Pending) {
+                        throw new BookingException('booking_group_not_pending', 'Every bike in the booking must still be a pending request.', 409);
+                    }
                 }
-            }
-            foreach ($members as $member) {
-                $this->bookings->approve($member, $actor, $requestId);
-            }
+                foreach ($members as $member) {
+                    $this->bookings->approve($member, $actor, $requestId, closeOnConflict: false);
+                }
 
-            return $booking->refresh();
-        }, 3);
+                return $booking->refresh();
+            }, 3);
+        } catch (BookingException $exception) {
+            if ($exception->errorCode !== 'vehicle_unavailable') {
+                throw $exception;
+            }
+            // All bikes or none: one bike is taken, so the whole request is closed.
+            $groupId = Booking::query()->whereKey($booking->id)->value('booking_group_id');
+            $members = Booking::query()->where('booking_group_id', $groupId)->orderBy('id')->get();
+            $this->bookings->closeUnavailableRequests($members, $requestId);
+
+            throw BookingService::closedUnavailable($exception);
+        }
     }
 
     /**

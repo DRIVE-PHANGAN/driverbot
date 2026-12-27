@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { Check, Copy, Download, ImageIcon, Share2 } from '@lucide/vue';
+import {
+    Check,
+    ClipboardCopy,
+    Copy,
+    Download,
+    ImageIcon,
+    Share2,
+    X,
+} from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/composables/useLocale';
@@ -29,6 +37,10 @@ const busy = ref(false);
 const message = ref<string | null>(null);
 const canShareFiles = ref(false);
 const copied = ref(false);
+const pictureCopied = ref(false);
+const canCopyPicture = ref(false);
+// The card opened large on click.
+const openedUrl = ref<string | null>(null);
 
 const data = computed(() =>
     shareCardData(props.booking, cardLocale.value, props.whatsappUrl, {
@@ -182,6 +194,62 @@ async function share(): Promise<void> {
     }
 }
 
+/**
+ * Telegram Desktop is not in the Windows share list: copy the picture and paste it
+ * into any chat with Ctrl+V.
+ */
+async function copyPicture(): Promise<void> {
+    message.value = null;
+    busy.value = true;
+
+    try {
+        // Safari needs the promise handed to ClipboardItem directly.
+        await navigator.clipboard.write([
+            new ClipboardItem({
+                'image/png': toBlob().then((blob) => {
+                    if (!blob) {
+                        throw new Error('no picture');
+                    }
+
+                    return blob;
+                }),
+            }),
+        ]);
+        pictureCopied.value = true;
+        setTimeout(() => (pictureCopied.value = false), 2500);
+    } catch {
+        message.value = t('Could not copy the picture. Save it instead.');
+    } finally {
+        busy.value = false;
+    }
+}
+
+async function openLarge(): Promise<void> {
+    const blob = await toBlob();
+
+    if (!blob) {
+        message.value = t('Could not prepare the picture. Try again.');
+
+        return;
+    }
+
+    openedUrl.value = URL.createObjectURL(blob);
+}
+
+function closeLarge(): void {
+    if (openedUrl.value) {
+        URL.revokeObjectURL(openedUrl.value);
+    }
+
+    openedUrl.value = null;
+}
+
+function onKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && openedUrl.value) {
+        closeLarge();
+    }
+}
+
 // Links cannot be clicked in a picture: copy them as text to paste next to it.
 async function copyLinks(): Promise<void> {
     message.value = null;
@@ -198,6 +266,10 @@ async function copyLinks(): Promise<void> {
 }
 
 onMounted(() => {
+    window.addEventListener('keydown', onKey);
+    canCopyPicture.value =
+        typeof ClipboardItem !== 'undefined' &&
+        typeof navigator.clipboard?.write === 'function';
     canShareFiles.value =
         typeof navigator !== 'undefined' &&
         typeof navigator.canShare === 'function' &&
@@ -220,7 +292,11 @@ onMounted(() => {
     }
 });
 
-onBeforeUnmount(() => observer?.disconnect());
+onBeforeUnmount(() => {
+    observer?.disconnect();
+    window.removeEventListener('keydown', onKey);
+    closeLarge();
+});
 
 watch(data, () => void render(), { deep: true });
 </script>
@@ -254,13 +330,21 @@ watch(data, () => void render(), { deep: true });
                 </button>
             </div>
         </div>
-        <canvas
-            ref="canvas"
-            class="mx-auto block h-auto w-full max-w-[340px] rounded-[22px] shadow-lg"
-            role="img"
-            :aria-label="`${data.vehicle}, ${data.customer}, ${data.start} – ${data.end}`"
-            data-booking-share-canvas
-        />
+        <button
+            type="button"
+            class="mx-auto block w-full max-w-[340px] cursor-zoom-in rounded-[22px]"
+            :title="t('Open the card large')"
+            data-booking-share-open
+            @click="openLarge"
+        >
+            <canvas
+                ref="canvas"
+                class="block h-auto w-full rounded-[22px] shadow-lg"
+                role="img"
+                :aria-label="`${data.vehicle}, ${data.customer}, ${data.start} – ${data.end}`"
+                data-booking-share-canvas
+            />
+        </button>
         <div class="mt-3 grid grid-cols-2 gap-2">
             <Button
                 type="button"
@@ -290,6 +374,23 @@ watch(data, () => void render(), { deep: true });
             </Button>
         </div>
         <Button
+            v-if="canCopyPicture"
+            type="button"
+            variant="outline"
+            class="mt-2 w-full"
+            :disabled="busy"
+            data-booking-share-copy-picture
+            @click="copyPicture"
+        >
+            <Check v-if="pictureCopied" class="size-4" />
+            <ClipboardCopy v-else class="size-4" />
+            {{
+                pictureCopied
+                    ? t('Picture copied: paste it in Telegram with Ctrl+V')
+                    : t('Copy picture (for Telegram)')
+            }}
+        </Button>
+        <Button
             type="button"
             variant="ghost"
             size="sm"
@@ -304,5 +405,53 @@ watch(data, () => void render(), { deep: true });
         <p v-if="message" class="mt-2 text-sm text-destructive" role="alert">
             {{ message }}
         </p>
+        <Teleport to="body">
+            <div
+                v-if="openedUrl"
+                class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/85 p-4"
+                role="dialog"
+                aria-modal="true"
+                :aria-label="t('Card for the customer')"
+                data-booking-share-large
+                @click.self="closeLarge"
+            >
+                <img
+                    :src="openedUrl"
+                    :alt="data.vehicle"
+                    class="max-h-[85vh] w-auto max-w-full rounded-[22px] shadow-2xl"
+                />
+                <div class="flex flex-wrap justify-center gap-2">
+                    <Button
+                        v-if="canCopyPicture"
+                        type="button"
+                        :disabled="busy"
+                        @click="copyPicture"
+                    >
+                        <Check v-if="pictureCopied" class="size-4" />
+                        <ClipboardCopy v-else class="size-4" />
+                        {{
+                            pictureCopied
+                                ? t('Copied')
+                                : t('Copy picture (for Telegram)')
+                        }}
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        :disabled="busy"
+                        @click="download"
+                    >
+                        <Download class="size-4" />{{ t('Save picture') }}
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        @click="closeLarge"
+                    >
+                        <X class="size-4" />{{ t('Close') }}
+                    </Button>
+                </div>
+            </div>
+        </Teleport>
     </div>
 </template>

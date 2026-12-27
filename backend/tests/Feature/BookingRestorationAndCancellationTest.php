@@ -49,7 +49,7 @@ class BookingRestorationAndCancellationTest extends TestCase
     }
 
     #[DataProvider('cutoffProvider')]
-    public function test_server_and_bot_use_exact_same_24_hour_boundary(string $at, bool $allowed): void
+    public function test_server_and_bot_use_exact_same_17_day_boundary(string $at, bool $allowed): void
     {
         $booking = $this->booking(BookingStatus::Approved);
         $this->travelTo(CarbonImmutable::parse($at));
@@ -70,9 +70,10 @@ class BookingRestorationAndCancellationTest extends TestCase
 
     public static function cutoffProvider(): iterable
     {
-        yield 'one second before' => ['2026-11-09 04:59:59 UTC', true];
-        yield 'exactly 24 hours' => ['2026-11-09 05:00:00 UTC', true];
-        yield 'one second after' => ['2026-11-09 05:00:01 UTC', false];
+        yield 'one second before' => ['2026-10-24 04:59:59 UTC', true];
+        yield 'exactly 17 days' => ['2026-10-24 05:00:00 UTC', true];
+        yield 'one second after' => ['2026-10-24 05:00:01 UTC', false];
+        yield 'one day before pickup' => ['2026-11-09 05:00:00 UTC', false];
     }
 
     public function test_missing_pickup_time_requires_support_and_never_assumes_midnight(): void
@@ -90,7 +91,7 @@ class BookingRestorationAndCancellationTest extends TestCase
         $this->assertNull(app(CustomerCancellationPolicy::class)->support()['support_url']);
     }
 
-    public function test_pending_has_no_24_hour_limit_but_expiry_is_checked_at_request_time(): void
+    public function test_pending_has_no_17_day_limit_but_expiry_is_checked_at_request_time(): void
     {
         $booking = $this->booking(BookingStatus::Pending, ['starts_on' => '2026-11-05', 'pending_expires_at' => now()->addSecond()]);
         $this->assertTrue(app(CustomerCancellationPolicy::class)->describe($booking)['can_cancel']);
@@ -111,6 +112,8 @@ class BookingRestorationAndCancellationTest extends TestCase
 
     public function test_guest_proof_is_required_and_paid_cancellation_replays_without_duplicate_history(): void
     {
+        // A short window keeps this test about the cancellation flow, not the 17-day rule.
+        config(['booking_rules.customer_cancellation_days' => 1]);
         $booking = $this->booking(BookingStatus::Approved);
         $this->submission($booking);
         $path = '/en/requests/'.$booking->public_id.'/cancel';
@@ -138,6 +141,8 @@ class BookingRestorationAndCancellationTest extends TestCase
 
     public function test_real_html_status_after_cancellation_shows_success_support_and_snapshot_daily_average(): void
     {
+        // A short window keeps this test about the cancellation flow, not the 17-day rule.
+        config(['booking_rules.customer_cancellation_days' => 1]);
         $booking = $this->booking(BookingStatus::Approved);
         $this->submission($booking);
         $booking->priceSnapshots()->create(['version' => 1, 'total_days' => 5, 'tier_key' => '1d', 'calculated_total' => 1650, 'rounded_total' => 1650,

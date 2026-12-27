@@ -66,7 +66,9 @@ test("menu and booking terms entry points keep the draft and render native secti
         gateway: {async getConfiguration() {return {terms_version: 'published-terms'};}, async getProfile() {return {terms: {current: false}};}},
         renderer: {async renderText(_ctx, payload) {rendered = payload;}},
       });
-      assert.equal(rendered.text, dictionaries[lang].conditions_info);
+      // From the booking the terms start with one bold «last step» line; from the menu they don't.
+      assert.ok(rendered.text.endsWith(dictionaries[lang].conditions_info));
+      assert.equal(rendered.text.length > dictionaries[lang].conditions_info.length, origin === 'booking_confirmation');
       assert.equal(rendered.parseMode, 'HTML');
       assert.equal(ctx.session.booking, booking);
       assert.equal(ctx.session.bookingCart, cart);

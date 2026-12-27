@@ -71,6 +71,7 @@ class TelegramNotificationRenderer
 
         $reason = $this->cancellationReason($booking, $payload);
         $replacements = $this->replacements($booking, $payload, $reason);
+        $replacements['delivery'] = $this->escape((string) Lang::get('notifications.delivery.'.($booking->delivery_required ? 'requested' : 'none'), [], $locale));
         if (! $canViewAmounts) {
             $replacements['price'] = '-';
         }
@@ -128,6 +129,8 @@ class TelegramNotificationRenderer
                 'booking.cancelled_by_client' => 'notifications.admin.cancelled_by_client',
                 'booking.expired' => 'notifications.admin.expired',
                 'booking.confirmed_by_client' => 'notifications.admin.confirmed_by_client',
+                'booking.dates_changed_by_client' => 'notifications.admin.dates_changed_by_client',
+                'booking.options_changed_by_client' => 'notifications.admin.options_changed_by_client',
                 default => throw NotificationDeliveryException::permanent(
                     "Unsupported admin notification event [{$notification->event_type}].",
                 ),
@@ -273,7 +276,23 @@ class TelegramNotificationRenderer
     /** @return array<string, mixed> */
     private function customerKeyboard(Booking $booking, NotificationOutbox $notification, string $locale): array
     {
-        if (in_array($notification->event_type, ['booking.expired', 'booking.cancelled_unavailable'], true)) {
+        if ($notification->event_type === 'booking.cancelled_unavailable') {
+            // The bike is taken: offer the same bike on other dates, or another bike on the same dates.
+            return [
+                'inline_keyboard' => [
+                    [[
+                        'text' => $this->button('notifications.buttons.other_dates', $locale),
+                        'callback_data' => 'book:retry_dates:'.(int) $booking->vehicle_id,
+                    ]],
+                    [[
+                        'text' => $this->button('notifications.buttons.other_vehicle', $locale),
+                        'callback_data' => 'book:retry_bike:'.$this->dateValue($booking, 'starts_on').':'.$this->dateValue($booking, 'ends_on')
+                            .(is_string($booking->getRawOriginal('pickup_time')) ? ':'.substr($booking->getRawOriginal('pickup_time'), 0, 5) : ''),
+                    ]],
+                ],
+            ];
+        }
+        if ($notification->event_type === 'booking.expired') {
             return [
                 'inline_keyboard' => [[[
                     'text' => $this->button('notifications.buttons.create_booking', $locale),

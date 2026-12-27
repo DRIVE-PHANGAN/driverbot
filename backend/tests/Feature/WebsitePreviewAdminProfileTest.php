@@ -360,6 +360,8 @@ class WebsitePreviewAdminProfileTest extends TestCase
 
     public function test_public_cancellation_reaches_real_action_with_guest_cookie_isolation_and_owner_enforcement(): void
     {
+        // A short window keeps this test about the cancellation flow, not the 17-day rule.
+        config(['booking_rules.customer_cancellation_days' => 1]);
         $this->verifiedRuntime();
         $adminCookie = (string) config('session.cookie');
         $customerCookie = (string) config('customer_auth.cookie');

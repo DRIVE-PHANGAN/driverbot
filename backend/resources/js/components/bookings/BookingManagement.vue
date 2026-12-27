@@ -433,9 +433,50 @@ function updateDates(): void {
     );
 }
 
+/** The booking whose price the dialog sets: this one, or one bike of a swap. */
+const priceTarget = ref<{
+    public_id: string;
+    vehicle_name: string | null;
+    total_days: number | null;
+    currency: string;
+} | null>(null);
+
+function openPrice(
+    piece?: NonNullable<BookingDetail['swap_chain']>['bookings'][number],
+): void {
+    priceTarget.value =
+        piece && !piece.current
+            ? {
+                  public_id: piece.public_id,
+                  vehicle_name: piece.vehicle_name,
+                  total_days: piece.total_days,
+                  currency: piece.currency ?? 'THB',
+              }
+            : piece
+              ? {
+                    public_id: props.booking.public_id,
+                    vehicle_name: piece.vehicle_name,
+                    total_days: currentPrice.value?.total_days ?? null,
+                    currency: currentPrice.value?.currency ?? 'THB',
+                }
+              : null;
+    priceForm.manual_total =
+        piece && !piece.current
+            ? (piece.final_total ?? 0)
+            : (currentPrice.value?.final_total ?? 0);
+    priceForm.reason = '';
+    priceForm.clearErrors();
+    priceOpen.value = true;
+}
+
 function updatePrice(): void {
     priceForm.post(
-        withReturnTo(`/bookings/${props.booking.public_id}/price-overrides`),
+        withReturnTo(
+            priceTarget.value &&
+                priceTarget.value.public_id !== props.booking.public_id
+                ? `/bookings/${priceTarget.value.public_id}/price-overrides?from_booking=${props.booking.public_id}`
+                : `/bookings/${props.booking.public_id}/price-overrides`,
+        ),
         {
             preserveScroll: true,
             onSuccess: () => {
@@ -542,7 +583,7 @@ function withReturnTo(path: string): string {
         return path;
     }
 
-    return `${path}?${new URLSearchParams({ return_to: props.return_to })}`;
+    return `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams({ return_to: props.return_to })}`;
 }
 
 function uploadDocument(): void {
@@ -750,7 +791,7 @@ function deleteDocument(id: number): void {
                     <Button
                         v-if="booking.actions.override_price"
                         variant="outline"
-                        @click="priceOpen = true"
+                        @click="openPrice()"
                     >
                         <Banknote />{{ t('Price') }}
                     </Button>
@@ -787,6 +828,8 @@ function deleteDocument(id: number): void {
         <BookingSwapChain
             v-if="booking.swap_chain"
             :chain="booking.swap_chain"
+            :can-edit-price="booking.actions.override_price === true"
+            @edit-price="openPrice"
         />
         <BookingGroupPanel
             v-if="booking.group"
@@ -1751,9 +1794,14 @@ function deleteDocument(id: number): void {
             <DialogContent viewport-scroll>
                 <DialogHeader>
                     <DialogTitle>{{ t('Set final price') }}</DialogTitle>
-                    <DialogDescription>{{
-                        t('The automatic calculation remains in history.')
-                    }}</DialogDescription>
+                    <DialogDescription
+                        ><template v-if="priceTarget?.vehicle_name"
+                            >{{ priceTarget.vehicle_name }}.
+                        </template>
+                        {{
+                            t('The automatic calculation remains in history.')
+                        }}</DialogDescription
+                    >
                 </DialogHeader>
                 <form class="space-y-4" @submit.prevent="updatePrice">
                     <div>
@@ -1790,8 +1838,16 @@ function deleteDocument(id: number): void {
                     </div>
                     <BookingDailyAverage
                         :total="priceForm.manual_total"
-                        :days="currentPrice?.total_days ?? booking.total_days"
-                        :currency="currentPrice?.currency ?? 'THB'"
+                        :days="
+                            priceTarget?.total_days ??
+                            currentPrice?.total_days ??
+                            booking.total_days
+                        "
+                        :currency="
+                            priceTarget?.currency ??
+                            currentPrice?.currency ??
+                            'THB'
+                        "
                     />
                     <DialogFooter
                         ><Button

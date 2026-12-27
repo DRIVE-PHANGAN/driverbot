@@ -3,6 +3,7 @@
 namespace App\Domain\Bookings\Queries;
 
 use App\Domain\Bookings\Enums\BookingStatus;
+use App\Domain\Bookings\Services\BookingSwapChain;
 use App\Domain\Bookings\Support\BookingNextEvent;
 use App\Models\Booking;
 use App\Models\Vehicle;
@@ -103,6 +104,7 @@ class AdminBookingQuery
         foreach (self::EVENT_SCOPES as $scope) {
             $query = Booking::query();
             $this->applyScope($query, $scope);
+            app(BookingSwapChain::class)->onePerChain($query, fn (Builder $previous) => $this->applyScope($previous, $scope));
             $counts[$scope] = $query->count();
         }
 
@@ -158,8 +160,12 @@ class AdminBookingQuery
      * @param  Builder<Booking>  $query
      * @param  array<string, mixed>  $filters
      */
-    private function applyFilters(Builder $query, array $filters): void
+    private function applyFilters(Builder $query, array $filters, bool $onePerChain = true): void
     {
+        if ($onePerChain) {
+            // A rental with a bike swap is one row, not one row per bike.
+            app(BookingSwapChain::class)->onePerChain($query, fn (Builder $previous) => $this->applyFilters($previous, $filters, false));
+        }
         $search = trim((string) ($filters['search'] ?? ''));
 
         if ($search !== '') {
@@ -234,7 +240,13 @@ class AdminBookingQuery
         $eventDate = BookingNextEvent::SQL_DATE;
 
         match ($scope) {
-            'upcoming', 'active' => $query->whereIn('status', BookingNextEvent::OPEN_STATUSES),
+            'upcoming', 'active' => $query->where(fn (Builder $active) => $active
+                ->whereIn('status', BookingNextEvent::OPEN_STATUSES)
+                // A request closed because the bike was confirmed for someone else stays in sight
+                // next to the others until its dates pass, so the team knows it was there.
+                ->orWhere(fn (Builder $closed) => $closed
+                    ->where('status', BookingStatus::CancelledUnavailable->value)
+                    ->whereDate('ends_on', '>=', $today->toDateString()))),
             'today' => $query->whereIn('status', BookingNextEvent::OPEN_STATUSES)
                 ->whereRaw("{$eventDate} = ?", [$today->toDateString()]),
             'tomorrow' => $query->whereIn('status', BookingNextEvent::OPEN_STATUSES)

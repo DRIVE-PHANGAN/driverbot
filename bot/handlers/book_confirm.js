@@ -46,7 +46,10 @@ async function sendConfirmationReceipt(ctx, lang, rentals = []) {
     const daily = rentalDailyAverageLine(rental, lang);
     return daily ? `${rentalVehicleName(rental)}\n${daily}` : "";
   }).filter(Boolean);
-  return ctx.reply([t(lang, "booking_confirmed"), ...summaries].join("\n\n"), {
+  const delivery = rentals.some((rental) => rental.delivery_required)
+    ? [t(lang, "booking_delivery_not_included")]
+    : [];
+  return ctx.reply([t(lang, "booking_confirmed"), ...summaries, ...delivery].join("\n\n"), {
     reply_markup: {
       inline_keyboard: [[
         {text: t(lang, "btn_main_menu"), callback_data: "menu:main"},
@@ -117,29 +120,10 @@ module.exports = async (ctx) => {
       : ctx.session?.acceptTerms || rentals.some((rental) => rental.accept_terms === true);
 
     if (!accepted) {
-      ctx.session.termsOrigin = "booking_confirmation";
-      return botScreenRenderer.renderText(ctx, {
-        screen: "booking_terms_required",
-        text: t(lang, "conditions_accept_required"),
-        parseMode: "HTML",
-        replyMarkup: {
-          inline_keyboard: [
-            [
-              {
-                text: t(lang, "conditions_view_btn"),
-                callback_data: "conditions:open",
-              },
-            ],
-            [
-              {
-                text: t(lang, "conditions_accept_btn"),
-                callback_data: "conditions:accept",
-              },
-            ],
-            [{text: t(lang, "btn_back"), callback_data: "book:draft"}],
-          ],
-        },
-        returnContext: {termsOrigin: "booking_confirmation"},
+      // First booking (or new terms): show the terms with «Прочитал(а) и принимаю»
+      // on one screen; accepting sends the request (handlers/conditions.js).
+      return require("./conditions").sendConditions(ctx, lang, {
+        origin: "booking_confirmation",
       });
     }
 

@@ -295,9 +295,32 @@ async function cancelBooking(ctx, publicId, reason = null) {
   return normalizeBooking(payload.data);
 }
 
+/** Moves the customer's booking to new dates; with preview true only the new quote comes back. */
+async function changeBookingDates(ctx, publicId, {starts_on, ends_on, time, preview = false}) {
+  const body = {starts_on, ends_on, time, ...(preview ? {preview: true} : {})};
+  const payload = await api().post(`/bookings/${publicId}/dates`, {
+    telegramId: ctx.from.id,
+    idempotencyKey: mutationKey(`booking-dates:${publicId}`, ctx.from.id),
+    body,
+  });
+  return preview ? payload.data.quote : normalizeBooking(payload.data);
+}
+
+/** Changes helmets and delivery of the customer's booking. */
+async function updateBookingOptions(ctx, publicId, body) {
+  const payload = await api().post(`/bookings/${publicId}/options`, {
+    telegramId: ctx.from.id,
+    idempotencyKey: mutationKey(`booking-options:${publicId}`, ctx.from.id),
+    body,
+  });
+  return normalizeBooking(payload.data);
+}
+
 module.exports = {
   bindAdminTelegram,
   cancelBooking,
+  changeBookingDates,
+  updateBookingOptions,
   createBookings,
   getBooking,
   getConfiguration,

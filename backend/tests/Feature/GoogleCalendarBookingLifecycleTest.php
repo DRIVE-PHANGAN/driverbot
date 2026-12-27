@@ -216,6 +216,7 @@ class GoogleCalendarBookingLifecycleTest extends TestCase
 
     public function test_client_cancellation_queues_both_deletions(): void
     {
+        config(['booking_rules.customer_cancellation_days' => 1]);
         $booking = $this->createBooking(BookingStatus::Approved);
         $this->bookings->cancelByClient(
             $booking,

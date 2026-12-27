@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { ArrowRightLeft } from '@lucide/vue';
+import { ArrowRightLeft, Banknote } from '@lucide/vue';
 import BookingStatusBadge from '@/components/bookings/BookingStatusBadge.vue';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate, formatMoney, shortBookingId } from '@/lib/bookings';
 import type { BookingSwapChain } from '@/types';
 
-defineProps<{ chain: BookingSwapChain }>();
+defineProps<{ chain: BookingSwapChain; canEditPrice?: boolean }>();
+const emit = defineEmits<{
+    /** Each bike of the swap has its own price; the admin sets it per row. */
+    'edit-price': [piece: BookingSwapChain['bookings'][number]];
+}>();
 const { t } = useLocale();
 </script>
 
@@ -62,6 +66,15 @@ const { t } = useLocale();
                         }}</template
                     >
                 </span>
+                <button
+                    v-if="canEditPrice && !piece.removed"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-muted"
+                    data-swap-piece-price
+                    @click="emit('edit-price', piece)"
+                >
+                    <Banknote class="size-3.5" />{{ t('Price') }}
+                </button>
                 <span
                     v-if="piece.current"
                     class="w-24 text-right font-mono text-xs text-muted-foreground"

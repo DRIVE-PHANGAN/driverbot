@@ -6,6 +6,7 @@ return [
         'phone' => 'Телефон', 'email' => 'Email', 'telegram_username' => 'Telegram', 'whatsapp' => 'WhatsApp',
         'verified' => 'Підтверджено', 'unverified' => 'Не підтверджено', 'booking' => 'Зміна в бронюванні', 'booking_snapshot' => 'Вказано в заявці', 'customer_profile' => 'Профіль клієнта',
     ],
+    'delivery' => ['requested' => 'замовлена (вартість уточнити окремо)', 'none' => 'ні'],
     'booking_sources' => ['website' => 'Сайт', 'telegram' => 'Telegram-бот', 'admin_phone' => 'Адміністратор: телефон', 'admin_whatsapp' => 'Адміністратор: WhatsApp', 'admin_instagram' => 'Адміністратор: Instagram', 'admin_manual' => 'Ручний запис адміністратора'],
     'customer' => [
         'pending' => "<b>Заявку :booking отримано</b>\nТранспорт: :vehicle\nПеріод: :period\nДнів оренди: :days\nСума: :price\nОпрацюємо заявку протягом 48 годин, але не пізніше початку оренди. До підтвердження транспорт залишається доступним іншим клієнтам.",
@@ -23,6 +24,8 @@ return [
         'google_calendar_sync_failed' => "<b>Помилка синхронізації Google Calendar</b>\nБронювання: #:booking\nПодія: :event_type\nОперація: :operation\nРевізія: :revision\nСпроб: :attempts",
         'pending_reminder' => "<b>Заявка :booking очікує рішення</b>\nКлієнт: :customer\nТранспорт: :vehicle\nПеріод: :period\nДнів оренди: :days\nСума: :price",
         'pending' => "<b>Нова заявка :booking</b>\nКлієнт: :customer\nТелефон: :phone\nTelegram: :telegram\nТранспорт: :vehicle\nПеріод: :period\nДнів оренди: :days\nСума: :price\nШоломи: :helmets\nДоставка: :delivery\nАдреса: :address\nКоментар: :comment",
+        'dates_changed_by_client' => "<b>Клієнт змінив дати бронювання :booking</b>\nКлієнт: :customer\nТелефон: :phone\nTelegram: :telegram\nТехніка: :vehicle\nБуло: :old_period\nСтало: :new_period\nНова сума: :price",
+        'options_changed_by_client' => "<b>Клієнт змінив опції бронювання :booking</b>\nКлієнт: :customer\nТелефон: :phone\nTelegram: :telegram\nТехніка: :vehicle\nПеріод: :period\nШоломи: :helmets\nДоставка: :delivery\nАдреса: :address",
         'cancelled_by_client' => "<b>Клієнт скасував бронювання :booking</b>\nКлієнт: :customer\nТелефон: :phone\nTelegram: :telegram\nТранспорт: :vehicle\nПеріод: :period",
         'confirmed_by_client' => "<b>Клієнт підтвердив бронювання :booking за посиланням</b>\nКлієнт: :customer\nТелефон: :phone\nTelegram: :telegram\nТранспорт: :vehicle\nПеріод: :period\nДнів оренди: :days\nСума: :price",
         'expired' => "<b>Термін заявки :booking минув</b>\nКлієнт: :customer\nТелефон: :phone\nTelegram: :telegram\nТранспорт: :vehicle\nПеріод: :period\nДнів оренди: :days\nЗаявку не було підтверджено вчасно, транспорт звільнено.",
@@ -31,5 +34,7 @@ return [
         'open_admin' => 'Відкрити в адмінці',
         'booking_details' => 'Деталі бронювання',
         'create_booking' => 'Створити нову заявку',
+        'other_dates' => '📅 Інші дати',
+        'other_vehicle' => '🛵 Інший байк',
     ],
 ];

@@ -10,6 +10,7 @@ use App\Domain\Bookings\Enums\BookingSource;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Exceptions\BookingException;
 use App\Domain\Bookings\Services\BookingService;
+use App\Domain\Integrations\Bot\Presenters\BotApiPresenter;
 use App\Domain\Pricing\Enums\PricingSeasonKey;
 use App\Domain\Pricing\Enums\PricingTier;
 use App\Models\AuditLog;
@@ -174,6 +175,64 @@ class BookingVehicleSwapTest extends TestCase
         $this->assertSame(BookingStatus::Active, $next->bookingStatus());
         $this->assertSame('2026-08-04', $booking->refresh()->ends_on->format('Y-m-d'));
         $this->assertSame($booking->id, (int) $next->swapped_from_booking_id);
+    }
+
+    public function test_a_rental_with_a_swap_is_one_row_with_whole_dates_bikes_and_total(): void
+    {
+        $booking = $this->createBooking(BookingStatus::Approved, endsOn: '2026-08-20');
+        $total = (int) $booking->priceSnapshots()->firstOrFail()->final_total;
+        $this->actingAs($this->admin)
+            ->post(route('bookings.swap', $booking), ['vehicle_id' => $this->other->id, 'swap_on' => '2026-08-14', 'swap_time' => '12:00'])
+            ->assertSessionHasNoErrors();
+
+        foreach ([[], ['vehicle_id' => $this->other->id], ['search' => 'Synthetic PCX']] as $filters) {
+            $this->actingAs($this->admin)->get(route('bookings.index', $filters))->assertOk()
+                ->assertInertia(fn (Assert $page) => $page
+                    ->has('bookings.data', 1)
+                    ->where('bookings.data.0.vehicle.name', 'Synthetic Click → Synthetic PCX')
+                    ->where('bookings.data.0.starts_on', '2026-08-10')
+                    ->where('bookings.data.0.ends_on', '2026-08-20')
+                    ->where('bookings.data.0.total_days', 10)
+                    ->where('bookings.data.0.price.final_total', $total)
+                    ->where('bookings.data.0.swap.bikes', 2)
+                    ->where('summary.approved', 1));
+        }
+
+        // The customer sees one booking in the bot, with the bikes listed in order.
+        $summary = app(BotApiPresenter::class)->booking($booking->fresh(['vehicle', 'latestPriceSnapshot', 'documents']));
+        $this->assertSame('Synthetic Click → Synthetic PCX', $summary['vehicle']['name']);
+        $this->assertSame(['2026-08-10', '2026-08-20'], [$summary['starts_on'], $summary['ends_on']]);
+        $this->assertSame($total, $summary['price']['final_total']);
+        $this->assertSame(['Synthetic Click', 'Synthetic PCX'], array_column($summary['swap']['parts'], 'vehicle_name'));
+    }
+
+    public function test_each_bike_of_a_swap_gets_its_own_price_from_the_same_page(): void
+    {
+        $booking = $this->createBooking(BookingStatus::Approved, endsOn: '2026-08-20');
+        $this->actingAs($this->admin)
+            ->post(route('bookings.swap', $booking), ['vehicle_id' => $this->other->id, 'swap_on' => '2026-08-14', 'swap_time' => '12:00']);
+        $next = Booking::query()->where('swapped_from_booking_id', $booking->id)->sole();
+
+        $this->actingAs($this->admin)
+            ->post("/bookings/{$next->public_id}/price-overrides?from_booking={$booking->public_id}", ['manual_total' => 1234, 'reason' => 'Second bike price'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('bookings.show', $booking));
+        $this->assertSame(1234, (int) $next->fresh()->latestPriceSnapshot->final_total);
+    }
+
+    public function test_a_request_closed_because_the_bike_was_confirmed_stays_in_the_active_list(): void
+    {
+        $winner = $this->createBooking(BookingStatus::Pending, startsOn: '2026-08-10', endsOn: '2026-08-16');
+        $loser = $this->createBooking(BookingStatus::Pending, startsOn: '2026-08-12', endsOn: '2026-08-18');
+        $this->bookings->approve($winner, BookingActor::admin($this->admin->id));
+        $this->assertSame(BookingStatus::CancelledUnavailable, $loser->refresh()->bookingStatus());
+
+        $this->actingAs($this->admin)->get(route('bookings.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('bookings.data', 2));
+
+        $this->travelTo(CarbonImmutable::parse('2026-08-19 10:00:00', 'Asia/Bangkok'));
+        $this->actingAs($this->admin)->get(route('bookings.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('bookings.data', 1));
     }
 
     private function createBooking(BookingStatus $status, ?Vehicle $vehicle = null, string $startsOn = '2026-08-10', string $endsOn = '2026-08-12'): Booking

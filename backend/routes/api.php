@@ -39,6 +39,8 @@ Route::prefix('v1/bot')->group(function (): void {
             Route::post('customers/me/terms', [CustomerController::class, 'acceptTerms']);
             Route::post('bookings', [BookingController::class, 'store']);
             Route::post('bookings/{booking}/cancel', [BookingController::class, 'cancel'])->whereUuid('booking');
+            Route::post('bookings/{booking}/dates', [BookingController::class, 'changeDates'])->whereUuid('booking');
+            Route::post('bookings/{booking}/options', [BookingController::class, 'updateOptions'])->whereUuid('booking');
         });
     });
 
