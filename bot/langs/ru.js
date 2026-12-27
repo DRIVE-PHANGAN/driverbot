@@ -310,7 +310,7 @@ module.exports = {
   booking_profile_required:
     "Для бронирования укажите имя и номер телефона. Заполните в разделе «Мой профиль».",
   booking_no_available_bikes:
-    "😔 К сожалению, на выбранные даты нет доступной техники.",
+    "😔 На выбранные даты свободной техники нет.\n\nВыберите другие даты или напишите менеджеру — он может предложить аренду со сменой байка.",
   booking_no_availability_lead:
     "На эти даты свободной техники нет. Мы создали заявку для оператора. Он свяжется с вами и постарается найти вариант.",
   admin_no_availability_lead:
@@ -417,7 +417,7 @@ module.exports = {
 
   booking_options_title: "⚙️ Опции аренды:\n• Время выдачи и возврата: {start_time}\n• Шлемы: {helmets}\n• Доставка: {delivery}\n• Адрес доставки: {address}",
   booking_options_btn: "⚙️ Опции",
-  booking_options_delivery_on: "включена",
+  booking_options_delivery_on: "заказана (стоимость уточнит администратор)",
   booking_options_delivery_off: "нет",
   booking_options_no_address: "не указан",
   booking_options_no_notes: "не указаны",

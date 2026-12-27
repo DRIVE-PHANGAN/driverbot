@@ -87,6 +87,9 @@ test("no free bike shows no two-bike offer to customers", async () => {
   await showAvailable(ctx);
   assert.equal(last(ctx).screen, "booking_no_availability");
   assert.ok(!buttons(ctx).some(b => String(b).includes("two_bikes")));
+  assert.match(last(ctx).text, /другие даты или напишите менеджеру/);
+  assert.ok(buttons(ctx).includes("book:calendar_back_start"), "offers other dates");
+  assert.ok(buttons(ctx).includes("rent:support"), "offers the manager");
 });
 
 test("delivery is shown as not included in the draft and in the sent receipt", async () => {

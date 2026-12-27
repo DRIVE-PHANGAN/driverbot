@@ -81,8 +81,9 @@ module.exports = async (ctx, options = {}) => {
       text: t(lang, messageKey),
       replyMarkup: {
         inline_keyboard: [
-          [{text: t(lang, "btn_back"), callback_data: "book:restart"}],
+          ...(isLaravelMode() ? [[{text: t(lang, "booking_other_dates_btn"), callback_data: "book:calendar_back_start"}]] : []),
           [{text: t(lang, "rent_btn_support"), callback_data: "rent:support"}],
+          [{text: t(lang, "btn_back"), callback_data: "book:restart"}],
         ],
       },
       returnContext: {scenario: booking.scenario},
