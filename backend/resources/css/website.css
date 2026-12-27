@@ -4,6 +4,9 @@
 @import './price-filter.css';
 @import './source-pages.css';
 @import './mobile-catalog.css';
+@import './catalog-dates-card.css';
+@import './vehicle-detail-refresh.css';
+@import './card-bevel.css';
 
 @font-face {
     font-family: Anton;
@@ -24,7 +27,7 @@
     src: url('/website/fonts/Rajdhani-Bold.woff2') format('woff2');
     font-style: normal;
     font-weight: 700;
-    font-display: swap;
+    font-display: block;
 }
 @font-face {
     font-family: 'Roboto Flex';
@@ -39,7 +42,7 @@
     src: url('/website/fonts/Outfit-Variable.woff2') format('woff2');
     font-style: normal;
     font-weight: 100 900;
-    font-display: swap;
+    font-display: block;
 }
 :root {
     color-scheme: dark;

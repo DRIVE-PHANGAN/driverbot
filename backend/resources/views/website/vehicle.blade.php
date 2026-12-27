@@ -33,7 +33,9 @@
 <div class="information-container vehicle-source-content">
     <a class="back-link" href="{{ $navigation[$vehicle['type'] === 'car' ? 'cars' : 'scooters'] }}{{ !empty($dates['starts_on']) && !empty($dates['ends_on']) ? '?'.http_build_query(\Illuminate\Support\Arr::only($dates, ['starts_on', 'ends_on'])) : '' }}">{{ $t('back_catalog') }}</a>
     <div class="vehicle-source-hero" data-source-section="hero" data-source-node="193:4546">
-        <div class="detail-media" data-source-section="gallery">@include('website.partials.vehicle-gallery')</div>
+        <div class="detail-media" data-source-section="gallery">@include('website.partials.vehicle-gallery')
+            {{-- Desktop: the spec cards sit under the photos (phones keep them in the summary). --}}
+            @include('website.partials.vehicle-spec-grid', ['specGridClass' => 'vehicle-media-spec-grid'])</div>
         <div class="vehicle-source-summary">
             <p class="vehicle-source-category">{{ $vehicle['category'] ?: $t('nav_'.($vehicle['type'] === 'car' ? 'cars' : 'scooters')) }}</p>
             <h1>{{ $detailTitlePrefix }}@if($detailTitleEngine !== null)<span class="vehicle-title-engine">{{ $detailTitleEngine }}</span>{{ $detailTitleSuffix }}@endif</h1>
@@ -70,10 +72,9 @@
         <ul>@foreach(['fleet', 'delivery', 'support'] as $benefit)<li><img src="/website/icons/included-{{ $loop->iteration }}.svg" width="28" height="28" alt=""><span>{{ $p('trust.'.$benefit) }}</span></li>@endforeach<li><img src="/website/icons/included-4.svg" width="28" height="28" alt=""><span>{{ $p('detail.equipment') }}</span></li><li><img src="/website/icons/included-5.svg" width="28" height="28" alt=""><span>{{ $p('detail.documents') }}</span></li></ul>
     </section>
     @if(count($relatedVehicles ?? []))
-        <section class="information-section vehicle-related" aria-labelledby="related-heading" data-source-section="related" data-source-node="193:4616"><p class="information-eyebrow">{{ $p('detail.related_kicker') }}</p><h2 id="related-heading">{{ $p($vehicle['type'] === 'car' ? 'detail.related_cars' : 'detail.related_scooters') }}</h2><div class="vehicle-related-grid">@foreach($relatedVehicles as $relatedVehicle)@include('website.partials.mini-card', ['vehicle' => $relatedVehicle, 'miniContext' => 'related'])@endforeach</div></section>
+        <section class="information-section vehicle-related" aria-labelledby="related-heading" data-source-section="related" data-source-node="193:4616"><p class="information-eyebrow">{{ $p('detail.related_kicker') }}</p><h2 id="related-heading">{{ $p($vehicle['type'] === 'car' ? 'detail.related_cars' : 'detail.related_scooters') }}</h2>{{-- Same cards as the catalogue: one row of three. --}}@php($relatedCatalog = $vehicle['type'] === 'car' ? 'cars' : 'scooters')<div class="vehicle-related-cards"><div class="vehicle-grid vehicle-grid-{{ $relatedCatalog }}">@foreach(array_slice($relatedVehicles, 0, 3) as $relatedVehicle)@include('website.partials.card', ['vehicle' => $relatedVehicle, 'catalog' => $relatedCatalog])@endforeach</div></div></section>
     @endif
 </div>
-@include('website.partials.information-cta')
 </div>
 @include('website.partials.client-messages')
 @endsection

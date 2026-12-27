@@ -1,0 +1,515 @@
+/* Rich card look, like the admin "Black" dashboard panels: a soft top-left
+   light, bevel edges (light top line, dark bottom line) and a warm hover glow. */
+.source-catalog-card .catalog-card-face {
+    position: relative;
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.12),
+        inset 0 -1px 0 rgb(0 0 0 / 0.5),
+        0 18px 44px rgb(0 0 0 / 0.55);
+    transition: box-shadow 300ms ease;
+}
+.source-catalog-card .catalog-card-face::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    pointer-events: none;
+    /* Soft top-left light over the whole card (no corner marks). */
+    background: radial-gradient(110% 80% at 0% 0%, rgb(255 255 255 / 0.08), transparent 55%);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.16),
+        inset 1px 0 0 rgb(255 255 255 / 0.06),
+        inset 0 -1px 0 rgb(0 0 0 / 0.55);
+}
+.source-catalog-card:hover .catalog-card-face {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.18),
+        inset 0 -1px 0 rgb(0 0 0 / 0.5),
+        0 0 0 1px rgb(255 106 19 / 0.25),
+        0 0 32px rgb(255 106 19 / 0.14),
+        0 22px 52px rgb(0 0 0 / 0.7);
+}
+/* View details: lit top edge and a glow on hover. */
+.source-catalog-card .card-offer .button {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.45),
+        inset 0 -1px 0 rgb(0 0 0 / 0.25),
+        0 6px 16px rgb(255 106 19 / 0.25);
+}
+.source-catalog-card .card-offer .button:hover {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.55),
+        inset 0 -1px 0 rgb(0 0 0 / 0.25),
+        0 0 24px rgb(255 106 19 / 0.45);
+}
+/* Stronger bevel on the card and the price chips, close to the View details button. */
+.source-catalog-card .catalog-card-face::after {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.42),
+        inset 1px 0 0 rgb(255 255 255 / 0.14),
+        inset -1px 0 0 rgb(255 255 255 / 0.06),
+        inset 0 -1px 0 rgb(0 0 0 / 0.6),
+        inset 0 10px 18px -12px rgb(255 255 255 / 0.18);
+}
+/* Engine and year chips get the same height (the year chip used to be shorter). */
+.vehicle-grid .source-catalog-card .card-specs > [data-card-spec] {
+    min-height: 45.5px;
+}
+/* Mouse light: a warm glow that runs along the card edge under the pointer
+   (--glow-x / --glow-y come from resources/js/website/cardGlow.ts). */
+.source-catalog-card .catalog-card-face::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: 4;
+    padding: 2px;
+    border-radius: 15px;
+    pointer-events: none;
+    background: radial-gradient(
+        220px circle at var(--glow-x, 50%) var(--glow-y, 0%),
+        rgb(255 236 210),
+        rgb(255 140 50 / 0.85) 30%,
+        transparent 70%
+    );
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+        linear-gradient(#000 0 0) content-box exclude,
+        linear-gradient(#000 0 0);
+    filter: drop-shadow(0 0 6px rgb(255 140 50 / 0.9));
+    opacity: 0;
+    transition: opacity 300ms ease;
+}
+.source-catalog-card .catalog-card-face.is-lit::before {
+    opacity: 1;
+}
+/* The soft inner light follows the pointer too. */
+.source-catalog-card .catalog-card-face.is-lit::after {
+    background:
+        radial-gradient(260px circle at var(--glow-x) var(--glow-y), rgb(255 170 100 / 0.1), transparent 70%),
+        radial-gradient(110% 80% at 0% 0%, rgb(255 255 255 / 0.08), transparent 55%);
+}
+
+
+/* Pointer light for panels and buttons across the site (like the admin dashboard
+   panels). resources/js/website/cardGlow.ts adds one <fx-edge> to an element on
+   first hover and keeps --glow-x / --glow-y and .is-lit up to date. */
+fx-edge {
+    position: absolute;
+    inset: var(--fx-inset, 0);
+    z-index: 3;
+    display: block;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 300ms ease;
+    --fx-r: 320px;
+    --fx-ring: rgb(255 236 210);
+    --fx-ring-mid: rgb(255 140 50 / 0.85);
+    --fx-fill: rgb(255 170 100 / 0.1);
+    --fx-halo: rgb(255 140 50 / 0.9);
+}
+.is-lit > fx-edge {
+    opacity: 1;
+}
+/* The bright edge under the pointer. */
+fx-edge::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    border-radius: inherit;
+    background: radial-gradient(
+        var(--fx-r) circle at var(--glow-x, -999px) var(--glow-y, -999px),
+        var(--fx-ring),
+        var(--fx-ring-mid) 30%,
+        transparent 70%
+    );
+    -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+        linear-gradient(#000 0 0) content-box exclude,
+        linear-gradient(#000 0 0);
+    filter: drop-shadow(0 0 6px var(--fx-halo));
+}
+/* The soft light inside. */
+fx-edge::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+        var(--fx-r) circle at var(--glow-x, -999px) var(--glow-y, -999px),
+        var(--fx-fill),
+        transparent 70%
+    );
+}
+/* Buttons and small chips: a tighter light. */
+:is(.button, .v2-btn, .v2-lang-toggle, .v2-menu-btn, .date-trigger, .select-trigger, .car-card-button) > fx-edge,
+:is(.detail-specs, .vehicle-source-rates, .card-specs, .preview-rates) > div > fx-edge,
+.information-faq > details > fx-edge {
+    --fx-r: 110px;
+    --fx-fill: rgb(255 190 130 / 0.12);
+}
+/* Orange buttons: a white light on the orange face. */
+:is(.button-primary, .v2-btn--primary) > fx-edge {
+    --fx-ring: rgb(255 255 255);
+    --fx-ring-mid: rgb(255 255 255 / 0.85);
+    --fx-fill: rgb(255 255 255 / 0.3);
+    --fx-halo: rgb(255 255 255 / 0.95);
+}
+/* Outline buttons turn orange on hover, so they take the white light too. */
+.button-outline:hover > fx-edge {
+    --fx-ring: rgb(255 255 255);
+    --fx-ring-mid: rgb(255 255 255 / 0.85);
+    --fx-fill: rgb(255 255 255 / 0.3);
+    --fx-halo: rgb(255 255 255 / 0.95);
+}
+
+/* Small cards and list rows take the tighter light. */
+:is(.guide-safety > li, .guide-map-panel li a) > fx-edge {
+    --fx-r: 140px;
+    --fx-fill: rgb(255 190 130 / 0.12);
+}
+.guide-map-panel li a > fx-edge {
+    border-radius: 8px;
+}
+
+/* Buttons grow slightly under the pointer, on top of the light. */
+:is(.button, .v2-btn, .v2-lang-toggle, .v2-menu-btn, .car-card-button, .catalog-card-face .card-offer a) {
+    transition-property: scale, background-color, border-color, color, box-shadow, filter;
+    transition-duration: 220ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+    :is(.button, .v2-btn, .v2-lang-toggle, .v2-menu-btn, .car-card-button):hover {
+        scale: 1.05;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    :is(.button, .v2-btn, .v2-lang-toggle, .v2-menu-btn, .car-card-button):hover {
+        scale: none;
+    }
+}
+
+/* Island guide: the place filters sit in the hero, where the scooter links were. */
+body.source-page .guide-hero .catalog-hero-categories.guide-filters {
+    flex-wrap: wrap;
+    gap: 16px;
+    overflow: visible;
+    margin-bottom: 0;
+}
+body.source-page .guide-hero .guide-filters .button {
+    width: auto;
+    min-width: 150px;
+    padding-inline: 28px;
+}
+@media (max-width: 720px) {
+    body.source-page .guide-hero .catalog-hero-categories.guide-filters {
+        flex-wrap: nowrap;
+        gap: 8px;
+        overflow-x: auto;
+    }
+    body.source-page .guide-hero .guide-filters .button {
+        min-width: 0;
+        padding-inline: 18px;
+    }
+}
+/* On phones the guide hero used to hide its scooter links; the place filters stay. */
+@media (max-width: 720px) {
+    body.source-page-island-guide .guide-page .catalog-category-group {
+        display: block;
+        margin-top: 20px;
+    }
+    body.source-page-island-guide .guide-page .catalog-category-heading {
+        font-size: 18px;
+    }
+    body.source-page .guide-hero .catalog-hero-categories.guide-filters {
+        margin-top: 12px;
+        padding-bottom: 4px;
+    }
+}
+
+/* Car cards keep their own look and take the same effects as the scooter cards:
+   bevel and soft light, warm hover glow, pointer light and a lit button. */
+.car-card-v2 {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.12),
+        inset 0 -1px 0 rgb(0 0 0 / 0.5),
+        0 18px 44px rgb(0 0 0 / 0.55);
+    transition:
+        transform 300ms ease,
+        box-shadow 300ms ease;
+}
+.car-card-v2::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(110% 80% at 0% 0%, rgb(255 255 255 / 0.08), transparent 55%);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.42),
+        inset 1px 0 0 rgb(255 255 255 / 0.14),
+        inset -1px 0 0 rgb(255 255 255 / 0.06),
+        inset 0 -1px 0 rgb(0 0 0 / 0.6),
+        inset 0 10px 18px -12px rgb(255 255 255 / 0.18);
+}
+.car-card-v2:hover {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.18),
+        inset 0 -1px 0 rgb(0 0 0 / 0.5),
+        0 0 0 1px rgb(255 106 19 / 0.25),
+        0 0 32px rgb(255 106 19 / 0.14),
+        0 22px 52px rgb(0 0 0 / 0.7);
+}
+/* The card clips its overflow, so its edge light sits just inside the border. */
+.car-card-v2 > fx-edge {
+    --fx-r: 220px;
+}
+body .car-card-v2 .car-card-button {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.45),
+        inset 0 -1px 0 rgb(0 0 0 / 0.25),
+        0 6px 16px rgb(255 106 19 / 0.25);
+}
+body .car-card-v2 .car-card-button:hover {
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.55),
+        inset 0 -1px 0 rgb(0 0 0 / 0.25),
+        0 0 24px rgb(255 106 19 / 0.45);
+}
+.car-card-button > fx-edge {
+    --fx-ring: rgb(255 255 255);
+    --fx-ring-mid: rgb(255 255 255 / 0.85);
+    --fx-fill: rgb(255 255 255 / 0.3);
+    --fx-halo: rgb(255 255 255 / 0.95);
+}
+.car-card-chips > div > fx-edge,
+.car-card-price > fx-edge {
+    --fx-r: 110px;
+    --fx-fill: rgb(255 190 130 / 0.12);
+}
+
+/* Contact and Rental terms: small buttons and chips take the tighter light. */
+:is(.v2-tp-btn, .v2-tc-mini, .v2-tc-topic, .v2-tc-map) > fx-edge {
+    --fx-r: 110px;
+    --fx-fill: rgb(255 190 130 / 0.12);
+}
+
+/* A <details> keeps its light in the <summary> (see cardGlow.ts). */
+.is-lit > summary > fx-edge {
+    opacity: 1;
+}
+.information-faq > details > summary > fx-edge {
+    --fx-r: 110px;
+    --fx-fill: rgb(255 190 130 / 0.12);
+}
+/* Rows of the opening hours and delivery lists light up one by one. */
+.v2-tp-rows > li > fx-edge {
+    --fx-r: 160px;
+    --fx-fill: rgb(255 190 130 / 0.1);
+}
+.v2-tp-rows > li > fx-edge::before {
+    display: none;
+}
+
+/* Contact and Rental terms: every intro text sits in the same rounded glass box
+   with a little more room ("Something went wrong?" and "Tap a section" had none). */
+body .v2-tp .v2-tp-lead,
+body .v2-terms-doc h2 + p {
+    box-sizing: border-box;
+    max-width: 600px;
+    margin-top: 20px;
+    padding: 16px 22px;
+    border: 1px solid color-mix(in srgb, var(--tp-text, #f4f1ea) 10%, transparent);
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--tp-card, #0a0e18) 55%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+/* Telegram card: no orange wash, the same glass as the other contact cards. */
+body .v2-tc-card.v2-tc-card--main {
+    border-color: color-mix(in srgb, var(--tp-text, #f4f1ea) 12%, transparent);
+    background: color-mix(in srgb, var(--tp-card, #0a0e18) 50%, transparent);
+}
+
+/* Date picker: see-through dark frosted glass over a lighter backdrop. */
+body .date-calendar-popover {
+    border-color: rgb(255 106 19 / 0.7);
+    border-radius: 16px;
+    background: rgb(12 15 22 / 0.55);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    backdrop-filter: blur(20px) saturate(140%);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.12),
+        0 24px 60px rgb(0 0 0 / 0.6);
+}
+body.design-v2 .date-calendar-popover .calendar-panel,
+body .date-calendar-popover .calendar-panel {
+    background: transparent;
+}
+body .date-calendar-popover::backdrop {
+    background: rgb(0 0 0 / 0.45);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+}
+
+/* Card chips keep their original look; under the pointer they only light up. */
+body .vehicle-grid .source-catalog-card .card-specs > div,
+body .vehicle-grid .source-catalog-card .preview-rates > div,
+body .car-card-v2 .car-card-chips > div,
+body .car-card-v2 .car-card-price {
+    transition:
+        border-color 200ms ease,
+        box-shadow 200ms ease,
+        translate 200ms ease;
+}
+body .vehicle-grid .source-catalog-card .card-specs > div:hover,
+body .vehicle-grid .source-catalog-card .preview-rates > div:hover,
+body .car-card-v2 .car-card-chips > div:hover,
+body .car-card-v2 .car-card-price:hover {
+    border-color: rgb(255 140 50 / 0.75);
+    box-shadow: 0 0 18px rgb(255 106 19 / 0.28);
+    translate: 0 -1px;
+}
+@media (prefers-reduced-motion: reduce) {
+    body .vehicle-grid .source-catalog-card .card-specs > div:hover,
+    body .vehicle-grid .source-catalog-card .preview-rates > div:hover,
+    body .car-card-v2 .car-card-chips > div:hover,
+    body .car-card-v2 .car-card-price:hover {
+        translate: none;
+    }
+}
+
+/* Vehicle names 15% bigger, on top of the admin "card title size" slider. The
+   name keeps its original colour and 3D shadow. */
+html[lang] body.design-v2 .car-card-v2 .car-card-head h3,
+html[lang] body.design-v2 .vehicle-grid-scooters .source-catalog-card .vehicle-card-heading h3 {
+    zoom: calc(var(--tp-card-title-scale, 1) * 1.15);
+}
+html[lang] body.design-v2 .vehicle-grid-scooters .source-catalog-card .vehicle-card-heading h3 {
+    max-width: calc(96cqw / (var(--tp-card-title-scale, 1) * 1.15));
+    left: calc(-4px / (var(--tp-card-title-scale, 1) * 1.15));
+}
+
+/* Light wave over the vehicle names (back from the earlier version). The letters
+   are filled with a gradient plus a moving white band; the depth comes from
+   drop-shadow filters, because a text-shadow would show through the letters. */
+@keyframes card-name-shine {
+    0%,
+    35% {
+        background-position: 160% 0, 0 0;
+    }
+    100% {
+        background-position: -60% 0, 0 0;
+    }
+}
+html[lang] body .vehicle-grid .source-catalog-card .vehicle-card-heading h3,
+html[lang] body .car-card-v2 .car-card-name {
+    color: #ff6a13;
+    background:
+        linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.9) 50%, transparent 62%) 160% 0 / 250% 100% no-repeat,
+        linear-gradient(180deg, #ffd3a3 0%, #ff8f2e 38%, #ff6a13 62%, #e8520a 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    -webkit-text-stroke: 0;
+    text-shadow: none;
+    animation: card-name-shine 4.5s ease-in-out infinite;
+}
+/* Car names stay white, as in their original design. */
+html[lang] body .car-card-v2 .car-card-name {
+    color: #f4f1ea;
+    background:
+        linear-gradient(105deg, transparent 38%, rgb(255 160 80) 50%, transparent 62%) 160% 0 / 250% 100% no-repeat,
+        linear-gradient(180deg, #ffffff 0%, #f4f1ea 55%, #cfc9bf 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+}
+body .vehicle-grid .source-catalog-card:hover .vehicle-card-heading h3,
+body .car-card-v2:hover .car-card-name {
+    animation-duration: 1.6s;
+}
+body .vehicle-grid .source-catalog-card .vehicle-card-heading {
+    filter:
+        drop-shadow(0 0 1px #0a0e18)
+        drop-shadow(0 1px 0 #7a2e00)
+        drop-shadow(0 1px 0 #7a2e00)
+        drop-shadow(0 1px 0 #7a2e00)
+        drop-shadow(0 2px 3px rgb(0 0 0 / 0.6))
+        drop-shadow(0 0 10px rgb(255 106 19 / 0.35));
+}
+html[lang] body .car-card-v2 .car-card-head h3 {
+    text-shadow: none;
+    -webkit-text-stroke: 0;
+    filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.6));
+}
+@media (prefers-reduced-motion: reduce) {
+    html[lang] body .vehicle-grid .source-catalog-card .vehicle-card-heading h3,
+    html[lang] body .car-card-v2 .car-card-name {
+        animation: none;
+        background-position: 160% 0, 0 0;
+    }
+}
+
+/* The light wave runs only on the card under the pointer, and its name grows a
+   little; the other cards stay still. */
+html[lang] body .vehicle-grid .source-catalog-card .vehicle-card-heading h3,
+html[lang] body .car-card-v2 .car-card-name {
+    animation: none;
+    background-position: 160% 0, 0 0;
+}
+html[lang] body .vehicle-grid .source-catalog-card:hover .vehicle-card-heading h3,
+html[lang] body .car-card-v2:hover .car-card-name {
+    animation: card-name-shine 1.6s ease-in-out infinite;
+}
+html[lang] body .vehicle-grid .source-catalog-card .vehicle-card-heading h3,
+html[lang] body .car-card-v2 .car-card-head h3 {
+    transition: scale 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[lang] body .car-card-v2 .car-card-head h3 {
+    transform-origin: left center;
+}
+html[lang] body .vehicle-grid .source-catalog-card:hover .vehicle-card-heading h3,
+html[lang] body .car-card-v2:hover .car-card-head h3 {
+    scale: 1.1;
+}
+@media (prefers-reduced-motion: reduce) {
+    html[lang] body .vehicle-grid .source-catalog-card:hover .vehicle-card-heading h3,
+    html[lang] body .car-card-v2:hover .car-card-name {
+        animation: none;
+    }
+    html[lang] body .vehicle-grid .source-catalog-card:hover .vehicle-card-heading h3,
+    html[lang] body .car-card-v2:hover .car-card-head h3 {
+        scale: none;
+    }
+}
+
+/* Footer bar (logo, links, address): 20% darker on every page. */
+body .v2-ftr .v2-ftr-bar {
+    background-image: linear-gradient(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.2));
+}
+
+/* Vehicle cards: a quiet grey edge at rest; the orange edge shows only under the pointer. */
+html[lang] body.design-v2 .vehicle-grid .source-catalog-card .catalog-card-face,
+body .car-card-v2 {
+    border-color: rgb(255 255 255 / 0.14);
+    transition:
+        border-color 300ms ease,
+        box-shadow 300ms ease,
+        transform 300ms ease;
+}
+html[lang] body.design-v2 .vehicle-grid .source-catalog-card:hover .catalog-card-face {
+    border-color: var(--tp-orange, #ff6a13);
+}
+body .car-card-v2:hover {
+    border-color: var(--tp-orange, #ff6a13);
+}

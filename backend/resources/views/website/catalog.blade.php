@@ -6,6 +6,7 @@
     $periodFilters = array_filter(\Illuminate\Support\Arr::only($filters, ['starts_on', 'ends_on']), fn ($value) => $value !== null && $value !== '');
     $advancedFilters = array_filter(\Illuminate\Support\Arr::only($filters, ['brand', 'model', 'engine_cc', 'year', 'color', 'abs', 'seats', 'transmission', 'q', 'price_min', 'price_max']), fn ($value) => $value !== null && $value !== '');
     $advancedCount = count($advancedFilters);
+    $catalogMinimumDays = max(1, (int) ($priceFilter['minimum_days'] ?? \App\Domain\Bookings\Services\CustomerRentalPolicy::DEFAULT_MINIMUM_DAYS));
     $catalogFilterUrl = function (array $values, int $minimumDays = \App\Domain\Bookings\Services\CustomerRentalPolicy::DEFAULT_MINIMUM_DAYS) use ($navigation, $catalog) {
         $values = \Illuminate\Support\Arr::except($values, ['page']);
         if (empty($values['starts_on']) || empty($values['ends_on']) || \Carbon\CarbonImmutable::parse($values['starts_on'])->diffInDays(\Carbon\CarbonImmutable::parse($values['ends_on'])) < $minimumDays) {
@@ -36,12 +37,15 @@
         <summary class="catalog-mobile-filter-trigger">{{ __('website_pages.catalog.mobile_filters', [], $locale) }}@if($advancedCount)<span class="filter-count">{{ $advancedCount }}</span>@endif</summary>
         <div class="catalog-mobile-filter-content">
     <form class="filter-panel catalog-search-panel" action="{{ $navigation[$catalog] }}" method="get" data-filter-form>
-        <div class="catalog-search-heading"><h2>{{ $t('catalog_dates_title') }}</h2></div>
-        <div class="filter-date-row"><div id="catalog-dates">@include('website.partials.dates', ['dateMinimumDays' => $priceFilter['minimum_days'] ?? \App\Domain\Bookings\Services\CustomerRentalPolicy::DEFAULT_MINIMUM_DAYS])</div><button class="button button-primary" type="submit">{{ $t('check_catalog') }}</button></div>
+        {{-- Dates sit in their own card, styled like the home page "When do you need a ride?" card. --}}
+        <div class="catalog-dates-card">
+        <div class="catalog-search-heading catalog-dates-heading"><h2>{{ __('website_v2.dates_title', [], $locale) }}</h2></div>
+        <div class="filter-date-row"><div id="catalog-dates">@include('website.partials.dates', ['dateMinimumDays' => $catalogMinimumDays, 'dateStartNote' => $catalogMinimumDays === 1 ? $t('catalog_minimum_booking_one') : $t('catalog_minimum_booking', ['count' => $catalogMinimumDays])])</div><button class="button button-primary" type="submit">{{ $t('check_catalog') }}</button></div>
         <p class="catalog-pending-notice" data-catalog-pending role="status" hidden>{{ $t('catalog_pending_changes') }}</p>
         <div class="catalog-filter-toolbar">
             <label class="availability-toggle"><input type="hidden" name="only_available" value="0"><input type="checkbox" name="only_available" value="1" @checked(!isset($filters['only_available']) || !empty($filters['only_available']))><span>{{ $t('only_available') }}</span></label>
             <a class="reset-link" href="{{ $navigation[$catalog] }}{{ $periodFilters ? '?'.http_build_query($periodFilters) : '' }}">{{ $t('reset') }}</a>
+        </div>
         </div>
         @if(!empty($filters['category_id']))<input type="hidden" name="category_id" value="{{ $filters['category_id'] }}">@endif
         @if($advancedCount)
@@ -55,7 +59,8 @@
             <summary>{{ $t('more_filters') }}@if($advancedCount)<span class="filter-count">{{ $advancedCount }}</span>@endif<span class="chevron" aria-hidden="true"></span></summary>
             <div class="catalog-advanced-content">
                 <fieldset class="filter-fields"><legend class="sr-only">{{ $t('filters') }}</legend>
-                    @foreach (['brand', 'model', 'engine_cc', 'year', 'color', 'abs', 'seats', 'transmission'] as $name)
+                    {{-- Seats and transmission mean nothing for scooters: only cars get them. --}}
+                    @foreach ($catalog === 'scooters' ? ['brand', 'model', 'engine_cc', 'year', 'color', 'abs'] : ['brand', 'model', 'engine_cc', 'year', 'color', 'abs', 'seats', 'transmission'] as $name)
                         @php
                             $values = $filterOptions[$name] ?? [];
                         @endphp
@@ -108,13 +113,14 @@
         @endif
     </nav>
     @endif
-    <div class="section-heading catalog-source-results-heading {{ !$periodChecked && !$advancedCount ? 'catalog-results-unchecked' : '' }}"><div><h2 id="catalog-heading"><span class="catalog-original-heading">{{ $t('nav_'.$catalog) }}</span>@if($catalog === 'cars')<span class="catalog-mobile-car-heading"><small>{{ __('website_pages.catalog.car_kicker', [], $locale) }}</small><span>{{ __('website_pages.catalog.car_title', [], $locale) }}</span></span>@endif</h2></div><p class="muted">{{ $t($locale === 'en' && $vehicles->total() === 1 ? 'results_one' : 'results', ['count' => $vehicles->total()]) }}</p></div>
-    <div class="catalog-results-summary {{ !$periodChecked && !$advancedCount ? 'catalog-results-unchecked' : '' }}">
+    <div class="section-heading catalog-source-results-heading {{ !$periodChecked && !$advancedCount ? 'catalog-results-unchecked' : '' }}"><div><h2 id="catalog-heading"><span class="catalog-original-heading sr-only">{{ $t('nav_'.$catalog) }}</span>@if($catalog === 'cars')<span class="catalog-mobile-car-heading"><small>{{ __('website_pages.catalog.car_kicker', [], $locale) }}</small><span>{{ __('website_pages.catalog.car_title', [], $locale) }}</span></span>@endif</h2></div><p class="muted">{{ $t($locale === 'en' && $vehicles->total() === 1 ? 'results_one' : 'results', ['count' => $vehicles->total()]) }}</p></div>
+    <div class="catalog-results-summary {{ !$periodChecked && !$advancedCount ? 'catalog-results-unchecked' : '' }} {{ $periodChecked ? '' : 'catalog-results-summary-empty' }}">
         @if($periodChecked)
             <p><strong>{{ \Carbon\CarbonImmutable::parse($filters['starts_on'], 'Asia/Bangkok')->locale($locale)->isoFormat('D MMM YYYY') }} / {{ \Carbon\CarbonImmutable::parse($filters['ends_on'], 'Asia/Bangkok')->locale($locale)->isoFormat('D MMM YYYY') }}</strong><span>{{ $t('availability_counts', ['available' => $availabilitySummary['available'], 'total' => $availabilitySummary['total']]) }}</span></p>
             <a class="reset-link" href="{{ $navigation[$catalog] }}{{ ($withoutDates = array_filter(\Illuminate\Support\Arr::except($filters, ['starts_on', 'ends_on', 'only_available', 'page', 'price_min', 'price_max']), fn ($v) => $v !== null && $v !== '')) ? '?'.http_build_query($withoutDates) : '' }}">{{ $t('clear_dates') }}</a>
         @else
-            <p>{{ $t('catalog_unchecked') }}</p><a class="reset-link" href="#catalog-dates" data-choose-dates="starts-on">{{ $t('choose_dates_action') }}</a>
+            {{-- The dates card right above already asks for dates: no visible repeat here. --}}
+            <p class="sr-only">{{ $t('catalog_unchecked') }}</p>
         @endif
     </div>
     @php($catalogGroups = $vehicles->isEmpty() ? collect() : ($catalog === 'scooters' ? $vehicles->getCollection()->groupBy(fn ($item) => $item['category'] ?? '') : collect(['' => $vehicles->getCollection()])))
