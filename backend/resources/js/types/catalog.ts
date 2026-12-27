@@ -33,6 +33,11 @@ export type VehicleListItem = {
     name: string;
     type: string;
     inventory_code: string | null;
+    plate_number?: string | null;
+    plate_number_th?: string | null;
+    chassis_number?: string | null;
+    engine_number?: string | null;
+    maintenance?: VehicleMaintenanceSummary | null;
     year: number | null;
     brand?: string | null;
     model?: string | null;
@@ -189,4 +194,82 @@ export type PaginatedVehicles = {
     from: number | null;
     to: number | null;
     links: PaginationLink[];
+};
+
+export type VehicleMaintenanceCategory = 'service' | 'oil' | 'tires' | 'repair';
+export type VehicleMaintenanceItem =
+    | 'oil'
+    | 'tire_front'
+    | 'tire_rear'
+    | 'brakes'
+    | 'battery'
+    | 'service'
+    | 'repair'
+    | 'other'
+    | 'tires';
+export type VehicleCoverageKind = 'insurance' | 'compulsory' | 'tax';
+export type VehicleCoverageStatus = 'ok' | 'soon' | 'expired';
+
+export type VehicleMaintenanceRecord = {
+    id: number;
+    entry_on: string;
+    category: VehicleMaintenanceCategory;
+    item: VehicleMaintenanceItem;
+    amount_thb: number;
+    odometer_km: number | null;
+    note: string | null;
+};
+
+export type VehicleCoverage = {
+    id: number;
+    kind: VehicleCoverageKind;
+    provider: string | null;
+    policy_number: string | null;
+    starts_on: string | null;
+    valid_until: string;
+    cost_thb: number;
+    note: string | null;
+    in_finance: boolean;
+    status: VehicleCoverageStatus;
+    days_left: number;
+};
+
+export type VehicleCoverageSummary = {
+    kind: VehicleCoverageKind;
+    valid_until: string;
+    status: VehicleCoverageStatus;
+    days_left: number;
+};
+
+export type VehicleMaintenanceSummary = {
+    items: Record<
+        'oil' | 'tire_front' | 'tire_rear',
+        VehicleMaintenanceRecord | null
+    >;
+    last_other: VehicleMaintenanceRecord | null;
+    recent: VehicleMaintenanceRecord[];
+    records_count: number;
+    total_cost_thb: number;
+    last_odometer_km: number | null;
+    mileage: { km: number; on: string } | null;
+    coverages: VehicleCoverageSummary[];
+};
+
+export type VehicleMaintenance = {
+    plate_number: string | null;
+    plate_number_th: string | null;
+    chassis_number: string | null;
+    engine_number: string | null;
+    today: string;
+    mileage_readings: VehicleMileageReading[];
+    records: VehicleMaintenanceRecord[];
+    coverages: VehicleCoverage[];
+    summary: VehicleMaintenanceSummary;
+};
+
+export type VehicleMileageReading = {
+    id: number;
+    read_on: string;
+    odometer_km: number;
+    note: string | null;
 };

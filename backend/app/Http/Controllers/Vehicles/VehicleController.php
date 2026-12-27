@@ -11,6 +11,7 @@ use App\Domain\Vehicles\Enums\VehicleType;
 use App\Domain\Vehicles\Exceptions\VehicleCatalogException;
 use App\Domain\Vehicles\Presenters\AdminVehiclePresenter;
 use App\Domain\Vehicles\Services\VehicleCatalogService;
+use App\Domain\Vehicles\Services\VehicleMaintenanceService;
 use App\Http\Controllers\Concerns\HandlesAdminContext;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Vehicles\ListVehiclesRequest;
@@ -35,6 +36,7 @@ class VehicleController extends Controller
     public function index(
         ListVehiclesRequest $request,
         AdminVehiclePresenter $presenter,
+        VehicleMaintenanceService $maintenance,
     ): Response {
         $filters = $request->filters();
         $query = Vehicle::query()
@@ -54,8 +56,14 @@ class VehicleController extends Controller
             ->orderBy('name')
             ->orderBy('id')
             ->paginate((int) $filters['per_page'])
-            ->withQueryString()
-            ->through(fn (Vehicle $vehicle): array => $presenter->listItem($vehicle));
+            ->withQueryString();
+        $maintenanceSummaries = $maintenance->summaries(
+            array_map(fn (Vehicle $vehicle): int => (int) $vehicle->id, $vehicles->items()),
+        );
+        $vehicles->through(fn (Vehicle $vehicle): array => [
+            ...$presenter->listItem($vehicle),
+            'maintenance' => $maintenanceSummaries[(int) $vehicle->id] ?? null,
+        ]);
 
         return Inertia::render('vehicles/Index', [
             'vehicles' => $vehicles,
@@ -132,6 +140,7 @@ class VehicleController extends Controller
         AdminVehiclePresenter $presenter,
         PricingTemplateService $pricingTemplates,
         PricingPresetPresenter $pricingPresetPresenter,
+        VehicleMaintenanceService $maintenance,
     ): Response {
         $vehicle->load(['category', 'photos', 'priceTiers.season', 'pricingPreset'])->loadCount([
             'photos',
@@ -144,6 +153,7 @@ class VehicleController extends Controller
         return Inertia::render('vehicles/Edit', [
             'return_to' => $this->fleetReturnTo($request),
             'vehicle' => $presenter->detail($vehicle),
+            'maintenance' => $maintenance->detail($vehicle),
             'types' => array_column(VehicleType::cases(), 'value'),
             'categories' => $this->categoryOptions(),
             'pricing_templates' => $pricingTemplates->options($vehicle->type),
@@ -258,7 +268,11 @@ class VehicleController extends Controller
             $query->where(fn (Builder $query) => $query
                 ->whereLike('name', "%{$search}%")
                 ->orWhereLike('external_code', "%{$search}%")
-                ->orWhereLike('inventory_code', "%{$search}%"));
+                ->orWhereLike('inventory_code', "%{$search}%")
+                ->orWhereLike('plate_number', "%{$search}%")
+                ->orWhereLike('plate_number_th', "%{$search}%")
+                ->orWhereLike('chassis_number', "%{$search}%")
+                ->orWhereLike('engine_number', "%{$search}%"));
         }
 
         if ($filters['type'] !== '') {

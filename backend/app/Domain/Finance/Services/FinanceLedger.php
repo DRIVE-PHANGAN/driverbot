@@ -185,7 +185,7 @@ final class FinanceLedger
         });
     }
 
-    /** @param  array{entry_on: string, category: string, amount_thb: int, odometer_km?: int|null, note?: string|null}  $data */
+    /** @param  array{entry_on: string, category: string, amount_thb: int, odometer_km?: int|null, note?: string|null, maintenance_item?: string|null}  $data */
     public function addEntry(User $admin, FinanceAsset $asset, array $data): FinanceEntry
     {
         return DB::transaction(function () use ($admin, $asset, $data): FinanceEntry {
@@ -201,7 +201,7 @@ final class FinanceLedger
         });
     }
 
-    /** @param  array{entry_on: string, category: string, amount_thb: int, odometer_km?: int|null, note?: string|null}  $data */
+    /** @param  array{entry_on: string, category: string, amount_thb: int, odometer_km?: int|null, note?: string|null, maintenance_item?: string|null}  $data */
     public function updateEntry(User $admin, FinanceEntry $entry, array $data): FinanceEntry
     {
         return DB::transaction(function () use ($admin, $entry, $data): FinanceEntry {
@@ -341,7 +341,7 @@ final class FinanceLedger
     {
         $category = FinanceCategory::from((string) $data['category']);
 
-        return [
+        $values = [
             'entry_on' => $data['entry_on'],
             'category' => $category->value,
             'direction' => $category->direction()->value,
@@ -349,6 +349,12 @@ final class FinanceLedger
             'odometer_km' => $data['odometer_km'] ?? null,
             'note' => $data['note'] ?? null,
         ];
+        // Only the vehicle Maintenance block sends the part; edits from the finance sheets keep it.
+        if (array_key_exists('maintenance_item', $data)) {
+            $values['maintenance_item'] = $data['maintenance_item'];
+        }
+
+        return $values;
     }
 
     /**
@@ -399,6 +405,7 @@ final class FinanceLedger
             'amount_thb' => $entry->amount_thb,
             'odometer_km' => $entry->odometer_km,
             'note' => $entry->note,
+            ...($entry->maintenance_item === null ? [] : ['maintenance_item' => $entry->maintenance_item]),
         ];
     }
 

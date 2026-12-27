@@ -27,6 +27,10 @@ class AdminVehiclePresenter
             'name' => (string) $vehicle->name,
             'type' => (string) $vehicle->getRawOriginal('type'),
             'inventory_code' => $this->nullableString($vehicle->inventory_code),
+            'plate_number' => $this->nullableString($vehicle->getAttribute('plate_number')),
+            'plate_number_th' => $this->nullableString($vehicle->getAttribute('plate_number_th')),
+            'chassis_number' => $this->nullableString($vehicle->getAttribute('chassis_number')),
+            'engine_number' => $this->nullableString($vehicle->getAttribute('engine_number')),
             'year' => is_numeric($vehicle->year) ? (int) $vehicle->year : null,
             ...$vehicle->only(['brand', 'model', 'engine_cc', 'color', 'abs', 'seats', 'transmission', 'trim', 'bags', 'bluetooth', 'rear_camera', 'hybrid']),
             'category' => $vehicle->category === null ? null : [

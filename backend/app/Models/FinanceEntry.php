@@ -22,8 +22,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $source
  * @property int|null $recurring_id
  * @property int|null $created_by_admin_id
+ * @property string|null $maintenance_item Part a service entry was about; see VehicleMaintenanceService::ITEMS.
  */
-#[Fillable(['finance_asset_id', 'entry_on', 'direction', 'category', 'amount_thb', 'odometer_km', 'note', 'source', 'recurring_id', 'created_by_admin_id'])]
+#[Fillable(['finance_asset_id', 'entry_on', 'direction', 'category', 'amount_thb', 'odometer_km', 'note', 'source', 'recurring_id', 'created_by_admin_id', 'maintenance_item'])]
 class FinanceEntry extends Model
 {
     /** @return array<string, string> */

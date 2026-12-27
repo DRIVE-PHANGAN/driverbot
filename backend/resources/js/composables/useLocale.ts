@@ -1719,6 +1719,66 @@ const russianMessages: Record<string, string> = {
     'No vehicles of this type.': 'Техники этого типа нет.',
     'Confirmed, active and completed rentals. Revenue is spread evenly over rental days, so a rental crossing the period counts only its days inside it.':
         'Учитываются подтверждённые, активные и завершённые аренды. Выручка распределяется равномерно по дням аренды: если аренда выходит за границы периода, в расчёт попадают только дни внутри него.',
+    // Vehicle maintenance block: plate, service log, insurance and taxes.
+    Garage: 'Гараж',
+    'Admin only. Service costs and insurance prices are added to Finance automatically.':
+        'Видно только в админке. Стоимость обслуживания и страховок автоматически попадает в Финансы.',
+    'Number plate': 'Номерной знак',
+    'Number plate (Latin)': 'Номер латиницей',
+    'e.g. 1KK 1234 Surat Thani': 'напр. 1KK 1234 Surat Thani',
+    'Original plate (Thai)': 'Оригинальный номер (по-тайски)',
+    'Exactly as on the plate, with the province':
+        'Точно как на табличке, с провинцией',
+    'Save plate': 'Сохранить номер',
+    'All records (:count)': 'Все записи (:count)',
+    'No documents yet': 'Документов пока нет',
+    'Chassis number': 'Номер шасси',
+    'Engine number': 'Номер двигателя',
+    'From the green book': 'Из зелёной книжки',
+    Chassis: 'Шасси',
+    'Admin only. Insurance and tax prices are added to Finance automatically.':
+        'Видно только в админке. Стоимость страховок и налогов автоматически попадает в Финансы.',
+    'Admin only. Service costs are added to Finance automatically.':
+        'Видно только в админке. Стоимость обслуживания автоматически попадает в Финансы.',
+    'Service log': 'Журнал обслуживания',
+    'Save record': 'Сохранить запись',
+    'Insurance and taxes': 'Страховка и налоги',
+    'Valid from': 'Действует с',
+    '+1 year': '+1 год',
+    Company: 'Компания',
+    'Policy / receipt number': 'Номер полиса / квитанции',
+    'No insurance or tax records yet.':
+        'Записей о страховке и налогах пока нет.',
+    'Delete this record? Its amount is removed from Finance too.':
+        'Удалить запись? Её сумма будет удалена и из Финансов.',
+    Tires: 'Шины',
+    Insurance: 'Страховка',
+    'Compulsory insurance': 'Обязательная страховка (พ.ร.บ.)',
+    'Road tax': 'Дорожный налог',
+    Compulsory: 'พ.ร.บ.',
+    Tax: 'Налог',
+    'Ends today': 'Истекает сегодня',
+    ':count days left': 'Осталось дней: :count',
+    Valid: 'Действует',
+    ':count records': 'записей: :count',
+    'No service yet': 'Обслуживания ещё не было',
+    Oil: 'Масло',
+    'Front tire': 'Передняя шина',
+    'Rear tire': 'Задняя шина',
+    Brakes: 'Тормоза',
+    Battery: 'Аккумулятор',
+    Choose: 'Выберите',
+    'Details (optional)': 'Подробности (необязательно)',
+    Mileage: 'Пробег',
+    'Readings from the odometer with their dates. Kilometres typed in the service log count too.':
+        'Показания одометра с датами. Километры из журнала обслуживания тоже учитываются.',
+    'Note (optional)': 'Заметка (необязательно)',
+    'e.g. returned by customer': 'напр. вернул клиент',
+    'Delete this mileage reading?': 'Удалить это показание пробега?',
+    'Show less': 'Свернуть',
+    'Show all (:count)': 'Показать все (:count)',
+    'e.g. Motul 10W-40, new tire IRC, brake pads':
+        'напр. Motul 10W-40, новая шина IRC, тормозные колодки',
 };
 
 function isLocale(value: string | null): value is AppLocale {

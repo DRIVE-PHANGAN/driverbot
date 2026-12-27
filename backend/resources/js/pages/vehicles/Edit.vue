@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft, CalendarPlus, CircleOff, Eye } from '@lucide/vue';
 import VehicleForm from '@/components/vehicles/VehicleForm.vue';
 import VehicleIconManager from '@/components/vehicles/VehicleIconManager.vue';
+import VehicleMaintenancePanel from '@/components/vehicles/VehicleMaintenancePanel.vue';
 import VehiclePhotoManager from '@/components/vehicles/VehiclePhotoManager.vue';
 import VehiclePricingEditor from '@/components/vehicles/VehiclePricingEditor.vue';
 import { Button } from '@/components/ui/button';
@@ -12,10 +13,12 @@ import type {
     PricingPreset,
     PricingTemplateOption,
     VehicleDetail,
+    VehicleMaintenance,
 } from '@/types';
 
 defineProps<{
     vehicle: VehicleDetail;
+    maintenance: VehicleMaintenance;
     return_to?: string | null;
     types: string[];
     categories: CategoryOption[];
@@ -53,7 +56,10 @@ const { t } = useLocale();
                 >
                 <div class="min-w-0">
                     <p class="truncate text-sm text-muted-foreground">
-                        {{ vehicle.inventory_code || vehicle.external_code }}
+                        {{ vehicle.inventory_code || vehicle.external_code
+                        }}<span v-if="vehicle.plate_number">
+                            · {{ vehicle.plate_number }}</span
+                        >
                     </p>
                     <h1 class="truncate text-2xl font-semibold">
                         {{ vehicle.name }}
@@ -109,6 +115,14 @@ const { t } = useLocale();
                 href="#pricing"
                 class="rounded-md px-3 py-1.5 text-sm font-medium hover:bg-muted"
                 >{{ t('Pricing') }}</a
+            ><a
+                href="#documents"
+                class="rounded-md px-3 py-1.5 text-sm font-medium hover:bg-muted"
+                >{{ t('Documents') }}</a
+            ><a
+                href="#maintenance"
+                class="rounded-md px-3 py-1.5 text-sm font-medium hover:bg-muted"
+                >{{ t('Maintenance') }}</a
             >
         </nav>
 
@@ -139,6 +153,11 @@ const { t } = useLocale();
             :calendar-revision="pricing_calendar_revision ?? null"
             :vehicle-type="vehicle.type"
             :vehicle-name="vehicle.name"
+        />
+        <VehicleMaintenancePanel
+            :key="vehicle.id"
+            :vehicle-id="vehicle.id"
+            :maintenance="maintenance"
         />
     </div>
 </template>

@@ -20,6 +20,8 @@ import { useMediaQuery } from '@vueuse/core';
 import AdminPagination from '@/components/AdminPagination.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import VehicleLifecycleActions from '@/components/vehicles/VehicleLifecycleActions.vue';
+import FleetDocumentsCell from '@/components/vehicles/FleetDocumentsCell.vue';
+import FleetMaintenanceCell from '@/components/vehicles/FleetMaintenanceCell.vue';
 import FleetPrices from '@/components/vehicles/FleetPrices.vue';
 import FleetRowEditor from '@/components/vehicles/FleetRowEditor.vue';
 import { Button } from '@/components/ui/button';
@@ -78,6 +80,25 @@ function vehicleHref(id: number): string {
 
 function vehiclePricingHref(id: number): string {
     return `${vehicleHref(id)}#pricing`;
+}
+
+function vehicleDocumentsHref(id: number): string {
+    return `${vehicleHref(id)}#documents`;
+}
+
+function vehicleMaintenanceHref(id: number): string {
+    return `${vehicleHref(id)}#maintenance`;
+}
+
+/** One plate in the list: the Latin one, or the Thai original when only that is filled in. */
+function fleetPlate(vehicle: VehicleListItem): string | null {
+    return vehicle.plate_number || vehicle.plate_number_th || null;
+}
+
+function fleetPlateTitle(vehicle: VehicleListItem): string {
+    return vehicle.plate_number && vehicle.plate_number_th
+        ? vehicle.plate_number_th
+        : t('Number plate');
 }
 
 function query(): Record<string, string | number> {
@@ -484,7 +505,7 @@ function reloadFleet(): void {
                     >
                 </div>
                 <div class="hidden overflow-x-auto md:block">
-                    <table class="w-full min-w-[980px] text-sm">
+                    <table class="w-full min-w-[1180px] text-sm">
                         <thead
                             class="border-b bg-muted/35 text-left text-xs text-muted-foreground"
                         >
@@ -504,13 +525,19 @@ function reloadFleet(): void {
                                     v-if="!editMode"
                                     class="px-4 py-3 font-medium"
                                 >
-                                    {{ t('Category') }}
+                                    {{ t('Documents') }}
                                 </th>
                                 <th
                                     v-if="!editMode"
                                     class="px-4 py-3 font-medium"
                                 >
-                                    {{ t('State') }}
+                                    {{ t('Maintenance') }}
+                                </th>
+                                <th
+                                    v-if="!editMode"
+                                    class="px-4 py-3 font-medium"
+                                >
+                                    {{ t('Category') }} · {{ t('State') }}
                                 </th>
                                 <th class="px-4 py-3 font-medium">
                                     {{ t('Pricing') }}
@@ -634,11 +661,59 @@ function reloadFleet(): void {
                                                         {{ vehicle.year }}</span
                                                     >
                                                 </p>
+                                                <span
+                                                    v-if="fleetPlate(vehicle)"
+                                                    class="mt-1 inline-block rounded border border-foreground/25 bg-background px-1.5 py-0.5 font-mono text-[11px] leading-none tracking-wide whitespace-nowrap"
+                                                    :title="
+                                                        fleetPlateTitle(vehicle)
+                                                    "
+                                                    data-fleet-plate
+                                                    >{{
+                                                        fleetPlate(vehicle)
+                                                    }}</span
+                                                >
                                             </div>
                                         </div>
                                     </td>
-                                    <td v-if="!editMode" class="px-4 py-3">
-                                        <p>
+                                    <td
+                                        v-if="!editMode"
+                                        class="px-4 py-3 align-top"
+                                    >
+                                        <FleetDocumentsCell
+                                            :coverages="
+                                                vehicle.maintenance
+                                                    ?.coverages ?? []
+                                            "
+                                            :chassis-number="
+                                                vehicle.chassis_number
+                                            "
+                                            :engine-number="
+                                                vehicle.engine_number
+                                            "
+                                            :href="
+                                                vehicleDocumentsHref(vehicle.id)
+                                            "
+                                        />
+                                    </td>
+                                    <td
+                                        v-if="!editMode"
+                                        class="px-4 py-3 align-top"
+                                    >
+                                        <FleetMaintenanceCell
+                                            :maintenance="vehicle.maintenance"
+                                            :href="
+                                                vehicleMaintenanceHref(
+                                                    vehicle.id,
+                                                )
+                                            "
+                                        />
+                                    </td>
+                                    <td
+                                        v-if="!editMode"
+                                        class="max-w-44 px-4 py-3 align-top"
+                                        data-fleet-category-state
+                                    >
+                                        <p class="leading-snug">
                                             {{
                                                 vehicle.category?.name ??
                                                 t('Uncategorized')
@@ -649,17 +724,17 @@ function reloadFleet(): void {
                                         >
                                             {{ t(vehicle.type) }}
                                         </p>
-                                    </td>
-                                    <td v-if="!editMode" class="px-4 py-3">
-                                        <div class="flex flex-wrap gap-1.5">
+                                        <div
+                                            class="mt-1.5 flex flex-wrap gap-1"
+                                        >
                                             <span
                                                 v-if="vehicle.is_active"
-                                                class="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800"
+                                                class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-px text-[11px] text-emerald-800"
                                                 >{{ t('Active') }}</span
                                             >
                                             <span
                                                 v-else
-                                                class="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs text-muted-foreground"
+                                                class="inline-flex items-center gap-1 rounded border px-1.5 py-px text-[11px] text-muted-foreground"
                                                 ><CircleOff class="size-3" />{{
                                                     t('Inactive')
                                                 }}</span
@@ -668,12 +743,12 @@ function reloadFleet(): void {
                                                 v-if="
                                                     vehicle.is_visible_for_booking
                                                 "
-                                                class="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs text-blue-800"
+                                                class="rounded border border-blue-200 bg-blue-50 px-1.5 py-px text-[11px] text-blue-800"
                                                 >{{ t('Published') }}</span
                                             >
                                             <span
                                                 v-else
-                                                class="rounded border px-2 py-0.5 text-xs text-muted-foreground"
+                                                class="rounded border px-1.5 py-px text-[11px] text-muted-foreground"
                                                 >{{ t('Hidden') }}</span
                                             >
                                         </div>
@@ -737,7 +812,7 @@ function reloadFleet(): void {
                                 <tr>
                                     <td
                                         :id="`fleet-price-row-${vehicle.id}`"
-                                        colspan="8"
+                                        colspan="9"
                                         class="p-0"
                                     ></td>
                                 </tr>
@@ -819,6 +894,26 @@ function reloadFleet(): void {
                                         : t('Hidden')
                                 }}</span>
                             </div>
+                            <span
+                                v-if="fleetPlate(vehicle)"
+                                class="mt-2 inline-block rounded border border-foreground/25 px-1.5 py-0.5 font-mono text-[11px] leading-none tracking-wide whitespace-nowrap"
+                                :title="fleetPlateTitle(vehicle)"
+                                >{{ fleetPlate(vehicle) }}</span
+                            >
+                            <FleetDocumentsCell
+                                class="mt-2"
+                                :coverages="
+                                    vehicle.maintenance?.coverages ?? []
+                                "
+                                :chassis-number="vehicle.chassis_number"
+                                :engine-number="vehicle.engine_number"
+                                :href="vehicleDocumentsHref(vehicle.id)"
+                            />
+                            <FleetMaintenanceCell
+                                class="mt-2"
+                                :maintenance="vehicle.maintenance"
+                                :href="vehicleMaintenanceHref(vehicle.id)"
+                            />
                         </div>
                         <div
                             :id="`fleet-price-mobile-${vehicle.id}`"

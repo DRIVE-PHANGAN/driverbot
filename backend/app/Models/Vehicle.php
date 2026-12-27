@@ -15,6 +15,10 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $archived_at Lifecycle timestamp, intentionally excluded from mass assignment.
  * @property array<string, mixed>|null $calculation_settings
  * @property string|null $icon_path Admin-only icon, set through VehicleIconService.
+ * @property string|null $plate_number Admin-only registration plate, set through VehicleMaintenanceService.
+ * @property string|null $plate_number_th The same plate in Thai script with its province, as issued.
+ * @property string|null $chassis_number Chassis (frame) number from the green book.
+ * @property string|null $engine_number Engine number from the green book.
  */
 #[Fillable(['external_code', 'type', 'category_id', 'name', 'inventory_code', 'year', 'brand', 'model', 'trim', 'engine_cc', 'color', 'abs', 'seats', 'bags', 'bluetooth', 'rear_camera', 'hybrid', 'transmission', 'description', 'description_ru', 'description_ua', 'characteristics_text', 'emoji', 'is_active', 'is_visible_for_booking', 'sort_order', 'pricing_profile', 'source_sheet', 'source_row', 'source_import_run_id', 'imported_at'])]
 class Vehicle extends Model
@@ -38,6 +42,12 @@ class Vehicle extends Model
     public function photos(): HasMany
     {
         return $this->hasMany(VehiclePhoto::class)->orderBy('sort_order');
+    }
+
+    /** @return HasMany<VehicleCoverage, $this> */
+    public function coverages(): HasMany
+    {
+        return $this->hasMany(VehicleCoverage::class);
     }
 
     /** @return HasMany<VehiclePriceTier, $this> */
