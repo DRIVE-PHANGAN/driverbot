@@ -1,0 +1,227 @@
+/* Vehicle page refresh: main photo in the thumbnails' proportions, spec cards under
+   the photos in the site's card style, and a lighter full-screen photo viewer. */
+
+/* Main photo: same 188:150 shape as the thumbnails, never taller than its frame. */
+.vehicle-detail-page .vehicle-photo-gallery .vehicle-detail-visual {
+    overflow: hidden;
+}
+.vehicle-detail-page .vehicle-photo-gallery .vehicle-detail-visual img,
+.vehicle-detail-page
+    .vehicle-photo-gallery
+    .vehicle-detail-visual
+    .photo-pending,
+.vehicle-detail-page .gallery-hero:has(img[hidden]),
+.vehicle-detail-page .gallery-photo-error {
+    height: auto;
+    aspect-ratio: 188 / 150;
+}
+.vehicle-detail-page .vehicle-photo-gallery .vehicle-detail-visual img {
+    object-position: center;
+}
+.vehicle-detail-page .vehicle-photo-gallery .vehicle-gallery a {
+    border-radius: 14px;
+}
+
+/* The model line under the big title must not touch it. */
+.vehicle-source-summary > h1 + .vehicle-instance-name {
+    margin-top: 14px;
+}
+
+/* Spec cards: the site's rounded dark cards with a soft orange edge. */
+.vehicle-detail-page .detail-specs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
+}
+.vehicle-detail-page .detail-specs > div {
+    display: block;
+    min-height: 68px;
+    padding: 12px 14px;
+    border: 1px solid rgba(255, 106, 19, 0.45);
+    border-radius: 14px;
+    background: #0d1117;
+}
+.vehicle-detail-page .detail-specs dt {
+    margin: 0;
+    color: #aeb7c4;
+    font-size: 12px;
+}
+.vehicle-detail-page .detail-specs dd {
+    margin: 6px 0 0;
+    color: #f4f1ea;
+    font-size: 16px;
+    font-weight: 700;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.vehicle-detail-page .vehicle-media-spec-grid {
+    margin-top: 16px;
+}
+.vehicle-detail-page .vehicle-source-specs .vehicle-summary-spec-grid {
+    display: none;
+}
+.vehicle-detail-page .vehicle-source-specs .vehicle-description + .field-help,
+.vehicle-detail-page .vehicle-source-specs h2 + .field-help {
+    margin-top: 12px;
+}
+@media (max-width: 720px) {
+    .vehicle-detail-page .vehicle-media-spec-grid {
+        display: none;
+    }
+    .vehicle-detail-page .vehicle-source-specs .vehicle-summary-spec-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-top: 16px;
+    }
+}
+
+/* Photo viewer: full screen, see-through backdrop, photo at its own size. */
+body .gallery-viewer {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: hidden;
+}
+body .gallery-viewer::backdrop {
+    background: rgba(5, 8, 14, 0.72);
+    backdrop-filter: blur(6px);
+}
+body .gallery-viewer-shell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    gap: 0;
+    /* Clicks on the empty area reach the dialog, which closes the viewer. */
+    pointer-events: none;
+}
+body .gallery-viewer-shell > * > * {
+    pointer-events: auto;
+}
+body .gallery-viewer-toolbar {
+    position: absolute;
+    top: 20px;
+    left: 24px;
+    right: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 2;
+}
+body .gallery-viewer-toolbar > [data-gallery-position] {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(10, 14, 24, 0.7);
+    font-size: 13px;
+    font-weight: 600;
+}
+body .gallery-viewer-toolbar > [data-gallery-position]:empty {
+    visibility: hidden;
+}
+body .gallery-viewer-stage {
+    display: grid;
+    place-items: center;
+    max-width: 100%;
+}
+body .gallery-viewer-stage img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: min(1400px, calc(100vw - 180px));
+    max-height: calc(100dvh - 120px);
+    object-fit: contain;
+    border-radius: 14px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+}
+body .gallery-viewer-navigation {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+}
+body .gallery-viewer-icon {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgba(244, 241, 234, 0.25);
+    border-radius: 50%;
+    background: rgba(10, 14, 24, 0.6);
+    color: #f4f1ea;
+    cursor: pointer;
+    transition:
+        background 200ms ease,
+        border-color 200ms ease,
+        color 200ms ease;
+}
+body .gallery-viewer-icon:hover,
+body .gallery-viewer-icon:focus-visible {
+    border-color: #ff6a13;
+    background: #ff6a13;
+    color: #0a0e18;
+}
+body .gallery-viewer-icon:focus-visible {
+    outline: 2px solid #ffc400;
+    outline-offset: 3px;
+}
+body .gallery-viewer-close {
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+}
+body .gallery-viewer-arrow {
+    width: 56px;
+    height: 56px;
+}
+@media (max-width: 720px) {
+    body .gallery-viewer-toolbar {
+        top: 12px;
+        left: 12px;
+        right: 12px;
+    }
+    body .gallery-viewer-stage img {
+        max-width: calc(100vw - 24px);
+        max-height: calc(100dvh - 160px);
+    }
+    body .gallery-viewer-navigation {
+        inset: auto 0 20px;
+        justify-content: center;
+        gap: 24px;
+        padding: 0;
+    }
+    body .gallery-viewer-arrow {
+        width: 48px;
+        height: 48px;
+    }
+}
+/* The old viewer stretched its text buttons; the round arrows keep their size. */
+body .gallery-viewer-navigation > .gallery-viewer-arrow {
+    flex: none;
+}
+/* Price cards follow the same card style as the spec cards and the dates card. */
+.vehicle-detail-page .vehicle-source-rates > div {
+    border: 1px solid rgba(255, 106, 19, 0.45);
+    border-radius: 14px;
+    background: #0d1117;
+}
+.vehicle-detail-page .vehicle-source-rates strong {
+    color: #f4f1ea;
+}
+.vehicle-detail-page .vehicle-source-rates span {
+    color: #aeb7c4;
+}
+/* Similar vehicles: the catalogue cards, one row of three. */
+.vehicle-related-cards .vehicle-grid {
+    margin-top: 24px;
+}
+.vehicle-detail-page .vehicle-related {
+    padding-bottom: 56px;
+}

@@ -50,6 +50,9 @@
     @if ($theme['display'] === 'Anton')
         <link rel="preload" href="/website/fonts/Anton-Regular.woff2" as="font" type="font/woff2" crossorigin>
     @endif
+    {{-- Vehicle card fonts: names and chips (Rajdhani), buttons (Outfit). --}}
+    <link rel="preload" href="/website/fonts/Rajdhani-Bold.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/website/fonts/Outfit-Variable.woff2" as="font" type="font/woff2" crossorigin>
     @vite(['resources/css/website.css', 'resources/css/website-v2.css', 'resources/js/website/app.ts', 'resources/js/website/v2.ts'])
     @if ($themeFonts)
         <link rel="stylesheet" href="{{ $themeFonts }}">
