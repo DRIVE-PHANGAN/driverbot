@@ -288,17 +288,18 @@ export function shareCardData(
         deposit?.currency ?? currency,
     );
 
-    if (depositAmount || booking.passport_held_as_deposit) {
-        rows.push({
-            label: text.deposit,
-            value: [
+    // Deposit and prepayment rows are always drawn ("—" when not set), so
+    // every card has the same shape.
+    rows.push({
+        label: text.deposit,
+        value:
+            [
                 depositAmount,
                 booking.passport_held_as_deposit ? text.depositPassport : null,
             ]
                 .filter(Boolean)
-                .join(' + '),
-        });
-    }
+                .join(' + ') || '—',
+    });
 
     const prepayment = booking.payments?.prepayment;
     const prepaid = shareMoney(
@@ -306,14 +307,14 @@ export function shareCardData(
         prepayment?.currency ?? currency,
     );
 
-    if (prepaid) {
-        rows.push({
-            label: text.prepayment,
-            value: prepayment?.received
-                ? `${prepaid} · ${text.received}`
-                : prepaid,
-        });
-    }
+    rows.push({
+        label: text.prepayment,
+        value: !prepaid
+            ? '—'
+            : prepayment?.received
+              ? `${prepaid} · ${text.received}`
+              : prepaid,
+    });
 
     if ((booking.options?.helmets_quantity ?? 0) > 0) {
         rows.push({
@@ -423,6 +424,7 @@ export type ShareCardImages = {
 export type QrMatrix = boolean[][];
 
 const WIDTH = 360;
+const PHOTO_HEIGHT = 240;
 const PAD = 18;
 const INNER = WIDTH - PAD * 2;
 const FONT = "Inter, 'Segoe UI', system-ui, -apple-system, sans-serif";
@@ -787,16 +789,8 @@ export function drawShareCard(
     y += 30 + 14;
 
     // Photo with a glass rim.
-    // Follow the photo's own shape (190–280 px tall) so the mirrors and wheels stay in.
-    const photoSize = images.photo ? imageSize(images.photo) : null;
-    const photoH = photoSize
-        ? Math.round(
-              Math.min(
-                  280,
-                  Math.max(190, (INNER * photoSize.height) / photoSize.width),
-              ),
-          )
-        : 210;
+    // One photo height for every card, so shared cards line up.
+    const photoH = PHOTO_HEIGHT;
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.45)';
     ctx.shadowBlur = 22;

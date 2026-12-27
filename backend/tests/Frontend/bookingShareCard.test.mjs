@@ -81,7 +81,10 @@ test('a passport deposit and missing extras stay tidy', () => {
         null,
     );
 
-    assert.deepEqual(data.rows, [{ label: 'Депозит', value: 'Паспорт' }]);
+    assert.deepEqual(data.rows, [
+        { label: 'Депозит', value: 'Паспорт' },
+        { label: 'Предоплата', value: '—' },
+    ]);
     assert.equal(data.qrUrl, null);
     assert.equal(data.days, '7 дней');
 });
@@ -208,4 +211,27 @@ test('a rental with a bike swap shows each bike with its own dates and one numbe
         '2 байка · со сменой',
     );
     assert.deepEqual(shareCardData(booking, 'en', null).segments, []);
+});
+
+test('deposit and prepayment rows are always there, so cards keep one size', () => {
+    const data = shareCardData(
+        {
+            ...booking,
+            deposit_note: null,
+            passport_held_as_deposit: false,
+            payments: {},
+            options: {
+                helmets_quantity: 0,
+                delivery_required: false,
+                delivery_address: null,
+            },
+        },
+        'en',
+        null,
+    );
+
+    assert.deepEqual(data.rows, [
+        { label: 'Deposit', value: '—' },
+        { label: 'Prepaid', value: '—' },
+    ]);
 });
