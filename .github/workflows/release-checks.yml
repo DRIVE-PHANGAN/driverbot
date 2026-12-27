@@ -92,7 +92,7 @@ jobs:
           git status --porcelain --untracked-files=all > "$RUNNER_TEMP/release-status" 2> "$RUNNER_TEMP/release-status-errors"
           test ! -s "$RUNNER_TEMP/release-status"
           test ! -s "$RUNNER_TEMP/release-status-errors"
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
         with:
           php-version: ${{ matrix.php }}
           extensions: gd, exif, fileinfo, pdo_pgsql, redis, mbstring, zip, intl, bcmath, pcntl, curl
@@ -231,7 +231,7 @@ jobs:
           test -n "$RELEASE_BRANCH"
           git merge-base --is-ancestor HEAD "refs/remotes/origin/$RELEASE_BRANCH"
           test -z "$(git status --porcelain --untracked-files=all)"
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
         with:
           php-version: '8.5'
           extensions: gd, exif, fileinfo, pdo_pgsql, redis, mbstring, zip, intl, bcmath, pcntl, curl
