@@ -27,6 +27,8 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
@@ -269,6 +271,36 @@ class AdminBookingManagementTest extends TestCase
         $this->assertSame(BookingStatus::Completed, $booking->fresh()->bookingStatus());
         $this->assertDatabaseMissing('vehicle_occupancies', ['booking_id' => $booking->id]);
         $this->assertSame(4, BookingStatusHistory::query()->where('booking_id', $booking->id)->count());
+    }
+
+    public function test_price_override_never_looks_up_an_empty_or_malformed_swap_reference(): void
+    {
+        $booking = $this->createBooking();
+        // PostgreSQL rejects a non-uuid compared with bookings.public_id (production 500).
+        $bad = [];
+        DB::listen(function ($query) use (&$bad): void {
+            if (str_contains($query->sql, 'public_id')) {
+                foreach ($query->bindings as $binding) {
+                    if (is_string($binding) && ! Str::isUuid($binding) && ! str_contains($query->sql, 'insert')) {
+                        $bad[] = [$query->sql, $binding];
+                    }
+                }
+            }
+        });
+        $timeline = '/timeline?starts_on=2027-01-01&ends_on=2027-01-31';
+
+        foreach (['', '?from_booking=', '?from_booking=not-a-uuid'] as $index => $query) {
+            $this->actingAs($this->admin)
+                ->post('/bookings/'.$booking->public_id.'/price-overrides'.$query, [
+                    'manual_total' => 700 + $index,
+                    'reason' => 'Timeline window price',
+                ], ['X-Timeline-Stay' => '1', 'Referer' => $timeline])
+                ->assertSessionHasNoErrors()
+                ->assertRedirect();
+            $this->assertSame(700 + $index, $booking->priceSnapshots()->firstOrFail()->final_total);
+        }
+
+        $this->assertSame([], $bad);
     }
 
     public function test_admin_can_recalculate_price_and_edit_internal_note_but_cannot_price_archived_booking(): void
