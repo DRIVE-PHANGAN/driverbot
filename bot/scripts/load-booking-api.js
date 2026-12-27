@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const {performance} = require("node:perf_hooks");
 const {randomUUID} = require("node:crypto");
-require("dotenv").config();
+require("dotenv").config({quiet: true});
 const {BotApiClient, BotApiError} = require("../services/botApiClient");
 
 function futureDate(days) {

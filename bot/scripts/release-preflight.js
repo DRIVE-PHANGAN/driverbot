@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const {createClient} = require("redis");
-require("dotenv").config();
+require("dotenv").config({quiet: true});
 const {BotApiClient} = require("../services/botApiClient");
 
 function inspectEnvironment(env = process.env) {

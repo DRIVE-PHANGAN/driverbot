@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const {randomUUID} = require("crypto");
-require("dotenv").config();
+require("dotenv").config({quiet: true});
 const {BotApiClient} = require("../services/botApiClient");
 
 function futureDate(days) {
