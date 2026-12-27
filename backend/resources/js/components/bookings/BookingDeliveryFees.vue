@@ -82,12 +82,12 @@ const fields = [
             :key="field.key"
             class="flex items-center gap-2 text-sm"
         >
-            <span class="w-36 shrink-0 text-muted-foreground">
+            <span class="min-w-0 flex-1 text-muted-foreground">
                 {{ t(field.label) }}
             </span>
             <Input
                 v-model="form[field.key]"
-                class="h-8 w-28 tabular-nums"
+                class="h-9 w-32 shrink-0 text-right text-base tabular-nums"
                 type="number"
                 inputmode="numeric"
                 min="0"
@@ -97,7 +97,7 @@ const fields = [
                 :aria-label="t(field.label)"
                 :disabled="form.processing"
             />
-            <span class="text-xs text-muted-foreground">THB</span>
+            <span class="shrink-0 text-xs text-muted-foreground">THB</span>
         </label>
         <p
             v-if="form.errors.delivery_start_fee_thb"
