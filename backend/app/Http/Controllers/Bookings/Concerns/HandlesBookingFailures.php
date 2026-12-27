@@ -17,6 +17,12 @@ trait HandlesBookingFailures
         $parameters = ['booking' => $booking];
         $returnTo = $this->timelineReturnTo($request);
 
+        // The booking window over the timeline edits the booking without
+        // leaving the timeline: it asks to come back to the timeline itself.
+        if ($returnTo !== null && $request->header('X-Timeline-Stay') === '1') {
+            return redirect()->to($returnTo);
+        }
+
         if ($returnTo !== null) {
             $parameters['return_to'] = $returnTo;
         }

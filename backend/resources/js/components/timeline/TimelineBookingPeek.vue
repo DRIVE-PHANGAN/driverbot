@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import {
+    ArrowLeft,
     CalendarRange,
     ExternalLink,
     MessageSquareText,
+    Pencil,
     Phone,
     Send,
     Wallet,
 } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import BookingManagement from '@/components/bookings/BookingManagement.vue';
 import { Button } from '@/components/ui/button';
 import {
     Sheet,
@@ -23,11 +26,18 @@ import {
     bookingStatusLabels,
     formatMoney,
 } from '@/lib/bookings';
-import type { BookingStatus } from '@/types';
+import type {
+    BookingDetail,
+    BookingStatus,
+    BookingWindowAction,
+    TimelineStatusColors,
+} from '@/types';
 
-// A booking opened from a timeline bar, over the timeline: the main facts and
-// a link to the full page. The server sends the same projection as the
-// booking page, so operators never receive prices or payments.
+// A booking opened from a timeline bar, over the timeline: the main facts, and
+// for managers the full booking editor of the booking page ("edit" mode). The
+// server sends the same projections as the booking page, so operators never
+// receive prices, payments or actions. Changes made here come back to the
+// timeline (X-Timeline-Stay) instead of opening the booking page.
 type Payment = {
     amount: string | null;
     currency: string | null;
@@ -53,60 +63,113 @@ const props = defineProps<{
     open: boolean;
     publicId: string | null;
     href: string | null;
+    /** The timeline address that saved changes return to. */
+    returnTo: string;
+    mode: 'view' | 'edit';
+    /** Edit mode: the action picked in the timeline menu, opened right away. */
+    initialAction?: BookingWindowAction | null;
+    /** Changes with every menu pick, so the same action can open again. */
+    actionKey?: number;
 }>();
-const emit = defineEmits<{ 'update:open': [open: boolean] }>();
+const emit = defineEmits<{
+    'update:open': [open: boolean];
+    'update:mode': [mode: 'view' | 'edit'];
+}>();
 
 const { t } = useLocale();
 const booking = ref<PeekBooking | null>(null);
+const detail = ref<BookingDetail | null>(null);
+const canManage = ref(false);
+const statusColors = ref<TimelineStatusColors | undefined>(undefined);
 const loading = ref(false);
 const failed = ref(false);
 let request = 0;
 
-watch(
-    () => [props.open, props.publicId] as const,
-    async ([open, publicId]) => {
-        if (!open || !publicId) {
-            return;
+const editing = computed(
+    () => props.mode === 'edit' && canManage.value && detail.value !== null,
+);
+
+async function load(publicId: string, keep: boolean): Promise<void> {
+    const current = ++request;
+
+    if (!keep) {
+        booking.value = null;
+        detail.value = null;
+    }
+
+    failed.value = false;
+    loading.value = !keep;
+
+    try {
+        const response = await fetch(
+            `/timeline/bookings/${encodeURIComponent(publicId)}`,
+            {
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            },
+        );
+
+        if (!response.ok) {
+            throw new Error(String(response.status));
         }
 
-        const current = ++request;
-        booking.value = null;
-        failed.value = false;
-        loading.value = true;
+        const data = (await response.json()) as {
+            booking: PeekBooking;
+            detail: BookingDetail;
+            can_manage: boolean;
+            status_colors: TimelineStatusColors;
+        };
 
-        try {
-            const response = await fetch(
-                `/timeline/bookings/${encodeURIComponent(publicId)}`,
-                {
-                    headers: {
-                        Accept: 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    credentials: 'same-origin',
-                },
-            );
+        if (current === request) {
+            booking.value = data.booking;
+            detail.value = data.can_manage ? data.detail : null;
+            canManage.value = data.can_manage;
+            statusColors.value = data.status_colors;
+        }
+    } catch {
+        if (current === request) {
+            failed.value = true;
+        }
+    } finally {
+        if (current === request) {
+            loading.value = false;
+        }
+    }
+}
 
-            if (!response.ok) {
-                throw new Error(String(response.status));
-            }
-
-            const data = (await response.json()) as { booking: PeekBooking };
-
-            if (current === request) {
-                booking.value = data.booking;
-            }
-        } catch {
-            if (current === request) {
-                failed.value = true;
-            }
-        } finally {
-            if (current === request) {
-                loading.value = false;
-            }
+watch(
+    () => [props.open, props.publicId] as const,
+    ([open, publicId]) => {
+        if (open && publicId) {
+            void load(publicId, false);
         }
     },
     { immediate: true },
 );
+
+// While the editor is open, every change it sends asks the server to come back
+// to the timeline; after any finished visit the window shows fresh data.
+const stopListening: Array<() => void> = [];
+onMounted(() => {
+    stopListening.push(
+        router.on('before', (event) => {
+            const visit = event.detail.visit;
+
+            if (props.open && props.mode === 'edit' && visit.method !== 'get') {
+                visit.headers = { ...visit.headers, 'X-Timeline-Stay': '1' };
+            }
+        }),
+        router.on('success', () => {
+            if (props.open && props.publicId && booking.value) {
+                void load(props.publicId, true);
+            }
+        }),
+    );
+});
+onBeforeUnmount(() => stopListening.forEach((stop) => stop()));
 
 const dateFormat = computed(
     () =>
@@ -150,8 +213,10 @@ function paymentText(payment: Payment): string {
     <Sheet :open="open" @update:open="emit('update:open', $event)">
         <SheetContent
             side="right"
-            class="w-full gap-0 overflow-hidden p-0 sm:max-w-md"
+            class="w-full gap-0 overflow-hidden p-0"
+            :class="editing ? 'sm:max-w-[min(72rem,96vw)]' : 'sm:max-w-md'"
             data-timeline-booking-peek
+            :data-mode="editing ? 'edit' : 'view'"
         >
             <SheetHeader class="shrink-0 border-b px-5 py-4 pr-12">
                 <SheetTitle class="truncate">
@@ -170,7 +235,21 @@ function paymentText(payment: Payment): string {
                 </SheetDescription>
             </SheetHeader>
 
-            <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+            <div
+                v-if="editing && detail"
+                class="min-h-0 flex-1 overflow-y-auto"
+                data-timeline-booking-editor
+            >
+                <BookingManagement
+                    :key="`${detail.public_id}:${actionKey ?? 0}`"
+                    embedded
+                    :booking="detail"
+                    :return_to="returnTo"
+                    :status-colors="statusColors"
+                    :initial-action="initialAction ?? null"
+                />
+            </div>
+            <div v-else class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
                 <p
                     v-if="loading"
                     class="text-sm text-muted-foreground"
@@ -351,8 +430,30 @@ function paymentText(payment: Payment): string {
                 </dl>
             </div>
 
-            <div class="flex shrink-0 gap-2 border-t px-5 py-3">
-                <Button v-if="href" as-child class="flex-1">
+            <div class="flex shrink-0 flex-wrap gap-2 border-t px-5 py-3">
+                <Button
+                    v-if="editing"
+                    type="button"
+                    variant="outline"
+                    @click="emit('update:mode', 'view')"
+                >
+                    <ArrowLeft />{{ t('Summary') }}
+                </Button>
+                <Button
+                    v-else-if="canManage && detail"
+                    type="button"
+                    class="flex-1"
+                    data-timeline-booking-edit
+                    @click="emit('update:mode', 'edit')"
+                >
+                    <Pencil />{{ t('Edit booking') }}
+                </Button>
+                <Button
+                    v-if="href"
+                    as-child
+                    :variant="canManage ? 'outline' : 'default'"
+                    :class="canManage ? '' : 'flex-1'"
+                >
                     <Link :href="href"
                         ><ExternalLink />{{ t('Open booking') }}</Link
                     >

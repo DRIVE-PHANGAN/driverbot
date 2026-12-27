@@ -408,12 +408,17 @@ class CustomerRentalPolicyAndReviewerTest extends TestCase
             ->assertJsonPath('can_manage', true)
             ->assertJsonPath('booking.public_id', (string) $booking->public_id)
             ->assertJsonPath('booking.payments.prepayment.amount', '778899.00')
-            ->assertJsonStructure(['booking' => ['customer' => ['name', 'phone'], 'vehicle' => ['name'], 'starts_on', 'ends_on', 'price']]);
+            ->assertJsonStructure(['booking' => ['customer' => ['name', 'phone'], 'vehicle' => ['name'], 'starts_on', 'ends_on', 'price']])
+            ->assertJsonPath('detail.public_id', (string) $booking->public_id)
+            ->assertJsonPath('detail.payments.prepayment.amount', '778899.00')
+            ->assertJsonStructure(['detail' => ['actions', 'details_version', 'price_snapshots'], 'status_colors']);
 
         $this->actingAs($this->reviewer)->getJson(route('timeline.bookings.show', $booking))->assertOk()
             ->assertJsonPath('can_manage', false)
             ->assertJsonMissingPath('booking.price')
             ->assertJsonMissingPath('booking.payments')
+            ->assertJsonMissingPath('detail.payments')
+            ->assertJsonMissingPath('detail.price_snapshots')
             ->assertDontSee('778899');
     }
 }
