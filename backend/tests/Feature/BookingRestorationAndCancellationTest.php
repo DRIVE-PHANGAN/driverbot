@@ -113,7 +113,7 @@ class BookingRestorationAndCancellationTest extends TestCase
     public function test_guest_proof_is_required_and_paid_cancellation_replays_without_duplicate_history(): void
     {
         // A short window keeps this test about the cancellation flow, not the 17-day rule.
-        config(['business.customer_cancellation_days' => 1]);
+        config(['booking_rules.customer_cancellation_days' => 1]);
         $booking = $this->booking(BookingStatus::Approved);
         $this->submission($booking);
         $path = '/en/requests/'.$booking->public_id.'/cancel';
@@ -142,7 +142,7 @@ class BookingRestorationAndCancellationTest extends TestCase
     public function test_real_html_status_after_cancellation_shows_success_support_and_snapshot_daily_average(): void
     {
         // A short window keeps this test about the cancellation flow, not the 17-day rule.
-        config(['business.customer_cancellation_days' => 1]);
+        config(['booking_rules.customer_cancellation_days' => 1]);
         $booking = $this->booking(BookingStatus::Approved);
         $this->submission($booking);
         $booking->priceSnapshots()->create(['version' => 1, 'total_days' => 5, 'tier_key' => '1d', 'calculated_total' => 1650, 'rounded_total' => 1650,

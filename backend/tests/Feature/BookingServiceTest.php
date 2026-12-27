@@ -236,7 +236,7 @@ class BookingServiceTest extends TestCase
 
     public function test_client_cancellation_enforces_the_configured_day_boundary(): void
     {
-        config(['business.customer_cancellation_days' => 1]);
+        config(['booking_rules.customer_cancellation_days' => 1]);
         $booking = $this->createApproved('2026-08-20', '2026-08-23', '10:00');
 
         try {
