@@ -1485,6 +1485,8 @@ const russianMessages: Record<string, string> = {
     'Delivery fees count as booking income in Finance and can be changed after the rental too.':
         'Доставка входит в доход брони в Финансах; её можно менять и после завершения аренды.',
     'Delivery fees saved.': 'Доставка сохранена.',
+    'Change dates': 'Изменить даты',
+    'Edit booking': 'Редактировать бронь',
     'No rentals in this month.': 'В этом месяце аренд нет.',
     'No expenses in this month.': 'В этом месяце расходов нет.',
     'Income comes from confirmed bookings, spread over the rental days, plus typed income. Expenses are the typed amounts and the purchase price in the month of purchase. To put an amount in a cell, select it and type the number, then press Enter. Tap a cell to see its amounts, add one with a date, category and note, change or remove it.':

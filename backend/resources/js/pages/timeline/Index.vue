@@ -27,6 +27,7 @@ import {
 import AdminDateInput from '@/components/AdminDateInput.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import TimelineBookingSheet from '@/components/timeline/TimelineBookingSheet.vue';
+import TimelineBookingMenu from '@/components/timeline/TimelineBookingMenu.vue';
 import TimelineBookingPeek from '@/components/timeline/TimelineBookingPeek.vue';
 import TimelineMaintenanceDialog from '@/components/timeline/TimelineMaintenanceDialog.vue';
 import TimelineVehicleName from '@/components/timeline/TimelineVehicleName.vue';
@@ -90,6 +91,8 @@ import {
 } from '@/lib/timelinePeriod';
 import type { TimelineQuickRangeDays } from '@/lib/timelinePeriod';
 import type {
+    BookingWindowAction,
+    TimelineBookingMenuPick,
     TimelineData,
     TimelineBookingSelection,
     TimelineFilters,
@@ -1367,11 +1370,124 @@ function occupancyDates(occupancy: TimelineOccupancy): string {
 // Ctrl / Cmd / Shift / middle click keep the browser's own link behaviour.
 const peekOpen = ref(false);
 const peekBookingId = ref<string | null>(null);
+const peekMode = ref<'view' | 'edit'>('view');
+const peekAction = ref<BookingWindowAction | null>(null);
+const peekActionKey = ref(0);
+
+// Right mouse button, or a long press on a phone / iPad, opens quick actions.
+const menuOpen = ref(false);
+const menuBookingId = ref<string | null>(null);
+const menuPoint = ref({ x: 0, y: 0 });
+const LONG_PRESS_MS = 500;
+let longPressTimer: number | undefined;
+let longPressStart: { x: number; y: number } | null = null;
+// A long press ends with a click on the bar: that click must not open the window too.
+let swallowNextClick = false;
+
+function openBookingMenu(
+    event: { clientX: number; clientY: number },
+    occupancy: TimelineOccupancy,
+): void {
+    if (!occupancy.booking_public_id) {
+        return;
+    }
+
+    menuBookingId.value = occupancy.booking_public_id;
+    menuPoint.value = { x: event.clientX, y: event.clientY };
+    menuOpen.value = true;
+}
+
+function onBookingContextMenu(
+    event: MouseEvent,
+    occupancy: TimelineOccupancy,
+): void {
+    if (!occupancy.booking_public_id) {
+        return;
+    }
+
+    event.preventDefault();
+    cancelLongPress();
+    openBookingMenu(event, occupancy);
+}
+
+function startLongPress(
+    event: PointerEvent,
+    occupancy: TimelineOccupancy,
+): void {
+    // A new touch starts fresh, also when iOS sent no click after the last long press.
+    swallowNextClick = false;
+
+    if (event.pointerType === 'mouse' || !occupancy.booking_public_id) {
+        return;
+    }
+
+    cancelLongPress();
+    longPressStart = { x: event.clientX, y: event.clientY };
+    const point = { clientX: event.clientX, clientY: event.clientY };
+    longPressTimer = window.setTimeout(() => {
+        longPressTimer = undefined;
+        swallowNextClick = true;
+        navigator.vibrate?.(10);
+        openBookingMenu(point, occupancy);
+    }, LONG_PRESS_MS);
+}
+
+function moveLongPress(event: PointerEvent): void {
+    if (
+        longPressStart &&
+        Math.hypot(
+            event.clientX - longPressStart.x,
+            event.clientY - longPressStart.y,
+        ) > 10
+    ) {
+        cancelLongPress();
+    }
+}
+
+function cancelLongPress(): void {
+    window.clearTimeout(longPressTimer);
+    longPressTimer = undefined;
+    longPressStart = null;
+}
+
+function onBookingMenuPick(pick: TimelineBookingMenuPick): void {
+    const publicId = menuBookingId.value;
+
+    if (!publicId) {
+        return;
+    }
+
+    if (pick.kind === 'page') {
+        router.visit(bookingHref(publicId));
+
+        return;
+    }
+
+    peekBookingId.value = publicId;
+    peekMode.value = pick.kind === 'edit' ? 'edit' : 'view';
+    peekAction.value = pick.kind === 'edit' ? pick.action : null;
+    peekActionKey.value++;
+    peekOpen.value = true;
+}
+
+watch(peekOpen, (open) => {
+    if (!open) {
+        peekMode.value = 'view';
+        peekAction.value = null;
+    }
+});
 
 function openBookingPeek(
     event: MouseEvent,
     occupancy: TimelineOccupancy,
 ): void {
+    if (swallowNextClick) {
+        swallowNextClick = false;
+        event.preventDefault();
+
+        return;
+    }
+
     if (
         !occupancy.booking_public_id ||
         event.button !== 0 ||
@@ -1385,6 +1501,8 @@ function openBookingPeek(
 
     event.preventDefault();
     peekBookingId.value = occupancy.booking_public_id;
+    peekMode.value = 'view';
+    peekAction.value = null;
     peekOpen.value = true;
 }
 
@@ -2811,6 +2929,14 @@ function formatRange(startsOn: string, endsOn: string): string {
                                 v-if="occupancy.booking_public_id"
                                 :href="bookingHref(occupancy.booking_public_id)"
                                 @click="openBookingPeek($event, occupancy)"
+                                @contextmenu="
+                                    onBookingContextMenu($event, occupancy)
+                                "
+                                @pointerdown="startLongPress($event, occupancy)"
+                                @pointermove="moveLongPress"
+                                @pointerup="cancelLongPress"
+                                @pointercancel="cancelLongPress"
+                                @pointerleave="cancelLongPress"
                                 class="timeline-occupancy absolute z-10 flex items-center overflow-hidden rounded-sm border px-2 text-xs font-semibold shadow-xs transition-colors duration-[350ms] hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
                                 :class="[
                                     occupancyClass(occupancy),
@@ -2890,8 +3016,19 @@ function formatRange(startsOn: string, endsOn: string): string {
     />
     <TimelineBookingPeek
         v-model:open="peekOpen"
+        v-model:mode="peekMode"
         :public-id="peekBookingId"
         :href="peekBookingId ? bookingHref(peekBookingId) : null"
+        :return-to="appliedTimelineHref"
+        :initial-action="peekAction"
+        :action-key="peekActionKey"
+    />
+    <TimelineBookingMenu
+        v-model:open="menuOpen"
+        :public-id="menuBookingId"
+        :x="menuPoint.x"
+        :y="menuPoint.y"
+        @pick="onBookingMenuPick"
     />
     <TimelineMaintenanceDialog
         :open="maintenanceSheetOpen"
@@ -3351,6 +3488,9 @@ main:has(> .timeline-page) {
 }
 .timeline-occupancy {
     padding-inline: calc(8px * var(--timeline-zoom, 1));
+    /* A long press opens the quick-action menu, not the iOS link preview. */
+    -webkit-touch-callout: none;
+    user-select: none;
     transition:
         background-color 350ms ease,
         border-color 350ms ease,

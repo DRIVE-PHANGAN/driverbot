@@ -91,6 +91,24 @@ class BookingDetailsAndTermsTest extends TestCase
         }
     }
 
+    public function test_the_timeline_window_stays_on_the_timeline_after_saving(): void
+    {
+        $booking = Booking::factory()->create();
+        $this->actingAs(User::factory()->create());
+        $timeline = '/timeline?starts_on=2027-01-01&ends_on=2027-01-31';
+        $url = route('bookings.details.update', ['booking' => $booking, 'return_to' => $timeline]);
+        $data = ['expected_details_version' => 1, 'delivery_start_fee_thb' => 100];
+
+        $this->patch($url, $data, ['X-Timeline-Stay' => '1'])->assertRedirect($timeline);
+        $data = ['expected_details_version' => 2, 'delivery_start_fee_thb' => 200];
+        // Without the header the booking page opens, as before.
+        $this->patch($url, $data)->assertRedirect(route('bookings.show', ['booking' => $booking, 'return_to' => $timeline]));
+        // The header never sends anywhere but a safe timeline address.
+        $data = ['expected_details_version' => 3, 'delivery_start_fee_thb' => 300];
+        $this->patch(route('bookings.details.update', ['booking' => $booking, 'return_to' => 'https://evil.test/timeline']), $data, ['X-Timeline-Stay' => '1'])
+            ->assertRedirect(route('bookings.show', $booking));
+    }
+
     public function test_receipt_requires_amount_and_money_precision_is_validated(): void
     {
         $booking = Booking::factory()->create();

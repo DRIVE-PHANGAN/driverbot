@@ -282,6 +282,22 @@ export type BookingDetail = BookingListItem & {
     swap_chain?: BookingSwapChain | null;
 };
 
+/** An action picked in the timeline menu that the booking window opens. */
+export type BookingWindowAction =
+    | 'approve'
+    | 'activate'
+    | 'complete'
+    | 'dates'
+    | 'cancel'
+    | 'no_show'
+    | 'price';
+
+/** What was picked in the timeline booking menu. */
+export type TimelineBookingMenuPick =
+    | { kind: 'view' }
+    | { kind: 'edit'; action: BookingWindowAction | null }
+    | { kind: 'page' };
+
 /** One rental split by bike swaps: each piece is its own booking with its own bike and dates. */
 export type BookingSwapChain = {
     total: { final_total: number; currency: string } | null;

@@ -23,7 +23,7 @@ import {
     UserRound,
     XCircle,
 } from '@lucide/vue';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import FileDropZone from '@/components/FileDropZone.vue';
 import RentalPolicyOverride from '@/components/bookings/RentalPolicyOverride.vue';
@@ -74,6 +74,7 @@ import {
 } from '@/lib/bookings';
 import type {
     BookingDetail,
+    BookingWindowAction,
     BookingStatus,
     PriceQuote,
     TimelineOccupancyStatus,
@@ -84,6 +85,10 @@ const props = defineProps<{
     booking: BookingDetail;
     return_to: string | null;
     statusColors?: TimelineStatusColors;
+    /** Shown inside the booking window over the timeline, not as a page. */
+    embedded?: boolean;
+    /** Window only: the action picked in the timeline menu, opened right away. */
+    initialAction?: BookingWindowAction | null;
 }>();
 
 defineOptions({
@@ -180,6 +185,14 @@ const restoreForm = useForm({
 });
 function refreshCompletion(): void {
     if (completionLoading.value) {
+        return;
+    }
+
+    // The window fetched this booking just now and fetches it again after
+    // every change, so there is no page prop to reload.
+    if (props.embedded) {
+        completionLoaded.value = true;
+
         return;
     }
 
@@ -494,6 +507,36 @@ function vehicleChangeSummary(
     return [change.actor_name, `${price}${total}`].filter(Boolean).join(' · ');
 }
 
+onMounted(() => {
+    switch (props.initialAction) {
+        case 'approve':
+        case 'activate':
+            if (props.booking.actions[props.initialAction]) {
+                runAction(props.initialAction);
+            }
+
+            break;
+        case 'complete':
+            if (props.booking.actions.complete) {
+                openCompletion();
+            }
+
+            break;
+        case 'dates':
+            datesOpen.value = props.booking.actions.change_dates;
+            break;
+        case 'cancel':
+            cancelOpen.value = props.booking.actions.cancel;
+            break;
+        case 'no_show':
+            noShowOpen.value = props.booking.actions.no_show;
+            break;
+        case 'price':
+            priceOpen.value = props.booking.actions.override_price;
+            break;
+    }
+});
+
 function withReturnTo(path: string): string {
     if (!props.return_to) {
         return path;
@@ -520,7 +563,10 @@ function deleteDocument(id: number): void {
 </script>
 
 <template>
-    <Head :title="`Booking ${shortBookingId(booking.public_id)}`" />
+    <Head
+        v-if="!embedded"
+        :title="`Booking ${shortBookingId(booking.public_id)}`"
+    />
 
     <div class="flex min-w-0 flex-1 flex-col">
         <header class="border-b px-4 py-5 sm:px-6 lg:px-8">
@@ -529,6 +575,7 @@ function deleteDocument(id: number): void {
             >
                 <div class="flex min-w-0 items-center gap-3">
                     <Button
+                        v-if="!embedded"
                         as-child
                         variant="ghost"
                         size="icon"
@@ -604,6 +651,7 @@ function deleteDocument(id: number): void {
 
                 <div class="flex flex-wrap gap-2">
                     <Button
+                        v-if="!embedded"
                         type="button"
                         :variant="arrangingPanels ? 'default' : 'outline'"
                         :aria-pressed="arrangingPanels"
@@ -615,7 +663,7 @@ function deleteDocument(id: number): void {
                         }}
                     </Button>
                     <Button
-                        v-if="arrangingPanels"
+                        v-if="arrangingPanels && !embedded"
                         type="button"
                         variant="ghost"
                         @click="resetBookingPanels"
