@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Bookings\Enums\BookingStatus;
-use App\Domain\Bookings\Presenters\AdminBookingPresenter;
 use App\Domain\Operations\Queries\DashboardCharts;
+use App\Domain\Operations\Queries\DashboardOperations;
 use App\Models\Booking;
 use App\Models\Vehicle;
 use App\Models\VehicleOccupancy;
@@ -14,18 +14,11 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(AdminBookingPresenter $presenter, DashboardCharts $charts): Response
+    public function __invoke(DashboardCharts $charts, DashboardOperations $operations): Response
     {
-        $today = now((string) config('business.timezone'))->toDateString();
-        $recent = Booking::query()
-            ->whereIn('status', [BookingStatus::Pending->value, BookingStatus::Approved->value, BookingStatus::Active->value])
-            ->with(['customer.contacts', 'vehicle', 'latestPriceSnapshot'])
-            ->withCount('documents')
-            ->orderByRaw("CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END")
-            ->orderBy('starts_on')
-            ->limit(6)
-            ->get()
-            ->map(fn (Booking $booking): array => $presenter->listItem($booking));
+        $timezone = (string) config('business.timezone');
+        $now = CarbonImmutable::now($timezone);
+        $today = $now->toDateString();
         $activeVehicles = Vehicle::query()->where('is_active', true)->count();
         $occupiedToday = VehicleOccupancy::query()
             ->whereHas('vehicle', fn ($query) => $query->where('is_active', true))
@@ -34,21 +27,32 @@ class DashboardController extends Controller
             ->where('ends_on', '>=', $today)
             ->distinct('vehicle_id')
             ->count('vehicle_id');
+        $attention = $operations->attention($now);
 
         return Inertia::render('Dashboard', [
+            'today' => $today,
+            'now' => $now->format('H:i'),
             'summary' => [
                 'pending' => Booking::query()->where('status', BookingStatus::Pending->value)->count(),
                 'pickups_today' => Booking::query()
                     ->where('status', BookingStatus::Approved->value)
                     ->whereDate('starts_on', $today)
                     ->count(),
+                'returns_today' => Booking::query()
+                    ->where('status', BookingStatus::Active->value)
+                    ->whereDate('ends_on', $today)
+                    ->count(),
+                'overdue' => $attention['overdue_returns']['count'] + $attention['overdue_pickups']['count'],
                 'active' => Booking::query()->where('status', BookingStatus::Active->value)->count(),
                 'completed' => Booking::query()->where('status', BookingStatus::Completed->value)->count(),
                 'available_vehicles' => max(0, $activeVehicles - $occupiedToday),
                 'active_vehicles' => $activeVehicles,
             ],
-            'bookings' => $recent,
-            'charts' => $charts->build(CarbonImmutable::parse($today, (string) config('business.timezone'))),
+            'agenda' => $operations->agenda($now),
+            'attention' => $attention,
+            'fleetByType' => $operations->fleetByType($now),
+            'slowRequestMinutes' => DashboardOperations::SLOW_REQUEST_MINUTES,
+            'charts' => $charts->build(CarbonImmutable::parse($today, $timezone)),
         ]);
     }
 }

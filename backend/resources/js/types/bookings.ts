@@ -95,10 +95,22 @@ export type BookingListItem = {
     client_comment: string | null;
     admin_note?: string | null;
     deposit_note?: string | null;
+    next_event?: BookingNextEvent | null;
     created_at: string | null;
     updated_at: string | null;
     /** Set when the rental has a bike swap: the row already shows the whole rental. */
     swap?: { bikes: number; pieces: number } | null;
+};
+
+/** The next pickup (pending / approved) or return (active) of an open booking. */
+export type BookingNextEvent = {
+    type: 'pickup' | 'return';
+    date: string;
+    time: string | null;
+    overdue: boolean;
+    late: boolean;
+    delivery_required: boolean;
+    delivery_address: string | null;
 };
 
 export type PaginationLink = {

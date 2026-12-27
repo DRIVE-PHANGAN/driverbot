@@ -1,33 +1,44 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import {
-    ArrowRight,
+    ArrowUpRight,
     Bike,
-    CalendarClock,
-    Car,
     CheckCircle2,
     Clock3,
     Plus,
+    TimerOff,
 } from '@lucide/vue';
-import BookingStatusBadge from '@/components/bookings/BookingStatusBadge.vue';
+import { computed } from 'vue';
+import DashboardAgenda from '@/components/dashboard/DashboardAgenda.vue';
+import DashboardAttention from '@/components/dashboard/DashboardAttention.vue';
+import type { DashboardAttentionData } from '@/components/dashboard/DashboardAttention.vue';
 import DashboardCharts from '@/components/dashboard/DashboardCharts.vue';
 import type { DashboardChartsData } from '@/components/dashboard/DashboardCharts.vue';
+import DashboardKpis from '@/components/dashboard/DashboardKpis.vue';
 import { Button } from '@/components/ui/button';
+import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
-import { formatDate, formatMoney, shortBookingId } from '@/lib/bookings';
-import { dashboard } from '@/routes';
+import { formatWeekdayDate } from '@/lib/bookings';
 import type { BookingListItem } from '@/types';
+import { dashboard } from '@/routes';
 
-defineProps<{
+const props = defineProps<{
+    today: string;
+    now: string;
     summary: {
         pending: number;
         pickups_today: number;
+        returns_today: number;
+        overdue: number;
         active: number;
         completed?: number;
         available_vehicles: number;
         active_vehicles: number;
     };
-    bookings: BookingListItem[];
+    agenda: BookingListItem[];
+    attention: DashboardAttentionData;
+    fleetByType: Array<{ type: string; total: number; free: number }>;
+    slowRequestMinutes: number;
     charts: DashboardChartsData;
 }>();
 
@@ -43,6 +54,59 @@ defineOptions({
 });
 
 const { t } = useLocale();
+const { canManage } = useAdminCapabilities();
+
+const tiles = computed(() => [
+    {
+        key: 'pending',
+        label: 'Pending review',
+        value: String(props.summary.pending),
+        icon: Clock3,
+        tone: 'text-amber-600',
+        href: '/bookings?scope=requests',
+        alert: false,
+    },
+    {
+        key: 'today',
+        label: 'Today: pickups / returns',
+        value: `${props.summary.pickups_today} / ${props.summary.returns_today}`,
+        icon: ArrowUpRight,
+        tone: 'text-violet-600',
+        href: '/bookings?scope=today',
+        alert: false,
+    },
+    {
+        key: 'active',
+        label: 'Active rentals',
+        value: String(props.summary.active),
+        icon: CheckCircle2,
+        tone: 'text-cyan-600',
+        href: '/bookings?scope=all&status=active',
+        alert: false,
+    },
+    {
+        key: 'available',
+        label: 'Available today',
+        value: String(props.summary.available_vehicles),
+        suffix: `/ ${props.summary.active_vehicles}`,
+        icon: Bike,
+        tone: 'text-emerald-600',
+        href: '/timeline',
+        alert: false,
+    },
+    {
+        key: 'overdue',
+        label: 'Overdue',
+        value: String(props.summary.overdue),
+        icon: TimerOff,
+        tone:
+            props.summary.overdue > 0
+                ? 'text-rose-600'
+                : 'text-muted-foreground',
+        href: '/bookings?scope=overdue',
+        alert: props.summary.overdue > 0,
+    },
+]);
 </script>
 
 <template>
@@ -53,71 +117,68 @@ const { t } = useLocale();
             class="flex flex-col gap-4 border-b px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"
         >
             <div>
-                <p class="text-sm text-muted-foreground">Drive Phangan</p>
+                <p class="text-sm text-muted-foreground capitalize">
+                    {{ formatWeekdayDate(today) }} · {{ now }}
+                </p>
                 <h1 class="text-2xl font-semibold">{{ t('Operations') }}</h1>
             </div>
-            <Button as-child>
-                <Link href="/bookings/create"
-                    ><Plus />{{ t('New booking') }}</Link
-                >
-            </Button>
+            <div class="flex flex-wrap gap-2">
+                <Button as-child variant="outline">
+                    <Link href="/bookings">{{ t('All bookings') }}</Link>
+                </Button>
+                <Button as-child>
+                    <Link href="/bookings/create"
+                        ><Plus />{{ t('New booking') }}</Link
+                    >
+                </Button>
+            </div>
         </header>
 
-        <section class="grid border-b sm:grid-cols-2 xl:grid-cols-4">
-            <div
-                class="flex items-center gap-3 border-b px-4 py-4 sm:border-r lg:px-6 xl:border-b-0"
+        <section class="grid border-b sm:grid-cols-2 lg:grid-cols-5">
+            <Link
+                v-for="tile in tiles"
+                :key="tile.key"
+                :href="tile.href"
+                class="flex items-center gap-3 border-b px-4 py-4 transition-colors duration-350 hover:bg-muted/30 motion-reduce:transition-none sm:border-r lg:border-b-0 lg:px-5"
+                :class="[
+                    tile.alert ? 'bg-rose-500/5' : '',
+                    tile.key === 'overdue' ? 'sm:col-span-2 lg:col-span-1' : '',
+                ]"
+                :data-dashboard-tile="tile.key"
             >
-                <Clock3 class="size-5 text-amber-600" />
+                <component :is="tile.icon" class="size-5" :class="tile.tone" />
                 <div>
                     <p class="text-xs text-muted-foreground">
-                        {{ t('Pending review') }}
+                        {{ t(tile.label) }}
                     </p>
-                    <p class="text-xl font-semibold tabular-nums">
-                        {{ summary.pending }}
-                    </p>
-                </div>
-            </div>
-            <div
-                class="flex items-center gap-3 border-b px-4 py-4 lg:px-6 xl:border-r xl:border-b-0"
-            >
-                <CalendarClock class="size-5 text-violet-600" />
-                <div>
-                    <p class="text-xs text-muted-foreground">
-                        {{ t('Pickups today') }}
-                    </p>
-                    <p class="text-xl font-semibold tabular-nums">
-                        {{ summary.pickups_today }}
-                    </p>
-                </div>
-            </div>
-            <div
-                class="flex items-center gap-3 border-b px-4 py-4 sm:border-r sm:border-b-0 lg:px-6"
-            >
-                <CheckCircle2 class="size-5 text-cyan-600" />
-                <div>
-                    <p class="text-xs text-muted-foreground">
-                        {{ t('Active rentals') }}
-                    </p>
-                    <p class="text-xl font-semibold tabular-nums">
-                        {{ summary.active }}
-                    </p>
-                </div>
-            </div>
-            <div class="flex items-center gap-3 px-4 py-4 lg:px-6">
-                <Bike class="size-5 text-emerald-600" />
-                <div>
-                    <p class="text-xs text-muted-foreground">
-                        {{ t('Available today') }}
-                    </p>
-                    <p class="text-xl font-semibold tabular-nums">
-                        {{ summary.available_vehicles }}
-                        <span class="text-sm font-normal text-muted-foreground"
-                            >/ {{ summary.active_vehicles }}</span
+                    <p
+                        class="text-xl font-semibold tabular-nums"
+                        :class="tile.alert ? 'text-rose-600' : ''"
+                    >
+                        {{ tile.value }}
+                        <span
+                            v-if="tile.suffix"
+                            class="text-sm font-normal text-muted-foreground"
+                            >{{ tile.suffix }}</span
                         >
                     </p>
                 </div>
-            </div>
+            </Link>
         </section>
+
+        <DashboardAttention
+            :attention="attention"
+            :today="today"
+            :slow-request-minutes="slowRequestMinutes"
+        />
+
+        <DashboardAgenda
+            :agenda="agenda"
+            :today="today"
+            :can-manage="canManage"
+        />
+
+        <DashboardKpis :charts="charts" :fleet-by-type="fleetByType" />
 
         <div
             class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 text-sm sm:px-6 lg:px-8"
@@ -138,100 +199,5 @@ const { t } = useLocale();
         </div>
 
         <DashboardCharts :charts="charts" />
-
-        <section
-            class="min-w-0 px-4 py-6 sm:px-6 lg:px-8"
-            aria-labelledby="current-bookings-heading"
-        >
-            <div class="mb-4 flex items-center justify-between gap-4">
-                <div>
-                    <h2 id="current-bookings-heading" class="font-semibold">
-                        {{ t('Current bookings') }}
-                    </h2>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                        {{ t('Pending requests and upcoming rentals.') }}
-                    </p>
-                </div>
-                <Button as-child variant="ghost" size="sm">
-                    <Link href="/bookings"
-                        >{{ t('View all') }} <ArrowRight
-                    /></Link>
-                </Button>
-            </div>
-
-            <div v-if="bookings.length" class="divide-y rounded-md border">
-                <Link
-                    v-for="booking in bookings"
-                    :key="booking.public_id"
-                    :href="`/bookings/${booking.public_id}`"
-                    class="grid grid-cols-[6.75rem_minmax(0,1fr)] items-center gap-3 px-4 py-3 hover:bg-muted/30 sm:grid-cols-[6.75rem_minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
-                >
-                    <!-- The vehicle's admin icon (Fleet → icon), or a plain scooter / car sign. -->
-                    <div
-                        class="relative row-span-3 grid h-18 w-27 place-items-center overflow-hidden rounded-md border border-transparent bg-black sm:row-span-1"
-                        :class="{
-                            'vehicle-icon-glow vehicle-icon-glow--grow-right':
-                                booking.vehicle.icon_url,
-                        }"
-                        data-dashboard-vehicle-icon
-                    >
-                        <img
-                            v-if="booking.vehicle.icon_url"
-                            :src="booking.vehicle.icon_url"
-                            alt=""
-                            loading="lazy"
-                            width="108"
-                            height="72"
-                            class="h-18 w-27 object-contain"
-                        />
-                        <component
-                            :is="booking.vehicle.type === 'car' ? Car : Bike"
-                            v-else
-                            class="size-6 text-muted-foreground"
-                        />
-                    </div>
-                    <div class="min-w-0">
-                        <p class="truncate font-medium">
-                            {{ booking.customer.name }}
-                        </p>
-                        <p
-                            class="mt-0.5 truncate text-xs text-muted-foreground"
-                        >
-                            #{{ shortBookingId(booking.public_id) }}
-                        </p>
-                    </div>
-                    <div class="min-w-0">
-                        <p class="truncate text-sm">
-                            {{ booking.vehicle.name }}
-                        </p>
-                        <p class="mt-0.5 text-xs text-muted-foreground">
-                            {{ formatDate(booking.starts_on) }} –
-                            {{ formatDate(booking.ends_on) }}
-                        </p>
-                    </div>
-                    <BookingStatusBadge :status="booking.status" />
-                    <p class="text-right text-sm font-semibold tabular-nums">
-                        {{
-                            booking.price
-                                ? formatMoney(
-                                      booking.price.final_total,
-                                      booking.price.currency,
-                                  )
-                                : '—'
-                        }}
-                    </p>
-                </Link>
-            </div>
-            <div
-                v-else
-                class="flex min-h-48 flex-col items-center justify-center rounded-md border border-dashed text-center"
-            >
-                <CheckCircle2 class="mb-3 size-7 text-muted-foreground" />
-                <p class="font-medium">{{ t('No current bookings') }}</p>
-                <p class="mt-1 text-sm text-muted-foreground">
-                    {{ t('New requests will appear here.') }}
-                </p>
-            </div>
-        </section>
     </div>
 </template>

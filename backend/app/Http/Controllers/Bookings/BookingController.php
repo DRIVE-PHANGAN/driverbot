@@ -33,21 +33,53 @@ class BookingController extends Controller
 {
     use HandlesBookingFailures;
 
+    private const SAVED_FILTERS_KEY = 'admin.bookings.filters';
+
+    /** Filters kept between visits; search, dates and a single vehicle are one-off and are not kept. */
+    private const REMEMBERED_FILTERS = ['scope', 'event', 'delivery', 'status', 'source', 'vehicle_type', 'sort', 'direction', 'per_page'];
+
     public function index(
         ListBookingsRequest $request,
         AdminBookingQuery $query,
         AdminBookingPresenter $presenter,
-    ): Response {
+    ): Response|RedirectResponse {
+        // A plain visit to /bookings opens the tab and filters the admin chose last time.
+        $saved = $request->session()->get(self::SAVED_FILTERS_KEY);
+
+        if ($request->query() === [] && is_array($saved) && $saved !== []) {
+            return redirect()->to('/bookings?'.http_build_query($saved));
+        }
+
         $filters = $request->filters();
+
+        if ($request->query() !== []) {
+            $request->session()->put(self::SAVED_FILTERS_KEY, array_filter(
+                array_intersect_key($filters, array_flip(self::REMEMBERED_FILTERS)),
+                fn (mixed $value): bool => $value !== '' && $value !== null,
+            ));
+        }
+
         $reviewer = ! app(AdminCapabilityAuthorizer::class)->allows($request->user()?->id, 'manage');
         $bookings = $query->paginate($filters)->through(
             fn (Booking $booking): array => $reviewer ? $presenter->reviewerListItem($booking) : $presenter->listItem($booking),
         );
         $today = now((string) config('business.timezone'))->toDateString();
+        $eventDates = [];
+        foreach ($bookings->items() as $item) {
+            $date = $item['next_event']['date'] ?? null;
+
+            if (is_string($date)) {
+                $eventDates[] = $date;
+            }
+        }
+        $eventDays = $filters['sort'] === 'event' ? $query->eventDayCounts($filters, $eventDates) : [];
 
         return Inertia::render('bookings/Index', [
             'bookings' => $bookings,
             'filters' => $filters,
+            'eventDays' => (object) $eventDays,
+            'scopeCounts' => $query->scopeCounts(),
+            'today' => $today,
             'summary' => [
                 'pending' => $this->rentals(BookingStatus::Pending),
                 'approved' => $this->rentals(BookingStatus::Approved),
@@ -58,6 +90,10 @@ class BookingController extends Controller
                     ->whereIn('status', [BookingStatus::Approved->value, BookingStatus::Active->value])
                     ->whereNull('swapped_from_booking_id')
                     ->whereDate('starts_on', $today)
+                    ->count(),
+                'returns_today' => Booking::query()
+                    ->where('status', BookingStatus::Active->value)
+                    ->whereDate('ends_on', $today)
                     ->count(),
             ],
             'options' => [

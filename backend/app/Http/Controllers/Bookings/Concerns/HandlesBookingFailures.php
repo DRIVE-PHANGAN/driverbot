@@ -34,7 +34,8 @@ trait HandlesBookingFailures
     {
         $returnTo = $this->safeReturnTo($request);
 
-        if ($returnTo !== null && parse_url($returnTo, PHP_URL_PATH) === '/bookings') {
+        // Quick actions on the bookings list and the dashboard keep the admin on that page.
+        if ($returnTo !== null && in_array(parse_url($returnTo, PHP_URL_PATH), ['/bookings', '/dashboard'], true)) {
             return redirect()->to($returnTo);
         }
 
@@ -61,7 +62,7 @@ trait HandlesBookingFailures
         $parts = parse_url($returnTo);
 
         if ($parts === false
-            || ! in_array(($parts['path'] ?? null), ['/timeline', '/bookings'], true)
+            || ! in_array(($parts['path'] ?? null), ['/timeline', '/bookings', '/dashboard'], true)
             || isset($parts['scheme'])
             || isset($parts['host'])
             || isset($parts['user'])

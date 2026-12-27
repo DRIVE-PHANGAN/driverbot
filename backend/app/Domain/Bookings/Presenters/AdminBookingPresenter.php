@@ -8,6 +8,7 @@ use App\Domain\Bookings\Services\BookingExtensionService;
 use App\Domain\Bookings\Services\BookingOfferLinkService;
 use App\Domain\Bookings\Services\BookingService;
 use App\Domain\Bookings\Services\BookingSwapChain;
+use App\Domain\Bookings\Support\BookingNextEvent;
 use App\Domain\Customers\Enums\ContactType;
 use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Domain\Vehicles\Services\VehiclePhotoService;
@@ -33,7 +34,7 @@ class AdminBookingPresenter
         return Arr::only($this->listItem($booking), [
             'public_id', 'status', 'source', 'historical_entry', 'historical_recorded_at',
             'customer', 'vehicle', 'starts_on', 'ends_on', 'pickup_time', 'return_time',
-            'total_days', 'client_comment', 'admin_note', 'created_at', 'updated_at', 'swap',
+            'total_days', 'client_comment', 'admin_note', 'created_at', 'updated_at', 'swap', 'next_event',
         ]);
     }
 
@@ -102,6 +103,7 @@ class AdminBookingPresenter
             'deposit_note' => $this->nullableString($booking->deposit_note),
             'details_version' => (int) $booking->details_version,
             'payments' => $booking->paymentsSummary(),
+            'next_event' => BookingNextEvent::for($booking),
             'created_at' => $this->dateTime($booking->created_at),
             'updated_at' => $this->dateTime($booking->updated_at),
         ], $chain);
