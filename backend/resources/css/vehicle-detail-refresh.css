@@ -6,7 +6,10 @@
     overflow: hidden;
 }
 .vehicle-detail-page .vehicle-photo-gallery .vehicle-detail-visual img,
-.vehicle-detail-page .vehicle-photo-gallery .vehicle-detail-visual .photo-pending,
+.vehicle-detail-page
+    .vehicle-photo-gallery
+    .vehicle-detail-visual
+    .photo-pending,
 .vehicle-detail-page .gallery-hero:has(img[hidden]),
 .vehicle-detail-page .gallery-photo-error {
     height: auto;
