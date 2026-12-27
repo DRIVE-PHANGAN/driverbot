@@ -6,6 +6,7 @@ return [
         'phone' => 'Телефон', 'email' => 'Email', 'telegram_username' => 'Telegram', 'whatsapp' => 'WhatsApp',
         'verified' => 'Підтверджено', 'unverified' => 'Не підтверджено', 'booking' => 'Зміна в бронюванні', 'booking_snapshot' => 'Вказано в заявці', 'customer_profile' => 'Профіль клієнта',
     ],
+    'delivery' => ['requested' => 'замовлена (вартість уточнити окремо)', 'none' => 'ні'],
     'booking_sources' => ['website' => 'Сайт', 'telegram' => 'Telegram-бот', 'admin_phone' => 'Адміністратор: телефон', 'admin_whatsapp' => 'Адміністратор: WhatsApp', 'admin_instagram' => 'Адміністратор: Instagram', 'admin_manual' => 'Ручний запис адміністратора'],
     'customer' => [
         'pending' => "<b>Заявку :booking отримано</b>\nТранспорт: :vehicle\nПеріод: :period\nДнів оренди: :days\nСума: :price\nОпрацюємо заявку протягом 48 годин, але не пізніше початку оренди. До підтвердження транспорт залишається доступним іншим клієнтам.",

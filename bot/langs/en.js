@@ -312,7 +312,7 @@ module.exports = {
   booking_profile_required:
     "To book, please provide your name and phone number in My Account.",
   booking_no_available_bikes:
-    "😔 Unfortunately, no vehicles are available for the selected dates.",
+    "😔 No vehicles are free for the selected dates.\n\nPick other dates or message the manager — they may offer a rental with a bike swap.",
   booking_no_availability_lead:
     "No vehicles are free for these dates. We created a request for the operator — they will contact you and try to find an option.",
   admin_no_availability_lead:
@@ -419,7 +419,7 @@ module.exports = {
 
   booking_options_title: "⚙️ Options:\n• Pickup and return time: {start_time}\n• Helmets: {helmets}\n• Delivery: {delivery}\n• Delivery address: {address}",
   booking_options_btn: "⚙️ Options",
-  booking_options_delivery_on: "on",
+  booking_options_delivery_on: "requested (the admin will confirm the price)",
   booking_options_delivery_off: "off",
   booking_options_no_address: "not set",
   booking_options_no_notes: "not set",
