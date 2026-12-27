@@ -125,3 +125,30 @@ test("a rental with a bike swap shows the bikes in order in the booking details"
   assert.match(payload.text, /• Honda Click: 10\.08 12:00 → 14\.08 12:00/);
   assert.match(payload.text, /• Honda PCX: 14\.08 12:00 → 20\.08 12:00/);
 });
+
+test("«Continue» keeps the bike photos and «Back» returns to the bike card", async () => {
+  const addRental = require("../handlers/book_add_rental");
+  const undoAdd = require("../handlers/book_undo_add");
+  const ctx = context({scenario: "bike_first", selectedBikeId: 9});
+  await click(ctx, "book:add_rental", addRental);
+  assert.equal(last(ctx).screen, "booking_confirmation");
+  assert.equal(last(ctx).keepAttachments, true, "photos of the chosen bike stay above the request");
+  assert.ok(buttons(ctx).includes("book:undo_add"));
+  assert.equal(cart.getCart(ctx).length, 1);
+
+  await click(ctx, "book:undo_add", undoAdd);
+  assert.equal(last(ctx).screen, "booking_bike_summary");
+  assert.match(last(ctx).text, /Honda PCX/);
+  assert.equal(cart.getCart(ctx).length, 0, "the bike is taken out of the draft");
+  assert.equal(ctx.session.booking.startDate, "2027-02-10", "dates are kept");
+});
+
+test("the draft opened later has no step-back button", async () => {
+  const {showBookingDraft} = require("../handlers/book_draft");
+  const addRental = require("../handlers/book_add_rental");
+  const ctx = context({scenario: "bike_first", selectedBikeId: 9});
+  await click(ctx, "book:add_rental", addRental);
+  await showBookingDraft(ctx);
+  assert.ok(!buttons(ctx).includes("book:undo_add"));
+  assert.equal(last(ctx).keepAttachments, false);
+});

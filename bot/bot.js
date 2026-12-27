@@ -57,6 +57,7 @@ bot.callbackQuery("book:start", require("./commands/book"));
 bot.callbackQuery("book:comment", require("./handlers/book_add_comment"));
 bot.callbackQuery(/^book:(date_first|bike_first)$/, require("./handlers/book_action"));
 bot.callbackQuery("book:add_rental", require("./handlers/book_add_rental"));
+bot.callbackQuery("book:undo_add", require("./handlers/book_undo_add"));
 bot.callbackQuery("book:draft", require("./handlers/book_draft"));
 bot.callbackQuery("book:confirm_rental", require("./handlers/book_confirm"));
 bot.callbackQuery(/^book:confirm_remove:[0-9a-f-]+$/i, require("./handlers/book_confirm_remove"));

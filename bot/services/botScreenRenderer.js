@@ -66,6 +66,20 @@ function telegramOptions(options, parseMode, replyMarkup) {
   return result;
 }
 
+// While the customer books one bike (its card, the request, Options and their
+// sub-screens) the photos of that bike stay above; any other screen (main menu,
+// /start, reset, request sent, another bike) removes them.
+const BIKE_BOOKING_SCREENS = new Set([
+  "booking_bike_summary",
+  "booking_confirmation",
+  "booking_options",
+  "booking_options_delivery",
+  "booking_options_address",
+  "booking_options_notes",
+  "booking_start_time",
+  "booking_comment_saved",
+]);
+
 class BotScreenRenderer {
   constructor({logger = console, stackLimit = DEFAULT_NAVIGATION_STACK_LIMIT, photoDownloader = downloadVehiclePhoto} = {}) {
     this.logger = logger;
@@ -266,7 +280,7 @@ class BotScreenRenderer {
     }
 
     const session = ensureSession(ctx);
-    if (!keepAttachments) await this.#clearAttachments(ctx, chatId);
+    if (!keepAttachments && !BIKE_BOOKING_SCREENS.has(screen)) await this.#clearAttachments(ctx, chatId);
     // Validate navigation inputs before performing a Telegram side effect.
     commitNavigationState(
       {
