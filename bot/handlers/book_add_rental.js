@@ -56,6 +56,8 @@ module.exports = async (ctx) => {
       user,
       backAction: "menu:main",
       navigationMode: "replace",
+      keepAttachments: isLaravelMode(),
+      undoAdd: isLaravelMode(),
     });
   } catch (error) {
     if (await require("../services/bookingErrorScreen").showBookingValidationError(ctx, error, "book:calendar_back_end")) return;

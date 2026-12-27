@@ -60,3 +60,25 @@ test("an uncertain album failure does not trigger duplicate sends", async () => 
   await new BotScreenRenderer({logger: {warn() {}}}).renderGallery(ctx, {screen: "vehicle", photos: ["first", "second"], text: "Book"});
   assert.equal(attempts, 0);
 });
+
+test("bike photos stay through the request and Options, and go with the main menu", async () => {
+  let id = 10;
+  const deleted = [];
+  const ctx = {chat: {id: 7}, session: {}, api: {
+    sendMediaGroup: async (_, items) => items.map(() => ({message_id: id++})),
+    sendPhoto: async () => ({message_id: id++}),
+    sendMessage: async () => ({message_id: id++}),
+    editMessageText: async () => true,
+    deleteMessage: async (_, message) => deleted.push(message),
+  }};
+  const renderer = new BotScreenRenderer();
+  await renderer.renderGallery(ctx, {screen: "booking_bike_summary", photos: ["a", "b"], description: "PCX", text: "Card"});
+  const attachments = [...ctx.session.uiAttachmentIds];
+  for (const screen of ["booking_confirmation", "booking_options", "booking_options_delivery", "booking_start_time"]) {
+    await renderer.renderText(ctx, {screen, text: screen, navigationMode: "replace"});
+  }
+  assert.deepEqual(deleted.filter(message => attachments.includes(message)), [], "photos kept while booking the bike");
+  await renderer.renderText(ctx, {screen: "main_menu", text: "Menu", navigationMode: "reset", forceNewMessage: true});
+  assert.ok(attachments.every(message => deleted.includes(message)), "main menu removes the photos");
+  assert.deepEqual(ctx.session.uiAttachmentIds, []);
+});

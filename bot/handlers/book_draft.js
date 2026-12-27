@@ -9,6 +9,7 @@ async function showBookingDraft(ctx, options = {}) {
     user: options.user,
     backAction: options.backAction || "menu:main",
     backText: options.backText,
+    undoAdd: Boolean(options.undoAdd),
   });
   const renderer = options.renderer || botScreenRenderer;
 
@@ -39,6 +40,8 @@ async function showBookingDraft(ctx, options = {}) {
     replyMarkup: payload.reply_markup,
     returnContext: {origin: options.origin || "booking_flow"},
     navigationMode: options.navigationMode || "push",
+    // Keep the chosen bike's photos above the request after «Continue».
+    keepAttachments: Boolean(options.keepAttachments),
   });
 }
 

@@ -136,6 +136,8 @@ async function buildDraftMenuPayload(ctx, options = {}) {
       {text: t(lang, "booking_delete_bike_btn"), callback_data: "book:delete_bike"},
     ],
     [{text: t(lang, "booking_reset_btn"), callback_data: "book:reset_rental"}]] : []),
+    // Right after «Continue» on a bike card: step back to that card.
+    ...(options.undoAdd ? [[{text: t(lang, "btn_back"), callback_data: "book:undo_add"}]] : []),
     [{text: backText, callback_data: backAction}],
   ];
 

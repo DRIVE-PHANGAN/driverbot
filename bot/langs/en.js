@@ -38,6 +38,8 @@ module.exports = {
   rent_payment_due: "due",
   rent_payment_line: "{label}: {amount} — {status}",
   booking_dates_invalid: "The rental dates are no longer valid. Your draft may contain an old item. Return to the draft to remove it, or reset the draft and select new dates.",
+  booking_item_dates_invalid: "The dates for “{names}” no longer work: they have passed or the rental is shorter than the minimum.\n\nRemove this bike from the request (the others stay) or reset the draft and pick new dates.",
+  booking_item_busy: "“{names}” is already booked for the selected dates.\n\nRemove it from the request (the other bikes stay) or reset the draft and pick other dates.",
   booking_minimum_days_error: "Minimum rental duration for this category: {days} days. Choose a later return date.",
   lang_prompt: "🌍 Оберіть мову / Choose your language / Выберите язык",
   lang_saved: "✅ Language saved.",

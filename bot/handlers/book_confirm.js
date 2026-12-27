@@ -257,9 +257,12 @@ module.exports = async (ctx) => {
     }
     if (["overlap_conflict", "VEHICLE_UNAVAILABLE"].includes(err.code)) {
       sessionCart.clearConfirmationAttempt(ctx);
+      const errorScreen = require("../services/bookingErrorScreen");
+      if (await errorScreen.showDraftItemProblem(ctx, err, "booking_item_busy")) return;
+      const busy = errorScreen.problemItems(ctx, err).items[0];
       return botScreenRenderer.renderText(ctx, {
         screen: "booking_conflict",
-        text: t(lang, "booking_bike_busy", {name: ""}),
+        text: t(lang, "booking_bike_busy", {name: busy?.name || ""}),
         replyMarkup: {inline_keyboard: [[{
           text: t(lang, "btn_back"),
           callback_data: "book:draft",
