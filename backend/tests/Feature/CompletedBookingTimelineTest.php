@@ -64,7 +64,7 @@ class CompletedBookingTimelineTest extends TestCase
     }
 
     #[DataProvider('completionPeriods')]
-    public function test_verified_completion_uses_actual_span_including_late_and_midnight_returns(string $completedAt, string $startsOn, string $endsOn, int $spans, string $effectiveEnd, bool $historical = false): void
+    public function test_verified_completion_uses_actual_span_for_early_and_midnight_returns(string $completedAt, string $startsOn, string $endsOn, int $spans, string $effectiveEnd, bool $historical = false): void
     {
         $booking = $this->booking(BookingStatus::Active, ['historical_entry' => $historical]);
         $this->travelTo(CarbonImmutable::parse($completedAt, 'Asia/Bangkok'));
@@ -83,13 +83,32 @@ class CompletedBookingTimelineTest extends TestCase
     public static function completionPeriods(): iterable
     {
         yield 'early' => ['2026-11-11 09:00:00', '2026-11-10', '2026-11-20', 2, '2026-11-11'];
-        yield 'late beyond planned end' => ['2026-11-18 09:00:00', '2026-11-17', '2026-11-20', 2, '2026-11-18'];
         yield 'midnight half-open' => ['2026-11-12 00:00:00', '2026-11-10', '2026-11-20', 2, '2026-11-11'];
-        yield 'late Bangkok day starts before UTC date changes' => ['2026-11-18 00:30:00', '2026-11-18', '2026-11-18', 1, '2026-11-18'];
         yield 'historical active early' => ['2026-11-11 09:00:00', '2026-11-10', '2026-11-20', 2, '2026-11-11', true];
-        yield 'historical active late beyond planned end' => ['2026-11-18 09:00:00', '2026-11-17', '2026-11-20', 2, '2026-11-18', true];
         yield 'historical active midnight half-open' => ['2026-11-12 00:00:00', '2026-11-10', '2026-11-20', 2, '2026-11-11', true];
-        yield 'historical active late Bangkok midnight' => ['2026-11-18 00:30:00', '2026-11-18', '2026-11-18', 1, '2026-11-18', true];
+    }
+
+    #[DataProvider('lateCompletions')]
+    public function test_complete_pressed_after_the_planned_return_keeps_the_planned_end(string $completedAt, bool $historical = false): void
+    {
+        $booking = $this->booking(BookingStatus::Active, ['historical_entry' => $historical]);
+        $planned = app(BookingAvailabilityService::class)->bookingInterval($booking, false);
+        $this->travelTo(CarbonImmutable::parse($completedAt, 'Asia/Bangkok'));
+        app(BookingService::class)->complete($booking, BookingActor::admin($this->admin->id));
+        $this->assertSame([], $this->projection(['starts_on' => '2026-11-16', 'ends_on' => '2026-11-20', 'status' => 'completed'])['rows']);
+        $entry = $this->projection(['starts_on' => '2026-11-10', 'ends_on' => '2026-11-20', 'status' => 'completed'])['rows'][0]['occupancies'][0];
+        $this->assertSame('2026-11-15', $entry['ends_on']);
+        $this->assertSame('2026-11-15', $entry['scheduled_ends_on']);
+        $this->assertFalse($entry['completion_time_verified']);
+        $this->assertTrue(CarbonImmutable::parse($entry['ends_at'])->equalTo($planned->endsAt));
+        $this->assertSame($completedAt, CarbonImmutable::parse($entry['completed_at'])->format('Y-m-d H:i:s'));
+    }
+
+    public static function lateCompletions(): iterable
+    {
+        yield 'late' => ['2026-11-18 09:00:00'];
+        yield 'late Bangkok midnight' => ['2026-11-18 00:30:00'];
+        yield 'historical active late' => ['2026-11-18 09:00:00', true];
     }
 
     public function test_history_filter_omits_post_completion_days_and_preserves_vehicle_visibility_filters(): void

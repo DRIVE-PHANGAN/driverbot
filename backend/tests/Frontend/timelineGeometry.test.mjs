@@ -19,28 +19,36 @@ const placed = (lane, status = 'active') => ({
     lane, status, display_start_index: 0, display_span_days: 5,
 });
 
-test('history in an upper lane does not add a blanket spacer below lower active lanes', () => {
-    assert.equal(timelineRowHeight(1, true, [placed(0, 'completed'), placed(1)], [0]), 65);
+test('completed history never makes a row taller', () => {
+    assert.equal(timelineRowHeight(1, true, [placed(0, 'completed')]), 36);
+    assert.equal(timelineRowHeight(1, false, [placed(0, 'completed')]), 52);
+    assert.equal(timelineRowHeight(1, true, [placed(0), placed(1, 'completed')]), 65);
 });
 
-test('completed bars at the bottom retain free-cell targets underneath', () => {
-    assert.equal(timelineRowHeight(1, true, [placed(0), placed(1, 'completed')], [0, 4]), 89);
-    assert.equal(timelineRowHeight(1, true, [placed(1, 'completed')], [5]), 65);
+test('completed bars are slimmer so free cells under them stay clickable', () => {
+    for (const zoom of [0.5, 0.75, 1, 1.5, 2]) {
+        for (const compact of [true, false]) {
+            const bar = timelineOccupancyLayout(zoom, compact, 0, true);
+            const row = timelineRowHeight(zoom, compact, [placed(0, 'completed')]);
+            assert.ok(row - bar.top - bar.height >= 9, `${zoom} ${compact}`);
+            assert.ok(bar.height >= 16);
+        }
+    }
 });
 
 test('real overlapping lanes remain fully inside each row across zoom levels', () => {
     for (const zoom of [0.5, 1, 1.5]) {
         for (const compact of [false, true]) {
             const bottom = timelineOccupancyLayout(zoom, compact, 3);
-            assert.ok(timelineRowHeight(zoom, compact, [placed(0), placed(3)], []) >= bottom.top + bottom.height + 4);
+            assert.ok(timelineRowHeight(zoom, compact, [placed(0), placed(3)]) >= bottom.top + bottom.height + 4);
         }
     }
 });
 
 test('ordinary rows keep their base height without completed history', () => {
-    assert.equal(timelineRowHeight(1, true, [], []), 36);
-    assert.equal(timelineRowHeight(1, false, [placed(0)], [0]), 52);
-    assert.equal(timelineRowHeight(0.5, true, [placed(0)], []), 32);
+    assert.equal(timelineRowHeight(1, true, []), 36);
+    assert.equal(timelineRowHeight(1, false, [placed(0)]), 52);
+    assert.equal(timelineRowHeight(0.5, true, [placed(0)]), 32);
 });
 
 test('one geometry serves all three densities, frozen widths and booking spans', () => {
