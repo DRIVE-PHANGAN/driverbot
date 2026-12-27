@@ -105,6 +105,24 @@ class FinanceYearSheetTest extends TestCase
         $this->assertSame(19501, $all['totals']['income']);
     }
 
+    public function test_delivery_fees_count_as_booking_income(): void
+    {
+        $scooter = Vehicle::factory()->create(['name' => 'Scoopy']);
+        // Ten rental days, four in January and six in February; 600 THB delivery on top.
+        $booking = $this->booking($scooter, '2027-01-28', '2027-02-07', 10000, BookingStatus::Completed);
+        $booking->forceFill(['delivery_start_fee_thb' => 300, 'delivery_finish_fee_thb' => 300])->save();
+
+        app(FinanceLedger::class)->ensureVehicleRows();
+        $sheet = app(FinanceYearSheet::class)->build(2027, 'scooter', FinanceYearSheet::GROUP_ALL);
+        $row = $sheet['rows'][0];
+
+        $this->assertSame(4240, $row['cells'][0]['income']);
+        $this->assertSame(6360, $row['cells'][1]['income']);
+        $this->assertSame(10600, $row['income']);
+        $line = $row['cells'][0]['bookings'][0];
+        $this->assertSame(['total' => 10600, 'delivery' => 600, 'share' => 4240], ['total' => $line['total'], 'delivery' => $line['delivery'], 'share' => $line['share']]);
+    }
+
     private function booking(Vehicle $vehicle, string $from, string $to, int $total, BookingStatus $status): Booking
     {
         // Confirmed statuses are normally written only by the booking service.

@@ -40,6 +40,7 @@ import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import BookingExtension from '@/components/bookings/BookingExtension.vue';
 import BookingExtensionHistory from '@/components/bookings/BookingExtensionHistory.vue';
 import BookingStatusBadge from '@/components/bookings/BookingStatusBadge.vue';
+import BookingDeliveryFees from '@/components/bookings/BookingDeliveryFees.vue';
 import BookingDetailsEditor from '@/components/bookings/BookingDetailsEditor.vue';
 import BookingIncidentEditor from '@/components/bookings/BookingIncidentEditor.vue';
 import PriceBreakdown from '@/components/bookings/PriceBreakdown.vue';
@@ -937,18 +938,23 @@ function deleteDocument(id: number): void {
                             <dt class="text-xs text-muted-foreground">
                                 {{ t('Delivery') }}
                             </dt>
-                            <dd class="mt-1 font-medium">
-                                {{
-                                    booking.options.delivery_required
-                                        ? t('Required')
-                                        : t('Pickup')
-                                }}
+                            <dd
+                                v-if="booking.options.delivery_required"
+                                class="mt-1 font-medium"
+                            >
+                                {{ t('Required') }}
                             </dd>
                             <dd
                                 v-if="booking.options.delivery_address"
                                 class="text-sm text-muted-foreground"
                             >
                                 {{ booking.options.delivery_address }}
+                            </dd>
+                            <dd>
+                                <BookingDeliveryFees
+                                    :booking="booking"
+                                    :return-to="return_to"
+                                />
                             </dd>
                         </div>
                         <div>

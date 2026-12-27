@@ -229,6 +229,8 @@ export type BookingDetail = BookingListItem & {
         helmets_quantity: number;
         delivery_required: boolean;
         delivery_address: string | null;
+        delivery_start_fee_thb: number | null;
+        delivery_finish_fee_thb: number | null;
     };
     terms: {
         version: string | null;

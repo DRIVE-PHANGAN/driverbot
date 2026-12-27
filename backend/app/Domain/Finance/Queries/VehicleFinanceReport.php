@@ -8,7 +8,6 @@ use App\Domain\Finance\Enums\FinanceDirection;
 use App\Domain\Finance\Support\RentalSpread;
 use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Models\Booking;
-use App\Models\BookingPriceSnapshot;
 use App\Models\FinanceAsset;
 use App\Models\FinanceEntry;
 use App\Models\PricingSeasonMonth;
@@ -77,8 +76,7 @@ final class VehicleFinanceReport
             if ($inside === 0) {
                 continue;
             }
-            $snapshot = $booking->getRelation('latestPriceSnapshot');
-            $total = $snapshot instanceof BookingPriceSnapshot ? (float) $snapshot->getAttribute('final_total') : 0.0;
+            $total = RentalSpread::total($booking);
             $share = $total * $inside / $rentalDays;
             $revenue[$id] += $share;
             if ($booking->bookingStatus() === BookingStatus::Approved) {
@@ -231,10 +229,8 @@ final class VehicleFinanceReport
             ->with('latestPriceSnapshot')
             ->get();
         foreach ($lifetime as $booking) {
-            $snapshot = $booking->getRelation('latestPriceSnapshot');
             $id = (int) $booking->vehicle_id;
-            $earned[$id] = ($earned[$id] ?? 0.0)
-                + ($snapshot instanceof BookingPriceSnapshot ? (float) $snapshot->getAttribute('final_total') : 0.0);
+            $earned[$id] = ($earned[$id] ?? 0.0) + RentalSpread::total($booking);
         }
 
         // Every typed expense of a fleet row counts here; typed income waits for the sheets of stage 3.
@@ -289,8 +285,7 @@ final class VehicleFinanceReport
             $end = $this->day($booking->getRawOriginal('ends_on'));
             $rentalEnd = $end->greaterThan($start) ? $end : $start->addDay();
             $rentalDays = (int) $start->diffInDays($rentalEnd);
-            $snapshot = $booking->getRelation('latestPriceSnapshot');
-            $total = $snapshot instanceof BookingPriceSnapshot ? (float) $snapshot->getAttribute('final_total') : 0.0;
+            $total = RentalSpread::total($booking);
 
             for ($month = 1; $month <= 12; $month++) {
                 $monthStart = $yearStart->addMonths($month - 1);

@@ -44,6 +44,14 @@ class BookingDetailsService
                 $values['incident_amount_thb'] = $data['incident_amount_thb'] === null ? null
                     : (string) BigDecimal::of((string) $data['incident_amount_thb'])->toScale(2);
             }
+            // Delivery fees stay editable at any status, also after completion:
+            // Finance counts them as booking income.
+            foreach (['delivery_start_fee_thb', 'delivery_finish_fee_thb'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $fee = $data[$field] === null ? null : (int) $data[$field];
+                    $values[$field] = $fee === 0 ? null : $fee;
+                }
+            }
             // Omitted reasons are preserved for existing amount-only callers.
             if (array_key_exists('incident_reason', $data)) {
                 $reason = trim((string) ($data['incident_reason'] ?? ''));
