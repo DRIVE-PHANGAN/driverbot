@@ -107,25 +107,35 @@ final class VehicleMaintenanceService
     }
 
     /**
+     * A vehicle with nothing recorded yet; summaries() fills it in, newest entries first.
+     *
+     * @return array{items: array<string, array<string, mixed>|null>, last_other: array<string, mixed>|null, recent: list<array<string, mixed>>, records_count: int, total_cost_thb: int, last_odometer_km: int|null, mileage: array{km: int, on: string}|null, coverages: array<string, array<string, mixed>>}
+     */
+    private function emptySummary(): array
+    {
+        return [
+            'items' => array_fill_keys(self::KEY_ITEMS, null),
+            'last_other' => null,
+            'recent' => [],
+            'records_count' => 0,
+            'total_cost_thb' => 0,
+            'last_odometer_km' => null,
+            'mileage' => null,
+            'coverages' => [],
+        ];
+    }
+
+    /**
      * Short facts for the Fleet list, keyed by vehicle id, read with a fixed number of queries.
      *
-     * @param  list<int>  $vehicleIds
+     * @param  array<int, int>  $vehicleIds
      * @return array<int, array<string, mixed>>
      */
     public function summaries(array $vehicleIds): array
     {
         $result = [];
         foreach ($vehicleIds as $id) {
-            $result[$id] = [
-                'items' => array_fill_keys(self::KEY_ITEMS, null),
-                'last_other' => null,
-                'recent' => [],
-                'records_count' => 0,
-                'total_cost_thb' => 0,
-                'last_odometer_km' => null,
-                'mileage' => null,
-                'coverages' => [],
-            ];
+            $result[$id] = $this->emptySummary();
         }
         if ($vehicleIds === []) {
             return $result;
