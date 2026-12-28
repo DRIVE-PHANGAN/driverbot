@@ -33,7 +33,11 @@
       "2026_12_18_000001_create_finance_recurring_table",
       "2026_12_18_000002_create_booking_groups",
       "2026_12_20_000001_add_booking_swap_link",
-      "2026_12_27_000001_add_booking_delivery_fees"
+      "2026_12_27_000001_add_booking_delivery_fees",
+      "2026_12_27_000002_add_vehicle_maintenance",
+      "2026_12_27_000003_create_vehicle_mileage_readings",
+      "2026_12_27_000004_add_vehicle_plate_number_th",
+      "2026_12_28_000001_add_vehicle_chassis_and_engine_numbers"
     ],
     "smoke": [
       [
