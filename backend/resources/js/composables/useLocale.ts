@@ -305,6 +305,9 @@ const russianMessages: Record<string, string> = {
     'Card for the customer': 'Карточка для клиента',
     'Card language': 'Язык карточки',
     'Save picture': 'Сохранить картинку',
+    'Save to Photos': 'Сохранить в Фото',
+    'Or press and hold the picture to save it':
+        'Или нажмите на картинку и удерживайте, чтобы сохранить',
     Share: 'Поделиться',
     'Sharing works on a phone; on a computer, save the picture':
         'Поделиться можно с телефона; на компьютере сохраните картинку',

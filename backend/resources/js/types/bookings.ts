@@ -56,6 +56,7 @@ export type BookingPrice = {
     total_days?: number;
     final_total: number;
     calculated_total: string;
+    rounded_total?: number | null;
     currency: string;
     pricing_source: string;
     extension?: BookingExtension | null;

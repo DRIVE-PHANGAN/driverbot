@@ -12,7 +12,12 @@ export type ShareCardBooking = {
     pickup_time: string | null;
     return_time: string | null;
     total_days: number;
-    price?: { final_total: number; currency: string } | null;
+    price?: {
+        final_total: number;
+        currency: string;
+        calculated_total?: string | null;
+        rounded_total?: number | null;
+    } | null;
     deposit_note?: string | null;
     passport_held_as_deposit?: boolean;
     payments?: Partial<
@@ -70,6 +75,10 @@ export type ShareCardData = {
     days: string;
     total: string | null;
     perDay: string | null;
+    /** Price before the discount, set only when the final price is lower. */
+    originalTotal: string | null;
+    /** "−17%" next to the struck-out price. */
+    discount: string | null;
     rows: ShareCardRow[];
     /** Two or more when the rental has a bike swap; empty otherwise. */
     segments: ShareCardSegment[];
@@ -77,7 +86,13 @@ export type ShareCardData = {
     qrCaption: string;
     contacts: ShareCardContact[];
     footer: string;
-    labels: { badge: string; start: string; end: string; total: string };
+    labels: {
+        badge: string;
+        start: string;
+        end: string;
+        total: string;
+        discount: string;
+    };
 };
 
 const TEXT = {
@@ -87,6 +102,8 @@ const TEXT = {
         end: 'Return',
         total: 'Total',
         perDay: '/day',
+        discount: 'Discount',
+        was: 'was',
         day: ['day', 'days', 'days'],
         deposit: 'Deposit',
         depositPassport: 'Passport',
@@ -109,6 +126,8 @@ const TEXT = {
         end: 'Возврат',
         total: 'Итого',
         perDay: '/день',
+        discount: 'Скидка',
+        was: 'было',
         day: ['день', 'дня', 'дней'],
         deposit: 'Депозит',
         depositPassport: 'Паспорт',
@@ -281,6 +300,17 @@ export function shareCardData(
     const days = Math.max(1, Number(booking.total_days) || 1);
     const currency = booking.price?.currency ?? 'THB';
     const totalValue = booking.price?.final_total ?? null;
+    // The price list total, when the agreed price is lower: shown struck out.
+    const listValue =
+        booking.price?.rounded_total ??
+        (booking.price?.calculated_total != null
+            ? Math.round(Number(booking.price.calculated_total))
+            : null);
+    const discounted =
+        totalValue !== null &&
+        listValue !== null &&
+        Number.isFinite(listValue) &&
+        listValue - totalValue >= 1;
     const rows: ShareCardRow[] = [];
     const deposit = booking.payments?.deposit;
     const depositAmount = shareMoney(
@@ -362,6 +392,10 @@ export function shareCardData(
             totalValue === null
                 ? null
                 : `${shareMoney(totalValue / days, currency)}${text.perDay}`,
+        originalTotal: discounted ? shareMoney(listValue, currency) : null,
+        discount: discounted
+            ? `−${Math.max(1, Math.round((1 - totalValue! / listValue!) * 100))}%`
+            : null,
         rows,
         segments,
         qrUrl: whatsappLink(whatsappUrl, booking.public_id, locale),
@@ -373,6 +407,7 @@ export function shareCardData(
             start: text.start,
             end: text.end,
             total: text.total,
+            discount: text.discount,
         },
     };
 }
@@ -383,7 +418,7 @@ export function shareText(data: ShareCardData): string {
 
     return [
         `${text.shareIntro}: ${data.vehicle}`,
-        `${data.start} → ${data.end} (${data.days})${data.total ? ` · ${data.total}` : ''}`,
+        `${data.start} → ${data.end} (${data.days})${data.total ? ` · ${data.total}` : ''}${data.originalTotal ? ` (${text.was} ${data.originalTotal}, ${data.discount})` : ''}`,
         ...data.segments.map(
             (segment, index) =>
                 `${index + 1}. ${segment.vehicle}: ${segment.start} → ${segment.end}`,
@@ -929,6 +964,28 @@ export function drawShareCard(
         }
 
         y += 12;
+
+        // Discount: "Discount −17%" on the left, the list price struck out on the right.
+        if (data.originalTotal) {
+            const tag = `${data.labels.discount} ${data.discount ?? ''}`.trim();
+            ctx.font = `700 12.5px ${FONT}`;
+            const tagW = ctx.measureText(tag).width + 18;
+            roundRect(ctx, PAD, y + 2, tagW, 22, 11);
+            ctx.fillStyle = 'rgba(52, 199, 89, 0.22)';
+            ctx.fill();
+            ctx.fillStyle = '#5fe08a';
+            ctx.fillText(tag, PAD + 9, y + 17.5);
+
+            ctx.font = `600 16px ${FONT}`;
+            ctx.fillStyle = TEXT_SOFT;
+            const oldW = ctx.measureText(data.originalTotal).width;
+            const oldX = WIDTH - PAD - oldW;
+            ctx.fillText(data.originalTotal, oldX, y + 19);
+            ctx.fillStyle = 'rgba(255, 120, 100, 0.9)';
+            ctx.fillRect(oldX - 2, y + 13, oldW + 4, 1.6);
+            y += 30;
+        }
+
         const label = data.perDay
             ? `${data.labels.total} (${data.perDay})`
             : data.labels.total;
