@@ -561,6 +561,15 @@ class WebsiteController extends Controller
             'og_image' => $private ? null : $this->origin().parse_url(app(WebsiteImages::class)->src('share'), PHP_URL_PATH),
             'json_ld' => [],
         ];
+        // A booking link gets its own preview (vehicle photo, number, dates, price) but stays out of search.
+        if ($view === 'offer' && is_array($data['offer_preview'] ?? null)) {
+            $seo['title'] = (string) $data['offer_preview']['title'];
+            $seo['description'] = (string) $data['offer_preview']['description'];
+            $image = $data['offer_preview']['image'] ?? null;
+            $seo['og_image'] = is_string($image) && $image !== ''
+                ? $this->origin().parse_url($image, PHP_URL_PATH)
+                : $this->origin().parse_url(app(WebsiteImages::class)->src('share'), PHP_URL_PATH);
+        }
         if (! $private && ! empty($cmsMetadata['cover']['variants']['card_2x']['url'])) {
             $seo['og_image'] = $this->origin().parse_url($cmsMetadata['cover']['variants']['card_2x']['url'], PHP_URL_PATH);
         }

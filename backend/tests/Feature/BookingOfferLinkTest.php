@@ -77,6 +77,13 @@ class BookingOfferLinkTest extends TestCase
 
         $this->get($path)->assertOk()->assertSee('Click 125cc, Black, 2023')->assertSee('Anna Test')
             ->assertSee('data-offer-confirm', false)->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        // Messenger preview: booking number, vehicle, dates and price, no customer name.
+        $page = $this->get($path)->getContent();
+        $reference = strtoupper(substr(str_replace('-', '', (string) $booking->public_id), 0, 8));
+        $this->assertMatchesRegularExpression('~<meta property="og:title" content="Бронь #'.$reference.' · Click 125cc, Black, 2023">~u', (string) $page);
+        $this->assertMatchesRegularExpression('~<meta property="og:description" content="[0-9.]+–[0-9.]+ · [^"]*в сутки\)">~u', (string) $page);
+        $this->assertMatchesRegularExpression('~<meta property="og:image" content="https?://[^"]+">~', (string) $page);
+        $this->assertDoesNotMatchRegularExpression('~og:[a-z]+" content="[^"]*Anna Test~u', (string) $page);
         $this->assertSame(BookingStatus::Pending, $booking->refresh()->bookingStatus());
 
         $this->post($path, ['terms_version' => 'TEST-1'])->assertSessionHasErrors('terms_accepted');
