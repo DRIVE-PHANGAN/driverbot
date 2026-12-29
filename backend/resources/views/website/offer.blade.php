@@ -17,7 +17,7 @@
             <h2>{{ $t('offer_vehicles_heading', ['count' => count($offer['vehicles'])]) }}</h2>
             <ul class="offer-vehicles" data-offer-vehicles>
                 @foreach($offer['vehicles'] as $vehicle)
-                    <li data-offer-vehicle><span>{{ $vehicle['name'] }}</span>@if($vehicle['price']) <span>{{ number_format((float) $vehicle['price']['final_total'], 0) }} {{ $vehicle['price']['currency'] }}</span>@endif</li>
+                    <li data-offer-vehicle><span>{{ $vehicle['name'] }}</span>@if($vehicle['price']) <span>{{ number_format((float) $vehicle['price']['final_total'], 0) }} {{ $vehicle['price']['currency'] }}@if(($vehicle['price']['total_days'] ?? 0) > 0) ({{ $t('daily_average') }}: {{ number_format($vehicle['price']['final_total'] / $vehicle['price']['total_days'], 0) }})@endif</span>@endif</li>
                 @endforeach
             </ul>
         @else
@@ -27,7 +27,7 @@
             <div><dt>{{ $t('reference') }}</dt><dd class="request-reference">{{ $offer['reference'] }}</dd></div>
             <div><dt>{{ $t('starts_on') }}</dt><dd>{{ $offer['starts_on'] }} · {{ $offer['pickup_time'] ?? $t('time_not_set') }}</dd></div>
             <div><dt>{{ $t('ends_on') }}</dt><dd>{{ $offer['ends_on'] }} · {{ $offer['return_time'] ?? $t('time_not_set') }}</dd></div>
-            @if($offer['price'])<div><dt>{{ count($offer['vehicles']) > 1 ? $t('offer_group_total') : $t('period_total') }}</dt><dd>{{ number_format((float) $offer['price']['final_total'], 0) }} {{ $offer['price']['currency'] }} · {{ $t('days', ['count' => $offer['price']['total_days']]) }}</dd></div>@endif
+            @if($offer['price'])<div><dt>{{ count($offer['vehicles']) > 1 ? $t('offer_group_total') : $t('period_total') }}</dt><dd>{{ number_format((float) $offer['price']['final_total'], 0) }} {{ $offer['price']['currency'] }} · {{ $t('days', ['count' => $offer['price']['total_days']]) }}</dd></div>@if($offer['price']['total_days'] > 0)<div data-rental-average data-average="{{ $offer['price']['final_total'] / $offer['price']['total_days'] }}" data-days="{{ $offer['price']['total_days'] }}"><dt>{{ $t('daily_average') }}</dt><dd>{{ number_format($offer['price']['final_total'] / $offer['price']['total_days'], 0) }} {{ $offer['price']['currency'] }}</dd></div>@endif @endif
             @if($localDeadline)<div><dt>{{ $t('expires_bangkok') }}</dt><dd>{{ $localDeadline }}</dd></div>@endif
         </dl>
         <dl class="payment-conditions">

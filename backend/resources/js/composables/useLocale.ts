@@ -833,6 +833,7 @@ const russianMessages: Record<string, string> = {
     Calculate: 'Рассчитать',
     'Rounded total': 'Итог с округлением',
     'Days count': ':count дн.',
+    ':count days × :amount per day': ':count дн. × :amount в сутки',
     'Price preview failed.': 'Не удалось рассчитать цену.',
     'Price preview is unavailable.': 'Расчёт цены временно недоступен.',
     'Calculation rules': 'Правила расчёта',

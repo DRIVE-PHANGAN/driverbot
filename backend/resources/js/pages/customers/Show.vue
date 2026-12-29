@@ -21,6 +21,8 @@ import { Label } from '@/components/ui/label';
 import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate, formatMoney, shortBookingId } from '@/lib/bookings';
+import BookingDailySplit from '@/components/bookings/BookingDailySplit.vue';
+
 import type { CustomerDetail, PaginatedCustomerBookings } from '@/types';
 
 const props = defineProps<{
@@ -373,7 +375,12 @@ function fileSize(bytes: number | null): string {
                                                   booking.price.currency,
                                               )
                                             : '—'
-                                    }}
+                                    }}<BookingDailySplit
+                                        v-if="booking.price"
+                                        :total="booking.price.final_total"
+                                        :days="booking.total_days"
+                                        :currency="booking.price.currency"
+                                    />
                                 </td>
                                 <td
                                     class="px-4 py-3 text-muted-foreground capitalize"

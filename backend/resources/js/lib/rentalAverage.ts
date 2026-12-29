@@ -41,3 +41,42 @@ export function averageRentalRate(
         ? amount / days
         : null;
 }
+
+/** Rental days between two YYYY-MM-DD dates (at least 1), or null. */
+export function rentalDaysBetween(
+    startsOn: string | null | undefined,
+    endsOn: string | null | undefined,
+): number | null {
+    if (!startsOn || !endsOn) {
+        return null;
+    }
+
+    const start = Date.parse(`${startsOn.slice(0, 10)}T00:00:00Z`);
+    const end = Date.parse(`${endsOn.slice(0, 10)}T00:00:00Z`);
+
+    if (!Number.isFinite(start) || !Number.isFinite(end)) {
+        return null;
+    }
+
+    return Math.max(1, Math.round((end - start) / 86400000));
+}
+
+/** Total → { days, perDay } (rounded), or null when it cannot be split. */
+export function dailySplit(
+    total: number | string | null | undefined,
+    days: number | null | undefined,
+): { days: number; perDay: number } | null {
+    const amount = Number(total);
+
+    if (
+        total === null ||
+        total === undefined ||
+        !Number.isFinite(amount) ||
+        !days ||
+        days < 1
+    ) {
+        return null;
+    }
+
+    return { days, perDay: Math.round(amount / days) };
+}

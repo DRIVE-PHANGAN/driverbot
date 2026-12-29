@@ -7,6 +7,9 @@ import BookingStatusBadge from '@/components/bookings/BookingStatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate, formatMoney, shortBookingId } from '@/lib/bookings';
+import { rentalDaysBetween } from '@/lib/rentalAverage';
+import BookingDailySplit from '@/components/bookings/BookingDailySplit.vue';
+
 import type { BookingGroupSummary } from '@/types';
 
 const props = defineProps<{
@@ -84,10 +87,17 @@ function approveAll(): void {
                 <span class="w-28 text-right tabular-nums">
                     <template
                         v-if="member.final_total !== null && member.currency"
-                        >{{
-                            formatMoney(member.final_total, member.currency)
-                        }}</template
-                    >
+                        >{{ formatMoney(member.final_total, member.currency)
+                        }}<BookingDailySplit
+                            :total="member.final_total"
+                            :days="
+                                rentalDaysBetween(
+                                    member.starts_on,
+                                    member.ends_on,
+                                )
+                            "
+                            :currency="member.currency"
+                    /></template>
                 </span>
                 <span
                     v-if="member.current"

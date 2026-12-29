@@ -1,6 +1,7 @@
 const dayjs = require("dayjs");
 const {t, getCtxLang} = require("../utils/i18n");
 const {escapeHtml, tHtml} = require("../utils/html");
+const {rentalDailyAverageLine} = require("../utils/rentalPresentation");
 const gateway = require("../services/laravelGateway");
 const {BotApiError} = require("../services/botApiClient");
 const {botScreenRenderer} = require("../services/botScreenRenderer");
@@ -258,8 +259,9 @@ function createRentEditHandler(dependencies = {}) {
         `<b>${escapeHtml(t(lang, "rent_edit_check_title"))}</b>`,
         tHtml(lang, "rent_edit_was", {period: `${day(rental.start_date, rental.pickup_time)} → ${day(rental.end_date, rental.return_time)}`}),
         tHtml(lang, "rent_edit_now", {period: `${day(edit.start, edit.time)} → ${day(edit.end, edit.time)}`}),
-        tHtml(lang, "rent_details_days", {days: edit.quote.total_days}),
         tHtml(lang, "rent_edit_new_total", {price: `${edit.quote.final_total} ${edit.quote.currency || "THB"}`}),
+        escapeHtml(rentalDailyAverageLine({price: edit.quote, start_date: edit.start, end_date: edit.end}, lang)
+          || t(lang, "rent_details_days", {days: edit.quote.total_days})),
         rental.delivery_required ? `<b>${escapeHtml(t(lang, "booking_delivery_not_included"))}</b>` : "",
       ].filter(Boolean).join("\n");
       return render(ctx, "rent_edit_check", text, [

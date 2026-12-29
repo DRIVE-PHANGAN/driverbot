@@ -97,6 +97,8 @@ const common = {
         formatMoney: String,
         shortBookingId: String,
     },
+    '@/lib/rentalAverage': { rentalDaysBetween: () => 5 },
+    '@/components/bookings/BookingDailySplit.vue': { default: {} },
 };
 
 const member = (overrides) => ({
