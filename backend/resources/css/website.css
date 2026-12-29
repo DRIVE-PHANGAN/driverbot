@@ -8,6 +8,7 @@
 @import './vehicle-detail-refresh.css';
 @import './card-bevel.css';
 @import './calendar-glass.css';
+@import './vehicle-page-glass.css';
 
 @font-face {
     font-family: Anton;

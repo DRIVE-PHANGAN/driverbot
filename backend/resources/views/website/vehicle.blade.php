@@ -69,7 +69,16 @@
     </details>
     <section class="information-section vehicle-included" aria-labelledby="vehicle-included-title" data-source-section="requirements" data-source-node="193:4589">
         <p class="information-eyebrow">{{ $p('detail.included_kicker') }}</p><h2 id="vehicle-included-title">{{ $p('detail.included_title') }}</h2>
-        <ul>@foreach(['fleet', 'delivery', 'support'] as $benefit)<li><img src="/website/icons/included-{{ $loop->iteration }}.svg" width="28" height="28" alt=""><span>{{ $p('trust.'.$benefit) }}</span></li>@endforeach<li><img src="/website/icons/included-4.svg" width="28" height="28" alt=""><span>{{ $p('detail.equipment') }}</span></li><li><img src="/website/icons/included-5.svg" width="28" height="28" alt=""><span>{{ $p('detail.documents') }}</span></li></ul>
+        @php
+            $includedCards = [
+            ['fleet', '<circle cx="5.5" cy="17.5" r="2.5"/><circle cx="18.5" cy="17.5" r="2.5"/><path d="M8 17.5h7l2-6h-4M17 11.5 15 5h-2.5M8 17.5 6.5 12H3"/>'],
+            ['delivery', '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'],
+            ['support', '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13" width="4" height="6" rx="1.5"/><rect x="17.5" y="13" width="4" height="6" rx="1.5"/><path d="M19.5 19c0 1.5-1.5 2.5-4 2.5H13"/>'],
+            ['docs', '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>'],
+        ];
+        @endphp
+        {{-- Same cards as "At a glance" on the home page. --}}
+        <ul class="vehicle-included-cards">@foreach($includedCards as [$key, $icon])<li><span class="vehicle-included-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icon !!}</svg></span><div><b>{{ $p('detail.inc_'.$key) }}</b><span>{{ $p('detail.inc_'.$key.'_s') }}</span></div></li>@endforeach</ul>
     </section>
     @if(count($relatedVehicles ?? []))
         <section class="information-section vehicle-related" aria-labelledby="related-heading" data-source-section="related" data-source-node="193:4616"><p class="information-eyebrow">{{ $p('detail.related_kicker') }}</p><h2 id="related-heading">{{ $p($vehicle['type'] === 'car' ? 'detail.related_cars' : 'detail.related_scooters') }}</h2>{{-- Same cards as the catalogue: one row of three. --}}@php($relatedCatalog = $vehicle['type'] === 'car' ? 'cars' : 'scooters')<div class="vehicle-related-cards"><div class="vehicle-grid vehicle-grid-{{ $relatedCatalog }}">@foreach(array_slice($relatedVehicles, 0, 3) as $relatedVehicle)@include('website.partials.card', ['vehicle' => $relatedVehicle, 'catalog' => $relatedCatalog])@endforeach</div></div></section>
