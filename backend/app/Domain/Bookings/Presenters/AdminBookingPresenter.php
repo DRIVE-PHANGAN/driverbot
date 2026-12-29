@@ -472,7 +472,7 @@ class AdminBookingPresenter
         return [
             'final_total' => (int) $snapshot->final_total,
             'calculated_total' => (string) $snapshot->calculated_total,
-            'rounded_total' => $snapshot->rounded_total === null ? null : (int) $snapshot->rounded_total,
+            'rounded_total' => (int) $snapshot->rounded_total,
             'currency' => (string) $snapshot->currency,
             'pricing_source' => $snapshot->pricingSource()->value,
             'total_days' => (int) $snapshot->total_days,
