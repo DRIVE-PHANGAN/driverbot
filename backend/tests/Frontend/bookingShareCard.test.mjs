@@ -275,3 +275,42 @@ test('no discount line when the price is the list price', () => {
     assert.equal(data.originalTotal, null);
     assert.equal(data.discount, null);
 });
+
+test('the 1-day price for the same days is the price before discount; delivery shows its fee', () => {
+    const data = shareCardData(
+        {
+            ...booking,
+            price: {
+                final_total: 5700,
+                currency: 'THB',
+                calculated_total: '5700',
+                rounded_total: 5700,
+                list_total: 6400,
+            },
+            options: {
+                helmets_quantity: 0,
+                delivery_required: true,
+                delivery_address: 'Thong Sala Pier',
+                delivery_start_fee_thb: 300,
+                delivery_finish_fee_thb: null,
+            },
+        },
+        'en',
+        null,
+        { maps: 'https://maps.google.com/?q=9.7010743,100.0317646' },
+    );
+
+    assert.equal(data.originalTotal, shareMoney(6400, 'THB'));
+    assert.equal(data.discount, '−11%');
+    assert.deepEqual(
+        data.rows.find((row) => row.label === 'Delivery'),
+        {
+            label: 'Delivery',
+            value: `Thong Sala Pier · ${shareMoney(300, 'THB')}`,
+        },
+    );
+    assert.equal(
+        data.qrUrl,
+        'https://maps.google.com/?q=9.7010743,100.0317646',
+    );
+});
