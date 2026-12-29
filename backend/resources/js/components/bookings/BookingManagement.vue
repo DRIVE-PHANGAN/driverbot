@@ -28,6 +28,7 @@ import AdminSelect from '@/components/AdminSelect.vue';
 import FileDropZone from '@/components/FileDropZone.vue';
 import RentalPolicyOverride from '@/components/bookings/RentalPolicyOverride.vue';
 import BookingVehiclePhotos from '@/components/bookings/BookingVehiclePhotos.vue';
+import BookingVehicleCalendar from '@/components/bookings/BookingVehicleCalendar.vue';
 import BookingVehicleChange from '@/components/bookings/BookingVehicleChange.vue';
 import BookingAddVehicle from '@/components/bookings/BookingAddVehicle.vue';
 import BookingGroupPanel from '@/components/bookings/BookingGroupPanel.vue';
@@ -107,7 +108,7 @@ const actionForm = useForm({});
 // administrator's account (like the pricing sections). Each column has its own order.
 const BOOKING_PANEL_ORDER_KEY = 'booking_panel_order';
 const defaultBookingPanels = {
-    main: ['photos', 'contacts', 'details', 'price', 'history'],
+    main: ['photos', 'calendar', 'contacts', 'details', 'price', 'history'],
     aside: ['customer', 'notes', 'documents'],
 } as const;
 type BookingPanelColumn = keyof typeof defaultBookingPanels;
@@ -117,12 +118,25 @@ const bookingPanelOrder = ref<Record<BookingPanelColumn, string[]>>({
 });
 const arrangingPanels = ref(false);
 function completeOrder(saved: unknown, defaults: readonly string[]): string[] {
-    // Accept only a complete permutation, so a renamed panel never disappears.
-    return Array.isArray(saved) &&
-        saved.length === defaults.length &&
-        defaults.every((id) => saved.includes(id))
-        ? (saved as string[])
-        : [...defaults];
+    // Keep the saved order of known panels; a renamed panel never disappears
+    // and a new panel joins at its default place.
+    if (!Array.isArray(saved)) {
+        return [...defaults];
+    }
+
+    const order = (saved as unknown[]).filter(
+        (id, index, all): id is string =>
+            typeof id === 'string' &&
+            defaults.includes(id) &&
+            all.indexOf(id) === index,
+    );
+    defaults.forEach((id, index) => {
+        if (!order.includes(id)) {
+            order.splice(Math.min(index, order.length), 0, id);
+        }
+    });
+
+    return order;
 }
 {
     const saved = readDisplayPreference(BOOKING_PANEL_ORDER_KEY) as {
@@ -913,6 +927,26 @@ function deleteDocument(id: number): void {
                                   ]
                                 : [])
                         "
+                    />
+                </div>
+                <div
+                    class="booking-panel px-4 pt-4 sm:px-6 lg:px-8"
+                    :style="bookingPanelStyle('main', 'calendar')"
+                >
+                    <div v-if="arrangingPanels" class="booking-panel-move pb-3">
+                        <PanelMoveButtons
+                            :can-up="
+                                canMoveBookingPanel('main', 'calendar', -1)
+                            "
+                            :can-down="
+                                canMoveBookingPanel('main', 'calendar', 1)
+                            "
+                            @up="moveBookingPanel('main', 'calendar', -1)"
+                            @down="moveBookingPanel('main', 'calendar', 1)"
+                        />
+                    </div>
+                    <BookingVehicleCalendar
+                        :calendar="booking.vehicle_calendar ?? null"
                     />
                 </div>
                 <div

@@ -3,6 +3,7 @@
 namespace App\Domain\Bookings\Presenters;
 
 use App\Domain\Administration\Services\AdminCapabilityAuthorizer;
+use App\Domain\Availability\Presenters\AdminVehicleCalendar;
 use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Services\BookingExtensionService;
 use App\Domain\Bookings\Services\BookingOfferLinkService;
@@ -228,6 +229,7 @@ class AdminBookingPresenter
                 'url' => app(VehiclePhotoService::class)->url($photo),
                 'alt' => $this->nullableString($photo->alt_text) ?? (string) $booking->vehicle->name,
             ])->values()->all(),
+            'vehicle_calendar' => app(AdminVehicleCalendar::class)->forBooking($booking),
             'completed_at' => $this->dateTime($booking->completed_at),
             'completion_history_id' => $booking->statusHistory->sortByDesc('id')->first()?->id,
             'completion_is_early' => now($timezone)->isBefore($scheduledReturn),

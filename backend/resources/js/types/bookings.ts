@@ -219,6 +219,15 @@ export type BookingDetail = BookingListItem & {
         replaces: { public_id: string; vehicle_name: string } | null;
     };
     vehicle_photos?: Array<{ id: number; url: string; alt: string }>;
+    vehicle_calendar?: {
+        from: string;
+        to: string;
+        days: Array<{
+            date: string;
+            state: 'this' | 'busy' | 'request' | 'conflict' | 'free';
+            booking: string | null;
+        }>;
+    } | null;
     completed_at?: string | null;
     completion_history_id?: number | null;
     completion_is_early?: boolean;
