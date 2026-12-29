@@ -25,7 +25,7 @@ final class VehiclePhotoVariants
         $directory = trim((string) pathinfo($originalPath, PATHINFO_DIRNAME), '.');
         $filename = (string) pathinfo($originalPath, PATHINFO_FILENAME);
 
-        return "{$directory}/web/{$filename}-{$width}.webp";
+        return ltrim("{$directory}/web/{$filename}-{$width}.webp", '/');
     }
 
     /** @return list<string> */
