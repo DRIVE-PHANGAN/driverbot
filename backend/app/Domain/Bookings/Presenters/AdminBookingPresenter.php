@@ -216,7 +216,7 @@ class AdminBookingPresenter
         $scheduledReturn = CarbonImmutable::parse($returnDate.' '.($returnTime ?? '00:00:00'), $timezone);
 
         return [
-            ...$this->listItem($booking),
+            ...$this->withListTotal($this->listItem($booking), $booking),
             'passport_held_as_deposit' => (bool) $booking->passport_held_as_deposit,
             'incident_amount_thb' => $booking->incident_amount_thb,
             'incident_reason' => $this->nullableString($booking->incident_reason),
@@ -466,6 +466,56 @@ class AdminBookingPresenter
                 'removed' => in_array($member->getRawOriginal('status'), $removed, true),
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * The booking page's price also carries list_total: what the same days cost at
+     * the vehicle's 1-day price, so the share card can show the price before the
+     * long-rental or manual discount. A bike swap shows one agreed total: none there.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    private function withListTotal(array $item, Booking $booking): array
+    {
+        if (! is_array($item['price'] ?? null) || ($item['swap'] ?? null) !== null) {
+            return $item;
+        }
+
+        $item['price']['list_total'] = $this->listTotal($booking);
+
+        return $item;
+    }
+
+    private function listTotal(Booking $booking): ?int
+    {
+        $snapshot = $booking->latestPriceSnapshot;
+        $items = $snapshot instanceof BookingPriceSnapshot ? $snapshot->breakdownItems() : [];
+
+        if ($items === []) {
+            return null;
+        }
+
+        $oneDay = [];
+
+        foreach ($booking->vehicle->priceTiers()->with('season')->where('tier_key', '1d')->get() as $tier) {
+            $oneDay[$tier->season->seasonKey()->value] = (int) $tier->package_total;
+        }
+
+        $total = 0;
+
+        foreach ($items as $line) {
+            $season = is_string($line['season'] ?? null) ? $line['season'] : '';
+            $days = is_numeric($line['days'] ?? null) ? (int) $line['days'] : 0;
+
+            if (($oneDay[$season] ?? 0) <= 0 || $days <= 0) {
+                return null;
+            }
+
+            $total += $days * $oneDay[$season];
+        }
+
+        return $total;
     }
 
     /** @return array{final_total: int, calculated_total: string, currency: string, pricing_source: string} */

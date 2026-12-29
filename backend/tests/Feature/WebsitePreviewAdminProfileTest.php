@@ -141,13 +141,15 @@ class WebsitePreviewAdminProfileTest extends TestCase
         $origin = 'https://'.WebsitePreviewAdminProfile::PUBLIC_HOST;
         $catalog = $this->get($origin.'/en/scooters')->assertOk();
         $detail = $this->get($origin.'/en/vehicles/'.app(PublicCatalog::class)->slug($vehicle))->assertOk();
+        // The detail page shows the server-made 1600 px copy, from the same public host.
+        $detail->assertSee('src="/storage/vehicles/'.$vehicle->id.'/web/'.str_repeat('a', 64).'-1600.webp"', false);
+        $catalog->assertSee('src="/storage/'.$paths[0].'"', false);
         foreach ([$catalog, $detail] as $response) {
-            $response->assertSee('src="/storage/'.$paths[0].'"', false)
-                ->assertDontSee('https://'.WebsitePreviewAdminProfile::ADMIN_HOST.'/storage/', false);
+            $response->assertDontSee('https://'.WebsitePreviewAdminProfile::ADMIN_HOST.'/storage/', false);
             $this->assertStringContainsString("img-src 'self' data: blob:", (string) $response->headers->get('Content-Security-Policy'));
             $this->assertStringNotContainsString(WebsitePreviewAdminProfile::ADMIN_HOST, (string) $response->headers->get('Content-Security-Policy'));
         }
-        $detail->assertSee('src="/storage/'.$paths[1].'"', false);
+        $detail->assertSee('src="/storage/vehicles/'.$vehicle->id.'/web/'.pathinfo($paths[1], PATHINFO_FILENAME).'-640.webp"', false);
         app(WebsitePreviewAdminProfile::class)->assertActors();
     }
 

@@ -201,6 +201,22 @@ class AdminTelegramNotificationFanoutTest extends TestCase
         $this->assertStringContainsString('Total: -', $message->text);
     }
 
+    public function test_booking_total_always_comes_with_the_price_per_day(): void
+    {
+        $booking = $this->booking();
+        $payload = ['booking_public_id' => $booking->public_id, 'final_total' => 1500, 'total_days' => 5, 'currency' => 'THB'];
+        $renderer = app(TelegramNotificationRenderer::class);
+        foreach (['100011' => ['en', 'Total: 1 500 THB (300 THB per day)'], '100012' => ['ru', '1 500 THB (300 THB в сутки)']] as $id => [$locale, $expected]) {
+            $text = $renderer->render(NotificationOutbox::query()->create([
+                'deduplication_key' => fake()->uuid(), 'event_type' => 'booking.pending', 'channel' => 'internal',
+                'recipient' => $this->binding((string) $id, $locale)->recipientKey(), 'payload' => $payload,
+                'status' => NotificationOutbox::STATUS_PENDING, 'available_at' => now(),
+            ]))->text;
+            $this->assertStringContainsString($expected, $text);
+            $this->assertStringContainsString(': 5', $text);
+        }
+    }
+
     private function binding(string $telegramId, string $locale): AdminTelegramBinding
     {
         return AdminTelegramBinding::query()->create([

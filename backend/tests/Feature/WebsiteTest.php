@@ -412,6 +412,35 @@ class WebsiteTest extends TestCase
         $this->get($detail)->assertOk()->assertViewHas('vehicle', fn ($vehicle) => $vehicle['photos'][0]['url'] === $customBase.'/'.$path);
     }
 
+    public function test_vehicle_page_shows_sharp_smaller_copies_of_big_phone_photos(): void
+    {
+        $disk = Storage::fake('public');
+        $image = imagecreatetruecolor(1700, 1000);
+        imagefill($image, 0, 0, 0x3366AA);
+        ob_start();
+        imagejpeg($image, null, 90);
+        $jpeg = (string) ob_get_clean();
+        imagedestroy($image);
+        $path = 'vehicles/'.$this->vehicle->id.'/phone-photo.jpg';
+        $disk->put($path, $jpeg);
+        $photo = $this->vehicle->photos()->create(['disk' => 'public', 'file_path' => $path, 'is_primary' => true]);
+        $second = 'vehicles/'.$this->vehicle->id.'/second.jpg';
+        $disk->put($second, $jpeg);
+        $this->vehicle->photos()->create(['disk' => 'public', 'file_path' => $second, 'sort_order' => 1]);
+
+        $large = 'vehicles/'.$this->vehicle->id.'/web/phone-photo-1600.webp';
+        $small = 'vehicles/'.$this->vehicle->id.'/web/phone-photo-640.webp';
+        $this->get('/en/vehicles/'.app(PublicCatalog::class)->slug($this->vehicle))->assertOk()
+            ->assertSee($large, false)->assertSee($small, false);
+
+        $disk->assertExists([$large, $small]);
+        $this->assertSame([1600, 941], array_slice((array) getimagesizefromstring((string) $disk->get($large)), 0, 2));
+        $this->assertSame([640, 376], array_slice((array) getimagesizefromstring((string) $disk->get($small)), 0, 2));
+
+        app(VehiclePhotoService::class)->discardFiles($photo);
+        $disk->assertMissing([$path, $large, $small]);
+    }
+
     public function test_sitemap_is_empty_on_nonproduction_and_only_published_vehicles_in_production_optin(): void
     {
         config(['website.indexable' => true]);

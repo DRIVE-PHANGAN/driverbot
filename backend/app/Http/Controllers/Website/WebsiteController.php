@@ -19,6 +19,7 @@ use App\Domain\CustomerAuth\Services\OidcProviderCatalog;
 use App\Domain\Customers\Services\PhoneNumberService;
 use App\Domain\Pricing\Exceptions\PricingException;
 use App\Domain\Pricing\ValueObjects\RentalPeriod;
+use App\Domain\Vehicles\Services\VehiclePhotoVariants;
 use App\Domain\Website\Content\WebsitePageAssembler;
 use App\Domain\Website\GuestBookingService;
 use App\Domain\Website\PublicAvailability;
@@ -187,6 +188,14 @@ class WebsiteController extends Controller
             $dates = $request->validate($this->dateRules(false), WebsiteValidation::messages($locale), WebsiteValidation::attributes($locale));
 
             return redirect()->route('website.vehicle', ['locale' => $locale, 'slug' => $this->catalog->slug($model), ...$dates], 301);
+        }
+
+        // The first visit makes the sharp website copies of photos uploaded before they existed.
+        $variants = app(VehiclePhotoVariants::class);
+        foreach ($model->photos as $photo) {
+            if ($photo->disk === 'public') {
+                $variants->ensure('public', (string) $photo->file_path);
+            }
         }
 
         return $this->page($request, 'vehicle', $this->vehicleData($request, $locale, $model));

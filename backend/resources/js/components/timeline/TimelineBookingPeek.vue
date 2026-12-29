@@ -11,6 +11,7 @@ import {
     Wallet,
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import BookingDailySplit from '@/components/bookings/BookingDailySplit.vue';
 import BookingManagement from '@/components/bookings/BookingManagement.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -369,6 +370,11 @@ function paymentText(payment: Payment): string {
                                             booking.price.currency,
                                         )
                                     }}
+                                    <BookingDailySplit
+                                        :total="booking.price.final_total"
+                                        :days="booking.total_days"
+                                        :currency="booking.price.currency"
+                                    />
                                 </dd>
                             </div>
                             <template v-if="booking.payments">

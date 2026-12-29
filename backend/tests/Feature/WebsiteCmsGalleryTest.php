@@ -79,7 +79,7 @@ class WebsiteCmsGalleryTest extends TestCase
             ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertSee('/website/media/'.$this->artwork->id.'/card', false);
         $html = $preview->getContent();
         $this->assertIsString($html);
-        $this->assertSame($this->realGallerySources(), $this->gallerySources($html));
+        $this->assertSame($this->realGallerySources(false), $this->gallerySources($html));
         $preview->assertDontSee('<form', false);
     }
 
@@ -106,11 +106,19 @@ class WebsiteCmsGalleryTest extends TestCase
     }
 
     /** @return list<string> */
-    private function realGallerySources(): array
+    private function realGallerySources(bool $copies = true): array
     {
-        $primary = Storage::disk('public')->url('real-fleet-primary.jpg');
+        if (! $copies) {
+            // The admin preview, before any visit made the copies, falls back to the originals.
+            $primary = Storage::disk('public')->url('real-fleet-primary.jpg');
 
-        return [$primary, $primary, Storage::disk('public')->url('real-fleet-side.jpg')];
+            return [$primary, $primary, Storage::disk('public')->url('real-fleet-side.jpg')];
+        }
+
+        // The page shows the server-made copies: 1600 px for the main photo, 640 px for thumbnails.
+        $disk = Storage::disk('public');
+
+        return [$disk->url('web/real-fleet-primary-1600.webp'), $disk->url('web/real-fleet-primary-640.webp'), $disk->url('web/real-fleet-side-640.webp')];
     }
 
     /** @return list<string> */

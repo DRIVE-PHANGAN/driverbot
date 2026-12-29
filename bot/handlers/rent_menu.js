@@ -2,6 +2,7 @@ const db = require("../connect");
 const dayjs = require("dayjs");
 const {t, getCtxLang} = require("../utils/i18n");
 const {escapeHtml, tHtml} = require("../utils/html");
+const {rentalDailyAverageLine} = require("../utils/rentalPresentation");
 const {sendSupportMenu} = require("./support");
 const {sendAccountMenu} = require("./account_menu");
 const {
@@ -201,6 +202,11 @@ async function handleRentMenuAction(ctx) {
             ? t(lang, "booking_price_tbd")
             : booking.totalPrice,
         })}\n`;
+        const draftDaily = booking.priceUnknown ? "" : rentalDailyAverageLine({
+          total_price: booking.totalPrice, total_days: booking.totalDays,
+          start_date: booking.startDate, end_date: booking.endDate,
+        }, lang);
+        if (draftDaily) text += `${escapeHtml(draftDaily)}\n`;
       }
       text += `${t(lang, "rent_current_draft_hint")}\n\n`;
 

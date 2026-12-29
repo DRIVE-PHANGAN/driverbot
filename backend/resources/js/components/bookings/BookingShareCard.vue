@@ -8,6 +8,7 @@ import {
     Share2,
     X,
 } from '@lucide/vue';
+import { encode } from 'uqr';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/composables/useLocale';
@@ -92,10 +93,13 @@ async function loadImages(): Promise<void> {
 
 function paint(target: HTMLCanvasElement, scale: number): void {
     const images = { photo, logo };
+    const qr = data.value.qrUrl
+        ? encode(data.value.qrUrl, { ecc: 'M', border: 0 }).data
+        : null;
     // First pass measures the height; second pass draws at the wanted resolution.
     const measure = document.createElement('canvas').getContext('2d');
     const height = measure
-        ? drawShareCard(measure, data.value, images, null, 2000)
+        ? drawShareCard(measure, data.value, images, qr, 2000)
         : 700;
     target.width = Math.round(SHARE_CARD_WIDTH * scale);
     target.height = Math.ceil(height * scale);
@@ -109,7 +113,7 @@ function paint(target: HTMLCanvasElement, scale: number): void {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.clearRect(0, 0, SHARE_CARD_WIDTH, height);
-    drawShareCard(ctx, data.value, images, null, height);
+    drawShareCard(ctx, data.value, images, qr, height);
 }
 
 async function render(): Promise<void> {
