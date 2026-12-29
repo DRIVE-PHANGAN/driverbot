@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    NEW_OFFICE_MAPS_URL,
     plural,
     sameOriginPath,
     shareCardData,
@@ -85,7 +86,12 @@ test('a passport deposit and missing extras stay tidy', () => {
         { label: 'Депозит', value: 'Паспорт' },
         { label: 'Предоплата', value: '—' },
     ]);
-    assert.equal(data.qrUrl, null);
+    assert.equal(data.qrUrl, NEW_OFFICE_MAPS_URL);
+    assert.equal(data.qrPlace, 'DRIVE PHANGAN - Baan Tai');
+    assert.match(
+        data.qrOld,
+        /^Старый офис: Mobikes and cars rental \(DRIVE PHANGAN\)$/,
+    );
     assert.equal(data.days, '7 дней');
 });
 
@@ -130,7 +136,7 @@ test('contacts: WhatsApp with the booking typed, Telegram handle, office map; un
         [
             ['whatsapp', '+66971819946'],
             ['telegram', '@KohPhanganDrive'],
-            ['maps', 'Ban Tai · Google Maps'],
+            ['maps', 'DRIVE PHANGAN - Baan Tai'],
         ],
     );
     assert.match(
@@ -309,8 +315,6 @@ test('the 1-day price for the same days is the price before discount; delivery s
             value: `Thong Sala Pier · ${shareMoney(300, 'THB')}`,
         },
     );
-    assert.equal(
-        data.qrUrl,
-        'https://maps.google.com/?q=9.7010743,100.0317646',
-    );
+    assert.equal(data.qrUrl, NEW_OFFICE_MAPS_URL);
+    assert.match(data.qrUrl, /0xd3cf6fc296b532bf/);
 });

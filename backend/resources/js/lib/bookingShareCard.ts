@@ -90,6 +90,7 @@ export type ShareCardData = {
     qrCaption: string;
     /** Address under the QR caption. */
     qrPlace: string;
+    qrOld: string;
     contacts: ShareCardContact[];
     footer: string;
     labels: {
@@ -100,6 +101,13 @@ export type ShareCardData = {
         discount: string;
     };
 };
+
+/** The names the two offices have in Google Maps, so a customer can search them. */
+const OFFICE_NAME = 'DRIVE PHANGAN - Baan Tai';
+const OLD_OFFICE_NAME = 'Mobikes and cars rental (DRIVE PHANGAN)';
+/** The new office (60/1 Moo 2, Ban Tai) in Google Maps: the card QR always opens it. */
+export const NEW_OFFICE_MAPS_URL =
+    'https://www.google.com/maps/place/DRIVE+PHANGAN+-+Baan+Tai/@9.7010844,100.0317664,17z/data=!4m6!3m5!1s0x3054fd1b329acb59:0xd3cf6fc296b532bf!8m2!3d9.7010844!4d100.0317664!16s%2Fg%2F11nb703k2c';
 
 const TEXT = {
     en: {
@@ -118,10 +126,11 @@ const TEXT = {
         delivery: 'Delivery',
         note: 'Note',
         received: 'received',
-        qr: 'Scan to open our new office in Google Maps',
-        qrPlace: '60/1 Moo 2, Ban Tai · main road',
+        qr: 'Scan the code or search Google Maps for:',
+        qrPlace: OFFICE_NAME,
+        qrOld: `Old office: ${OLD_OFFICE_NAME}`,
         maps: 'Our office',
-        mapsValue: 'Ban Tai · Google Maps',
+        mapsValue: OFFICE_NAME,
         shareIntro: 'Your booking with Drive Phangan',
         greeting: 'Hi! My booking',
         bike: ['bike', 'bikes', 'bikes'],
@@ -143,10 +152,11 @@ const TEXT = {
         delivery: 'Доставка',
         note: 'Заметка',
         received: 'получено',
-        qr: 'Наведите камеру: откроется наш новый офис в Google Maps',
-        qrPlace: '60/1 Moo 2, Бан Тай · главная дорога',
+        qr: 'Наведите камеру или найдите в Google Maps:',
+        qrPlace: OFFICE_NAME,
+        qrOld: `Старый офис: ${OLD_OFFICE_NAME}`,
         maps: 'Наш офис',
-        mapsValue: 'Бан Тай · Google Maps',
+        mapsValue: OFFICE_NAME,
         shareIntro: 'Ваша бронь в Drive Phangan',
         greeting: 'Здравствуйте! Моя бронь',
         bike: ['байк', 'байка', 'байков'],
@@ -425,10 +435,11 @@ export function shareCardData(
             : null,
         rows,
         segments,
-        // The QR opens the office in Google Maps (the new Ban Tai office).
-        qrUrl: contacts.find((contact) => contact.kind === 'maps')?.url ?? null,
+        // The QR always opens the new Ban Tai office in Google Maps.
+        qrUrl: NEW_OFFICE_MAPS_URL,
         qrCaption: text.qr,
         qrPlace: text.qrPlace,
+        qrOld: text.qrOld,
         contacts,
         footer,
         labels: {
@@ -1104,16 +1115,19 @@ export function drawShareCard(
     // QR that opens the new office in Google Maps.
     if (qr && data.qrUrl) {
         const qrSize = 84;
-        const boxH = qrSize + 20;
-        glass(ctx, PAD, y, INNER, boxH, 18);
-        drawQr(ctx, qr, PAD + 10, y + 10, qrSize);
         const tx = PAD + 10 + qrSize + 14;
         const tw = WIDTH - PAD - 14 - tx;
         ctx.font = `600 13px ${FONT}`;
         const caption = wrap(ctx, data.qrCaption, tw, 3);
-        ctx.font = `600 12px ${FONT}`;
+        ctx.font = `700 13px ${FONT}`;
         const place = wrap(ctx, data.qrPlace, tw, 2);
-        const blockH = caption.length * 17 + 6 + place.length * 16;
+        ctx.font = `500 11.5px ${FONT}`;
+        const old = wrap(ctx, data.qrOld, tw, 3);
+        const blockH =
+            caption.length * 17 + 6 + place.length * 17 + 6 + old.length * 15;
+        const boxH = Math.max(qrSize + 20, blockH + 22);
+        glass(ctx, PAD, y, INNER, boxH, 18);
+        drawQr(ctx, qr, PAD + 10, y + (boxH - qrSize) / 2, qrSize);
         let ty = y + (boxH - blockH) / 2 + 12;
         ctx.font = `600 13px ${FONT}`;
         ctx.fillStyle = TEXT_MAIN;
@@ -1122,11 +1136,18 @@ export function drawShareCard(
             ty += 17;
         });
         ty += 6;
-        ctx.font = `600 12px ${FONT}`;
+        ctx.font = `700 13px ${FONT}`;
         ctx.fillStyle = ORANGE_HI;
         place.forEach((line) => {
             ctx.fillText(line, tx, ty);
-            ty += 16;
+            ty += 17;
+        });
+        ty += 6;
+        ctx.font = `500 11.5px ${FONT}`;
+        ctx.fillStyle = TEXT_DIM;
+        old.forEach((line) => {
+            ctx.fillText(line, tx, ty);
+            ty += 15;
         });
         y += boxH + 12;
     }
