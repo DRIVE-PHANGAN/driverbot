@@ -17,6 +17,8 @@ export type ShareCardBooking = {
         currency: string;
         calculated_total?: string | null;
         rounded_total?: number | null;
+        /** The same days at the 1-day price: the price before any discount. */
+        list_total?: number | null;
     } | null;
     deposit_note?: string | null;
     passport_held_as_deposit?: boolean;
@@ -34,6 +36,8 @@ export type ShareCardBooking = {
         helmets_quantity: number;
         delivery_required: boolean;
         delivery_address: string | null;
+        delivery_start_fee_thb?: number | null;
+        delivery_finish_fee_thb?: number | null;
     };
     /** A rental with a bike swap: each bike with its own dates. */
     swap_chain?: {
@@ -84,6 +88,9 @@ export type ShareCardData = {
     segments: ShareCardSegment[];
     qrUrl: string | null;
     qrCaption: string;
+    /** Address under the QR caption. */
+    qrPlace: string;
+    qrOld: string;
     contacts: ShareCardContact[];
     footer: string;
     labels: {
@@ -94,6 +101,13 @@ export type ShareCardData = {
         discount: string;
     };
 };
+
+/** The names the two offices have in Google Maps, so a customer can search them. */
+const OFFICE_NAME = 'DRIVE PHANGAN - Baan Tai';
+const OLD_OFFICE_NAME = 'Mobikes and cars rental (DRIVE PHANGAN)';
+/** The new office (60/1 Moo 2, Ban Tai) in Google Maps: the card QR always opens it. */
+export const NEW_OFFICE_MAPS_URL =
+    'https://www.google.com/maps/place/DRIVE+PHANGAN+-+Baan+Tai/@9.7010844,100.0317664,17z/data=!4m6!3m5!1s0x3054fd1b329acb59:0xd3cf6fc296b532bf!8m2!3d9.7010844!4d100.0317664!16s%2Fg%2F11nb703k2c';
 
 const TEXT = {
     en: {
@@ -112,9 +126,11 @@ const TEXT = {
         delivery: 'Delivery',
         note: 'Note',
         received: 'received',
-        qr: 'Scan to message us on WhatsApp',
+        qr: 'Scan the code or search Google Maps for:',
+        qrPlace: OFFICE_NAME,
+        qrOld: `Old office: ${OLD_OFFICE_NAME}`,
         maps: 'Our office',
-        mapsValue: 'Ban Tai · Google Maps',
+        mapsValue: OFFICE_NAME,
         shareIntro: 'Your booking with Drive Phangan',
         greeting: 'Hi! My booking',
         bike: ['bike', 'bikes', 'bikes'],
@@ -136,9 +152,11 @@ const TEXT = {
         delivery: 'Доставка',
         note: 'Заметка',
         received: 'получено',
-        qr: 'Наведите камеру, чтобы написать нам в WhatsApp',
+        qr: 'Наведите камеру или найдите в Google Maps:',
+        qrPlace: OFFICE_NAME,
+        qrOld: `Старый офис: ${OLD_OFFICE_NAME}`,
         maps: 'Наш офис',
-        mapsValue: 'Бан Тай · Google Maps',
+        mapsValue: OFFICE_NAME,
         shareIntro: 'Ваша бронь в Drive Phangan',
         greeting: 'Здравствуйте! Моя бронь',
         bike: ['байк', 'байка', 'байков'],
@@ -300,12 +318,21 @@ export function shareCardData(
     const days = Math.max(1, Number(booking.total_days) || 1);
     const currency = booking.price?.currency ?? 'THB';
     const totalValue = booking.price?.final_total ?? null;
-    // The price list total, when the agreed price is lower: shown struck out.
-    const listValue =
+    // The price before any discount: the same days at the 1-day price, or the
+    // price list total when the agreed price was lowered by hand. Struck out.
+    const listCandidates = [
+        booking.price?.list_total,
         booking.price?.rounded_total ??
-        (booking.price?.calculated_total != null
-            ? Math.round(Number(booking.price.calculated_total))
-            : null);
+            (booking.price?.calculated_total != null
+                ? Math.round(Number(booking.price.calculated_total))
+                : null),
+    ].filter(
+        (value): value is number =>
+            typeof value === 'number' && Number.isFinite(value),
+    );
+    const listValue = listCandidates.length
+        ? Math.max(...listCandidates)
+        : null;
     const discounted =
         totalValue !== null &&
         listValue !== null &&
@@ -353,10 +380,20 @@ export function shareCardData(
         });
     }
 
-    if (booking.options?.delivery_required) {
+    const deliveryFee =
+        (Number(booking.options?.delivery_start_fee_thb) || 0) +
+        (Number(booking.options?.delivery_finish_fee_thb) || 0);
+
+    if (booking.options?.delivery_required || deliveryFee > 0) {
         rows.push({
             label: text.delivery,
-            value: booking.options.delivery_address?.trim() || '✓',
+            value:
+                [
+                    booking.options?.delivery_address?.trim() || null,
+                    deliveryFee > 0 ? shareMoney(deliveryFee, 'THB') : null,
+                ]
+                    .filter(Boolean)
+                    .join(' · ') || '✓',
         });
     }
 
@@ -398,8 +435,11 @@ export function shareCardData(
             : null,
         rows,
         segments,
-        qrUrl: whatsappLink(whatsappUrl, booking.public_id, locale),
+        // The QR always opens the new Ban Tai office in Google Maps.
+        qrUrl: NEW_OFFICE_MAPS_URL,
         qrCaption: text.qr,
+        qrPlace: text.qrPlace,
+        qrOld: text.qrOld,
         contacts,
         footer,
         labels: {
@@ -858,9 +898,20 @@ export function drawShareCard(
     // Vehicle and customer.
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = TEXT_MAIN;
-    ctx.font = `800 22px ${FONT}`;
-    ctx.fillText(fitText(ctx, data.vehicle, INNER), PAD, y + 20);
-    y += 28;
+    // Long names wrap onto a second line instead of being cut.
+    let titleSize = 22;
+    ctx.font = `800 ${titleSize}px ${FONT}`;
+
+    if (wrap(ctx, data.vehicle, INNER, 9).length > 1) {
+        titleSize = 20;
+        ctx.font = `800 ${titleSize}px ${FONT}`;
+    }
+
+    const titleLines = wrap(ctx, data.vehicle, INNER, 2);
+    titleLines.forEach((line, index) =>
+        ctx.fillText(line, PAD, y + 20 + index * (titleSize + 5)),
+    );
+    y += 28 + (titleLines.length - 1) * (titleSize + 5);
     ctx.fillStyle = TEXT_SOFT;
     ctx.font = `500 14px ${FONT}`;
     ctx.fillText(fitText(ctx, data.customer, INNER), PAD, y + 14);
@@ -978,11 +1029,16 @@ export function drawShareCard(
 
             ctx.font = `600 16px ${FONT}`;
             ctx.fillStyle = TEXT_SOFT;
-            const oldW = ctx.measureText(data.originalTotal).width;
-            const oldX = WIDTH - PAD - oldW;
-            ctx.fillText(data.originalTotal, oldX, y + 19);
+            const oldW = Math.min(
+                ctx.measureText(data.originalTotal).width,
+                INNER - tagW - 14,
+            );
+            // Anchored at the right edge, so it can never leave the card.
+            ctx.textAlign = 'right';
+            ctx.fillText(data.originalTotal, WIDTH - PAD, y + 19, oldW);
+            ctx.textAlign = 'left';
             ctx.fillStyle = 'rgba(255, 120, 100, 0.9)';
-            ctx.fillRect(oldX - 2, y + 13, oldW + 4, 1.6);
+            ctx.fillRect(WIDTH - PAD - oldW - 2, y + 13, oldW + 4, 1.6);
             y += 30;
         }
 
@@ -1011,42 +1067,18 @@ export function drawShareCard(
             ctx.fillText(label, PAD, y + 26);
         }
 
-        // Safari moves right-aligned text drawn with a gradient, so place it by hand in one colour.
+        // One solid colour (Safari shifts gradient text), anchored at the right
+        // edge so a different measured width on iPhone can't push it off the card.
         ctx.font = `800 ${priceSize}px ${FONT}`;
         ctx.fillStyle = ORANGE_HI;
-        ctx.fillText(data.total, WIDTH - PAD - priceW, y + 28, INNER);
+        ctx.textAlign = 'right';
+        ctx.fillText(data.total, WIDTH - PAD, y + 28, priceW);
         ctx.textAlign = 'left';
         y += 40;
     }
 
-    // QR to WhatsApp.
-    if (qr && data.qrUrl) {
-        y += 6;
-        const qrSize = 92;
-        const boxH = qrSize + 20;
-        glass(ctx, PAD, y, INNER, boxH, 18);
-        drawQr(ctx, qr, PAD + 10, y + 10, qrSize);
-        const tx = PAD + 10 + qrSize + 14;
-        const tw = WIDTH - PAD - 14 - tx;
-        ctx.font = `600 13px ${FONT}`;
-        ctx.fillStyle = TEXT_MAIN;
-        const caption = wrap(ctx, data.qrCaption, tw, 3);
-        const number = /wa\.me\/(\d+)/.exec(data.qrUrl)?.[1];
-        const blockH = caption.length * 17 + (number ? 22 : 0);
-        let ty = y + (boxH - blockH) / 2 + 12;
-        caption.forEach((line) => {
-            ctx.fillText(line, tx, ty);
-            ty += 17;
-        });
-
-        if (number) {
-            ctx.font = `700 13px ${FONT}`;
-            ctx.fillStyle = ORANGE_HI;
-            ctx.fillText(`+${number}`, tx, ty + 5);
-        }
-
-        y += boxH + 12;
-    } else if (data.contacts.length) {
+    // Contacts: WhatsApp, Telegram and the office.
+    if (data.contacts.length) {
         y += 4;
         const rowH = 28;
         const boxH = data.contacts.length * rowH + 12;
@@ -1078,6 +1110,46 @@ export function drawShareCard(
         y += boxH + 10;
     } else {
         y += 4;
+    }
+
+    // QR that opens the new office in Google Maps.
+    if (qr && data.qrUrl) {
+        const qrSize = 84;
+        const tx = PAD + 10 + qrSize + 14;
+        const tw = WIDTH - PAD - 14 - tx;
+        ctx.font = `600 13px ${FONT}`;
+        const caption = wrap(ctx, data.qrCaption, tw, 3);
+        ctx.font = `700 13px ${FONT}`;
+        const place = wrap(ctx, data.qrPlace, tw, 2);
+        ctx.font = `500 11.5px ${FONT}`;
+        const old = wrap(ctx, data.qrOld, tw, 3);
+        const blockH =
+            caption.length * 17 + 6 + place.length * 17 + 6 + old.length * 15;
+        const boxH = Math.max(qrSize + 20, blockH + 22);
+        glass(ctx, PAD, y, INNER, boxH, 18);
+        drawQr(ctx, qr, PAD + 10, y + (boxH - qrSize) / 2, qrSize);
+        let ty = y + (boxH - blockH) / 2 + 12;
+        ctx.font = `600 13px ${FONT}`;
+        ctx.fillStyle = TEXT_MAIN;
+        caption.forEach((line) => {
+            ctx.fillText(line, tx, ty);
+            ty += 17;
+        });
+        ty += 6;
+        ctx.font = `700 13px ${FONT}`;
+        ctx.fillStyle = ORANGE_HI;
+        place.forEach((line) => {
+            ctx.fillText(line, tx, ty);
+            ty += 17;
+        });
+        ty += 6;
+        ctx.font = `500 11.5px ${FONT}`;
+        ctx.fillStyle = TEXT_DIM;
+        old.forEach((line) => {
+            ctx.fillText(line, tx, ty);
+            ty += 15;
+        });
+        y += boxH + 12;
     }
 
     ctx.font = `500 11.5px ${FONT}`;

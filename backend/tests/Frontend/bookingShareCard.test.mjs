@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+    NEW_OFFICE_MAPS_URL,
     plural,
     sameOriginPath,
     shareCardData,
@@ -85,7 +86,12 @@ test('a passport deposit and missing extras stay tidy', () => {
         { label: 'Депозит', value: 'Паспорт' },
         { label: 'Предоплата', value: '—' },
     ]);
-    assert.equal(data.qrUrl, null);
+    assert.equal(data.qrUrl, NEW_OFFICE_MAPS_URL);
+    assert.equal(data.qrPlace, 'DRIVE PHANGAN - Baan Tai');
+    assert.match(
+        data.qrOld,
+        /^Старый офис: Mobikes and cars rental \(DRIVE PHANGAN\)$/,
+    );
     assert.equal(data.days, '7 дней');
 });
 
@@ -130,7 +136,7 @@ test('contacts: WhatsApp with the booking typed, Telegram handle, office map; un
         [
             ['whatsapp', '+66971819946'],
             ['telegram', '@KohPhanganDrive'],
-            ['maps', 'Ban Tai · Google Maps'],
+            ['maps', 'DRIVE PHANGAN - Baan Tai'],
         ],
     );
     assert.match(
@@ -274,4 +280,41 @@ test('no discount line when the price is the list price', () => {
 
     assert.equal(data.originalTotal, null);
     assert.equal(data.discount, null);
+});
+
+test('the 1-day price for the same days is the price before discount; delivery shows its fee', () => {
+    const data = shareCardData(
+        {
+            ...booking,
+            price: {
+                final_total: 5700,
+                currency: 'THB',
+                calculated_total: '5700',
+                rounded_total: 5700,
+                list_total: 6400,
+            },
+            options: {
+                helmets_quantity: 0,
+                delivery_required: true,
+                delivery_address: 'Thong Sala Pier',
+                delivery_start_fee_thb: 300,
+                delivery_finish_fee_thb: null,
+            },
+        },
+        'en',
+        null,
+        { maps: 'https://maps.google.com/?q=9.7010743,100.0317646' },
+    );
+
+    assert.equal(data.originalTotal, shareMoney(6400, 'THB'));
+    assert.equal(data.discount, '−11%');
+    assert.deepEqual(
+        data.rows.find((row) => row.label === 'Delivery'),
+        {
+            label: 'Delivery',
+            value: `Thong Sala Pier · ${shareMoney(300, 'THB')}`,
+        },
+    );
+    assert.equal(data.qrUrl, NEW_OFFICE_MAPS_URL);
+    assert.match(data.qrUrl, /0xd3cf6fc296b532bf/);
 });
