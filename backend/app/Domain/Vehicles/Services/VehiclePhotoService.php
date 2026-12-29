@@ -12,7 +12,10 @@ use RuntimeException;
 
 class VehiclePhotoService
 {
-    public function __construct(private readonly TelegramPhotoOptimizer $telegram) {}
+    public function __construct(
+        private readonly TelegramPhotoOptimizer $telegram,
+        private readonly VehiclePhotoVariants $variants,
+    ) {}
 
     public function store(Vehicle $vehicle, UploadedFile $file, ?string $altText = null): VehiclePhoto
     {
@@ -36,6 +39,9 @@ class VehiclePhotoService
                 throw new RuntimeException('Vehicle thumbnail could not be stored.');
             }
 
+            // Sharp website copies (never throws: the page falls back to the original).
+            $this->variants->ensure($disk, $path);
+
             return DB::transaction(function () use ($vehicle, $disk, $path, $altText): VehiclePhoto {
                 $lockedVehicle = Vehicle::query()->whereKey($vehicle->getKey())->lockForUpdate()->firstOrFail();
                 $hasPhotos = $lockedVehicle->photos()->exists();
@@ -50,7 +56,7 @@ class VehiclePhotoService
                 ]);
             });
         } catch (\Throwable $exception) {
-            Storage::disk($disk)->delete([$path, $thumbnailPath, $this->telegram->path($path)]);
+            Storage::disk($disk)->delete([$path, $thumbnailPath, $this->telegram->path($path), ...$this->variants->paths($path)]);
 
             throw $exception;
         }
@@ -98,7 +104,7 @@ class VehiclePhotoService
         });
 
         $thumbnailPath = $this->thumbnailPath($path);
-        DB::afterCommit(fn () => Storage::disk($disk)->delete([$path, $thumbnailPath, $this->telegram->path($path)]));
+        DB::afterCommit(fn () => Storage::disk($disk)->delete([$path, $thumbnailPath, $this->telegram->path($path), ...$this->variants->paths($path)]));
     }
 
     public function url(VehiclePhoto $photo): string
@@ -130,7 +136,7 @@ class VehiclePhotoService
     public function discardFiles(VehiclePhoto $photo): void
     {
         $path = (string) $photo->file_path;
-        Storage::disk((string) $photo->disk)->delete([$path, $this->thumbnailPath($path), $this->telegram->path($path)]);
+        Storage::disk((string) $photo->disk)->delete([$path, $this->thumbnailPath($path), $this->telegram->path($path), ...$this->variants->paths($path)]);
     }
 
     private function thumbnail(UploadedFile $file): string

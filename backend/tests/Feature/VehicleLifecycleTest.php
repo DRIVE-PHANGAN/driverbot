@@ -106,7 +106,8 @@ class VehicleLifecycleTest extends TestCase
         Storage::fake('public');
         $vehicle = Vehicle::factory()->create();
         app(VehiclePhotoService::class)->store($vehicle, UploadedFile::fake()->image('bike.jpg', 900, 600));
-        $this->assertCount(3, Storage::disk('public')->allFiles());
+        // Original, thumbnail, Telegram copy and the two website copies.
+        $this->assertCount(5, Storage::disk('public')->allFiles());
         $this->actingAs(User::factory()->create())->post(route('vehicles.archive', $vehicle), ['confirmed' => true]);
         $this->delete(route('vehicles.destroy', $vehicle), ['confirmation_name' => $vehicle->name])->assertSessionHasNoErrors();
         $this->assertDatabaseMissing('vehicles', ['id' => $vehicle->id]);

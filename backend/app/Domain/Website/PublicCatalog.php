@@ -8,6 +8,7 @@ use App\Domain\Pricing\Data\PriceQuote;
 use App\Domain\Pricing\Exceptions\PricingException;
 use App\Domain\Pricing\Services\PricingService;
 use App\Domain\Pricing\ValueObjects\RentalPeriod;
+use App\Domain\Vehicles\Services\VehiclePhotoVariants;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -78,13 +79,24 @@ class PublicCatalog
         }
         $sameOriginGallery = $this->servesGalleryFromPublicHost();
         $vehiclePhotoPath = '~^vehicles/'.(int) $vehicle->id.'/[A-Za-z0-9_-]+\.(?i:jpe?g|png|webp)$~D';
+        $variantPath = '~^vehicles/'.(int) $vehicle->id.'/web/[A-Za-z0-9_-]+\.webp$~D';
+        $publicUrl = fn (string $path): string => $sameOriginGallery && preg_match($variantPath, $path) === 1
+            ? '/storage/'.$path : Storage::disk('public')->url($path);
+        $variants = app(VehiclePhotoVariants::class);
         $photos = $vehicle->photos
             ->filter(fn ($photo) => $photo->disk === 'public' && $this->isPublicPhotoPath($photo->file_path))
-            ->map(fn ($photo) => [
-                'url' => $sameOriginGallery && preg_match($vehiclePhotoPath, $photo->file_path)
-                    ? '/storage/'.$photo->file_path : Storage::disk('public')->url($photo->file_path),
-                'alt' => $photo->alt_text ?: $vehicle->name,
-            ])->values()->all();
+            ->map(function ($photo) use ($sameOriginGallery, $vehiclePhotoPath, $publicUrl, $variants, $vehicle): array {
+                // Smaller copies made on the server (sharp, light); missing ones fall back to the original.
+                $ready = $variants->existing('public', (string) $photo->file_path);
+
+                return [
+                    'url' => $sameOriginGallery && preg_match($vehiclePhotoPath, $photo->file_path)
+                        ? '/storage/'.$photo->file_path : Storage::disk('public')->url($photo->file_path),
+                    'large' => isset($ready['large']) ? $publicUrl($ready['large']) : null,
+                    'small' => isset($ready['small']) ? $publicUrl($ready['small']) : null,
+                    'alt' => $photo->alt_text ?: $vehicle->name,
+                ];
+            })->values()->all();
         if ($photos === [] && config('website.demo') && app()->environment(['local', 'testing'])
             && str_starts_with($vehicle->external_code, 'WEBSITE-DEMO-')
             && $vehicle->pricingPreset?->name === 'HR-V 2023' && is_file(public_path('website/images/demo-honda-hrv.webp'))) {
