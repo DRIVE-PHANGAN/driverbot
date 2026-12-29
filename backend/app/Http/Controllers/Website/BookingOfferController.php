@@ -6,9 +6,11 @@ use App\Domain\Bookings\Enums\BookingStatus;
 use App\Domain\Bookings\Exceptions\BookingException;
 use App\Domain\Bookings\Services\BookingOfferLinkService;
 use App\Domain\Customers\Services\ManualCustomerService;
+use App\Domain\Vehicles\Services\VehiclePhotoService;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingOfferLink;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -28,7 +30,49 @@ class BookingOfferController extends Controller
         return app(WebsiteController::class)->customerPage($request, 'offer', [
             'offer' => $offer,
             'confirmUrl' => route('website.offer.confirm', ['locale' => $locale, 'token' => $token]),
+            'offer_preview' => $this->preview($link, $offer, $locale),
         ]);
+    }
+
+    /**
+     * What a messenger shows under the link: vehicle photo, booking number, dates and price.
+     * No customer name: the link preview can be seen by anyone the link is forwarded to.
+     *
+     * @param  array<string, mixed>  $offer
+     * @return array{title: string, description: string, image: ?string}
+     */
+    private function preview(BookingOfferLink $link, array $offer, string $locale): array
+    {
+        $booking = app(BookingOfferLinkService::class)->bookingsFor($link)->first() ?? $link->booking;
+        $names = array_values(array_unique(array_map(fn (array $vehicle): string => $vehicle['name'], $offer['vehicles'])));
+        $vehicle = $names === [] ? (string) $offer['vehicle_name'] : implode(' + ', $names);
+        $reference = strtoupper(substr(str_replace('-', '', (string) $offer['reference']), 0, 8));
+        $date = fn (string $value, string $format): string => CarbonImmutable::parse($value)->format($format);
+        $period = $date((string) $offer['starts_on'], 'd.m').'–'.$date((string) $offer['ends_on'], 'd.m.Y');
+        $parts = [$period];
+        $price = $offer['price'] ?? null;
+        if (is_array($price)) {
+            $days = (int) ($price['total_days'] ?? 0);
+            $money = fn (float|int $amount): string => number_format($amount, 0, '.', ' ').' '.($price['currency'] === 'THB' ? '฿' : $price['currency']);
+            if ($days > 0) {
+                $parts[] = __('website.days', ['count' => $days], $locale);
+                $parts[] = __('website.offer_preview_price', ['total' => $money((int) $price['final_total']), 'per_day' => $money(round((int) $price['final_total'] / $days))], $locale);
+            } else {
+                $parts[] = $money((int) $price['final_total']);
+            }
+        }
+        $photo = $booking->vehicle->photos->sortBy(fn ($photo): array => [! $photo->is_primary, (int) $photo->sort_order, (int) $photo->id])->first();
+        $image = null;
+        if ($photo !== null) {
+            $service = app(VehiclePhotoService::class);
+            $image = $service->telegramUrl($photo) ?? $service->url($photo);
+        }
+
+        return [
+            'title' => __('website.offer_preview_title', ['reference' => $reference, 'vehicle' => $vehicle], $locale),
+            'description' => implode(' · ', $parts),
+            'image' => $image,
+        ];
     }
 
     public function confirm(Request $request, string $locale, string $token, BookingOfferLinkService $links): RedirectResponse

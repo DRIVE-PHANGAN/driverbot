@@ -75,6 +75,11 @@ const form = useForm({
     historical_reason: '',
     historical_confirmed: false,
     client_comment: '',
+    helmets_quantity: 0,
+    delivery_required: false,
+    delivery_address: '',
+    delivery_start_fee_thb: '',
+    delivery_finish_fee_thb: '',
     admin_note: '',
     deposit_note: '',
     manual_total: '',
@@ -283,7 +288,22 @@ function submit(): void {
     form.historical_reason = form.historical_reason.trim();
     form.rental_policy_override_reason =
         form.rental_policy_override_reason.trim();
-    form.transform((data) => {
+    form.transform((input) => {
+        const fee = (value: string) =>
+            String(value).trim() === '' ? null : Number(value);
+        const data = {
+            ...input,
+            delivery_address: input.delivery_required
+                ? input.delivery_address.trim()
+                : '',
+            delivery_start_fee_thb: input.delivery_required
+                ? fee(input.delivery_start_fee_thb)
+                : null,
+            delivery_finish_fee_thb: input.delivery_required
+                ? fee(input.delivery_finish_fee_thb)
+                : null,
+        };
+
         if (canManage.value) {
             return data;
         }
@@ -677,6 +697,105 @@ function domainError(key: string): string | undefined {
                                 :starts-on="form.starts_on"
                                 :pickup-time="form.pickup_time"
                                 :errors="form.errors"
+                            />
+                        </div>
+                    </div>
+                </section>
+
+                <section
+                    class="px-4 py-6 sm:px-6 lg:px-8"
+                    aria-labelledby="delivery-heading"
+                    data-create-delivery
+                >
+                    <h2 id="delivery-heading" class="mb-5 font-semibold">
+                        {{ t('Delivery and helmets') }}
+                    </h2>
+                    <div class="grid max-w-3xl gap-4 sm:grid-cols-2">
+                        <label
+                            class="flex items-center gap-2 text-sm sm:col-span-2"
+                        >
+                            <input
+                                v-model="form.delivery_required"
+                                type="checkbox"
+                                class="size-4"
+                                data-create-delivery-required
+                            />
+                            {{ t('Deliver the bike to the customer') }}
+                        </label>
+                        <template v-if="form.delivery_required">
+                            <div class="sm:col-span-2">
+                                <Label for="delivery_address">{{
+                                    t('Delivery address')
+                                }}</Label>
+                                <Input
+                                    id="delivery_address"
+                                    v-model="form.delivery_address"
+                                    class="mt-2"
+                                    maxlength="2000"
+                                />
+                                <InputError
+                                    :message="form.errors.delivery_address"
+                                />
+                            </div>
+                            <div>
+                                <Label for="delivery_start_fee_thb"
+                                    >{{ t('Delivery to customer') }}, THB</Label
+                                >
+                                <Input
+                                    id="delivery_start_fee_thb"
+                                    v-model="form.delivery_start_fee_thb"
+                                    class="mt-2 tabular-nums"
+                                    type="number"
+                                    inputmode="numeric"
+                                    min="0"
+                                    max="1000000"
+                                    step="1"
+                                    placeholder="0"
+                                />
+                                <InputError
+                                    :message="
+                                        form.errors.delivery_start_fee_thb
+                                    "
+                                />
+                            </div>
+                            <div>
+                                <Label for="delivery_finish_fee_thb"
+                                    >{{ t('Pickup from customer') }}, THB</Label
+                                >
+                                <Input
+                                    id="delivery_finish_fee_thb"
+                                    v-model="form.delivery_finish_fee_thb"
+                                    class="mt-2 tabular-nums"
+                                    type="number"
+                                    inputmode="numeric"
+                                    min="0"
+                                    max="1000000"
+                                    step="1"
+                                    placeholder="0"
+                                />
+                                <InputError
+                                    :message="
+                                        form.errors.delivery_finish_fee_thb
+                                    "
+                                />
+                            </div>
+                        </template>
+                        <div>
+                            <Label for="helmets_quantity">{{
+                                t('Helmets')
+                            }}</Label>
+                            <Input
+                                id="helmets_quantity"
+                                v-model.number="form.helmets_quantity"
+                                class="mt-2 tabular-nums"
+                                type="number"
+                                inputmode="numeric"
+                                min="0"
+                                max="10"
+                                step="1"
+                            />
+                            <InputError
+                                :message="form.errors.helmets_quantity"
                             />
                         </div>
                     </div>
