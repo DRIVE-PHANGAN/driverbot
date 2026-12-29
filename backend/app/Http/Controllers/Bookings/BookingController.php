@@ -184,6 +184,9 @@ class BookingController extends Controller
                         pickupTime: $this->nullable($data['pickup_time'] ?? null),
                         returnTime: $this->nullable($data['return_time'] ?? null),
                         clientComment: $this->nullable($data['client_comment'] ?? null),
+                        helmetsQuantity: (int) ($data['helmets_quantity'] ?? 0),
+                        deliveryRequired: (bool) ($data['delivery_required'] ?? false),
+                        deliveryAddress: $this->nullable($data['delivery_address'] ?? null),
                         adminNote: $this->nullable($data['admin_note'] ?? null),
                         depositNote: $this->nullable($data['deposit_note'] ?? null),
                         rentalPolicyOverride: (bool) ($data['rental_policy_override'] ?? false),
@@ -197,6 +200,17 @@ class BookingController extends Controller
                     BookingActor::admin($admin->id),
                     $this->requestId($request),
                 );
+                // Delivery prices can be typed in right away, like in the booking itself.
+                $fees = [];
+                foreach (['delivery_start_fee_thb', 'delivery_finish_fee_thb'] as $field) {
+                    $fee = (int) ($data[$field] ?? 0);
+                    if ($fee > 0) {
+                        $fees[$field] = $fee;
+                    }
+                }
+                if ($fees !== []) {
+                    $booking->forceFill($fees)->save();
+                }
 
                 return $booking;
             });

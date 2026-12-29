@@ -161,6 +161,37 @@ class AdminBookingManagementTest extends TestCase
                 ->has('booking.status_history', 1));
     }
 
+    public function test_delivery_its_prices_and_helmets_are_saved_when_the_booking_is_created(): void
+    {
+        $this->actingAs($this->admin)->post(route('bookings.store'), [
+            ...$this->manualBookingPayload(),
+            'customer_name' => 'Delivery Customer',
+            'helmets_quantity' => 2,
+            'delivery_required' => true,
+            'delivery_address' => 'Thong Sala Pier',
+            'delivery_start_fee_thb' => 300,
+            'delivery_finish_fee_thb' => 200,
+        ])->assertSessionHasNoErrors();
+
+        $booking = Booking::query()->sole();
+        $this->assertTrue((bool) $booking->delivery_required);
+        $this->assertSame('Thong Sala Pier', $booking->delivery_address);
+        $this->assertSame(300, $booking->delivery_start_fee_thb);
+        $this->assertSame(200, $booking->delivery_finish_fee_thb);
+        $this->assertSame(2, (int) $booking->helmets_quantity);
+    }
+
+    public function test_delivery_without_an_address_is_refused_on_create(): void
+    {
+        $this->actingAs($this->admin)->post(route('bookings.store'), [
+            ...$this->manualBookingPayload(),
+            'customer_name' => 'No Address',
+            'delivery_required' => true,
+            'delivery_address' => '',
+        ])->assertSessionHasErrors('delivery_address');
+        $this->assertSame(0, Booking::query()->count());
+    }
+
     public function test_admin_can_create_a_manual_booking_with_customer_contacts_and_final_price(): void
     {
         $response = $this->actingAs($this->admin)->post(route('bookings.store'), [
