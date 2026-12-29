@@ -70,7 +70,7 @@ class TelegramNotificationRenderer
         }
 
         $reason = $this->cancellationReason($booking, $payload);
-        $replacements = $this->replacements($booking, $payload, $reason);
+        $replacements = $this->replacements($booking, $payload, $reason, $locale);
         $replacements['delivery'] = $this->escape((string) Lang::get('notifications.delivery.'.($booking->delivery_required ? 'requested' : 'none'), [], $locale));
         if (! $canViewAmounts) {
             $replacements['price'] = '-';
@@ -199,7 +199,7 @@ class TelegramNotificationRenderer
     /** @param array<string, mixed> $payload
      * @return array<string, string>
      */
-    private function replacements(Booking $booking, array $payload, ?string $reason): array
+    private function replacements(Booking $booking, array $payload, ?string $reason, string $locale = 'en'): array
     {
         $snapshot = $booking->latestPriceSnapshot;
         $finalTotal = is_numeric($payload['final_total'] ?? null)
@@ -208,6 +208,9 @@ class TelegramNotificationRenderer
         $currency = trim((string) ($payload['currency'] ?? ($snapshot instanceof BookingPriceSnapshot ? $snapshot->currency : 'THB')));
         $oldDates = is_array($payload['old_dates'] ?? null) ? $payload['old_dates'] : [];
         $newDates = is_array($payload['new_dates'] ?? null) ? $payload['new_dates'] : [];
+        $days = is_numeric($payload['total_days'] ?? null) && (int) $payload['total_days'] > 0
+            ? (int) $payload['total_days']
+            : ($snapshot instanceof BookingPriceSnapshot && (int) $snapshot->total_days > 0 ? (int) $snapshot->total_days : null);
 
         return array_map($this->escape(...), [
             'booking' => '#'.$this->shortBookingId((string) $booking->public_id),
@@ -216,16 +219,30 @@ class TelegramNotificationRenderer
             'telegram' => $this->preview(app(BookingContactPresenter::class)->value($booking, ContactType::TelegramUsername) ?? '-', 120),
             'vehicle' => $this->preview(is_string($payload['vehicles'] ?? null) && $payload['vehicles'] !== '' ? $payload['vehicles'] : (string) $booking->vehicle->name, 400),
             'period' => $this->period($booking),
-            'days' => $snapshot instanceof BookingPriceSnapshot ? (string) $snapshot->total_days : '-',
+            'days' => $days === null ? '-' : (string) $days,
             'old_period' => $this->periodValues($oldDates),
             'new_period' => $this->periodValues($newDates),
-            'price' => $finalTotal === null ? '-' : number_format($finalTotal, 0, '.', ' ').' '.($currency !== '' ? $currency : 'THB'),
+            'price' => $this->priceWithDaily($finalTotal, $days, $currency !== '' ? $currency : 'THB', $locale),
             'comment' => $this->preview((string) ($booking->client_comment ?: '-'), 500),
             'delivery' => $booking->delivery_required ? 'yes' : 'no',
             'address' => $this->preview((string) ($booking->delivery_address ?: '-'), 300),
             'helmets' => (string) $booking->helmets_quantity,
             'reason' => $reason ?? '',
         ]);
+    }
+
+    /** Total plus the average per rental day, e.g. "1 500 THB (300 THB per day)". */
+    private function priceWithDaily(?int $total, ?int $days, string $currency, string $locale): string
+    {
+        if ($total === null) {
+            return '-';
+        }
+        $money = fn (int|float $amount): string => number_format((float) $amount, 0, '.', ' ').' '.$currency;
+        if ($days === null || $days < 1) {
+            return $money($total);
+        }
+
+        return (string) Lang::get('notifications.price_per_day', ['total' => $money($total), 'per_day' => $money(round($total / $days))], $locale);
     }
 
     private function adminContacts(Booking $booking, string $locale): string

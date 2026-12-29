@@ -4,6 +4,9 @@ import { ArrowRightLeft, Banknote } from '@lucide/vue';
 import BookingStatusBadge from '@/components/bookings/BookingStatusBadge.vue';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate, formatMoney, shortBookingId } from '@/lib/bookings';
+import { rentalDaysBetween } from '@/lib/rentalAverage';
+import BookingDailySplit from '@/components/bookings/BookingDailySplit.vue';
+
 import type { BookingSwapChain } from '@/types';
 
 defineProps<{ chain: BookingSwapChain; canEditPrice?: boolean }>();
@@ -61,10 +64,17 @@ const { t } = useLocale();
                 <span class="w-28 text-right tabular-nums">
                     <template
                         v-if="piece.final_total !== null && piece.currency"
-                        >{{
-                            formatMoney(piece.final_total, piece.currency)
-                        }}</template
-                    >
+                        >{{ formatMoney(piece.final_total, piece.currency)
+                        }}<BookingDailySplit
+                            :total="piece.final_total"
+                            :days="
+                                rentalDaysBetween(
+                                    piece.starts_on,
+                                    piece.ends_on,
+                                )
+                            "
+                            :currency="piece.currency"
+                    /></template>
                 </span>
                 <button
                     v-if="canEditPrice && !piece.removed"
@@ -97,9 +107,13 @@ const { t } = useLocale();
             <span class="text-muted-foreground">{{
                 t('Total for the whole rental')
             }}</span>
-            <strong class="tabular-nums">{{
-                formatMoney(chain.total.final_total, chain.total.currency)
-            }}</strong>
+            <strong class="tabular-nums"
+                >{{ formatMoney(chain.total.final_total, chain.total.currency)
+                }}<BookingDailySplit
+                    :total="chain.total.final_total"
+                    :days="rentalDaysBetween(chain.starts_on, chain.ends_on)"
+                    :currency="chain.total.currency"
+            /></strong>
         </p>
     </section>
 </template>

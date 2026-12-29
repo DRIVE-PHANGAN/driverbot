@@ -44,7 +44,11 @@ async function sendConfirmationReceipt(ctx, lang, rentals = []) {
 
   const summaries = rentals.map((rental) => {
     const daily = rentalDailyAverageLine(rental, lang);
-    return daily ? `${rentalVehicleName(rental)}\n${daily}` : "";
+    const total = rental?.price?.final_total ?? rental?.total_price;
+    const totalLine = total === null || total === undefined || String(total).trim() === ""
+      ? ""
+      : t(lang, "rent_details_price", {price: total});
+    return daily || totalLine ? [rentalVehicleName(rental), totalLine, daily].filter(Boolean).join("\n") : "";
   }).filter(Boolean);
   const delivery = rentals.some((rental) => rental.delivery_required)
     ? [t(lang, "booking_delivery_not_included")]
