@@ -235,3 +235,43 @@ test('deposit and prepayment rows are always there, so cards keep one size', () 
         { label: 'Prepaid', value: '—' },
     ]);
 });
+
+test('a lower agreed price shows the list price struck out and the discount', () => {
+    const data = shareCardData(
+        {
+            ...booking,
+            price: {
+                final_total: 2400,
+                currency: 'THB',
+                calculated_total: '2899.5',
+                rounded_total: 2900,
+            },
+        },
+        'en',
+        null,
+    );
+
+    assert.equal(data.total, shareMoney(2400, 'THB'));
+    assert.equal(data.originalTotal, shareMoney(2900, 'THB'));
+    assert.equal(data.discount, '−17%');
+    assert.match(shareText(data), /was .*2.?900.*−17%/);
+});
+
+test('no discount line when the price is the list price', () => {
+    const data = shareCardData(
+        {
+            ...booking,
+            price: {
+                final_total: 2400,
+                currency: 'THB',
+                calculated_total: '2400.4',
+                rounded_total: 2400,
+            },
+        },
+        'ru',
+        null,
+    );
+
+    assert.equal(data.originalTotal, null);
+    assert.equal(data.discount, null);
+});

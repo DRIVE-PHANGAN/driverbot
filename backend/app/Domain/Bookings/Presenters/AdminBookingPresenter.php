@@ -130,7 +130,7 @@ class AdminBookingPresenter
         if ($chain['total'] !== null && is_array($item['price'] ?? null)) {
             // The swap only re-split the agreed total between the bikes: show it as one price.
             $item['price'] = [...$item['price'], 'final_total' => $chain['total']['final_total'],
-                'calculated_total' => (string) $chain['total']['final_total'], 'currency' => $chain['total']['currency'],
+                'calculated_total' => (string) $chain['total']['final_total'], 'rounded_total' => null, 'currency' => $chain['total']['currency'],
                 'pricing_source' => 'automatic', 'total_days' => $chain['total_days'], 'extension' => null];
         }
 
@@ -472,6 +472,7 @@ class AdminBookingPresenter
         return [
             'final_total' => (int) $snapshot->final_total,
             'calculated_total' => (string) $snapshot->calculated_total,
+            'rounded_total' => (int) $snapshot->rounded_total,
             'currency' => (string) $snapshot->currency,
             'pricing_source' => $snapshot->pricingSource()->value,
             'total_days' => (int) $snapshot->total_days,

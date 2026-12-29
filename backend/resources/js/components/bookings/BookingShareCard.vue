@@ -157,6 +157,28 @@ async function download(): Promise<void> {
         return;
     }
 
+    // Phones: a download opens the picture as a file (iPhone: "Open in…"). The
+    // share sheet with only the picture offers "Save Image", straight to Photos.
+    if (canShareFiles.value) {
+        try {
+            await navigator.share({
+                files: [
+                    new File([blob], fileName.value, { type: 'image/png' }),
+                ],
+            });
+
+            return;
+        } catch (error) {
+            if ((error as DOMException)?.name === 'AbortError') {
+                return;
+            }
+        }
+    }
+
+    saveFile(blob);
+}
+
+function saveFile(blob: Blob): void {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -189,7 +211,7 @@ async function share(): Promise<void> {
         });
     } catch (error) {
         if ((error as DOMException)?.name !== 'AbortError') {
-            await download();
+            saveFile(blob);
         }
     }
 }
@@ -354,7 +376,7 @@ watch(data, () => void render(), { deep: true });
                 @click="download"
             >
                 <Download class="size-4" />
-                {{ t('Save picture') }}
+                {{ canShareFiles ? t('Save to Photos') : t('Save picture') }}
             </Button>
             <Button
                 type="button"
@@ -420,6 +442,9 @@ watch(data, () => void render(), { deep: true });
                     :alt="data.vehicle"
                     class="max-h-[85vh] w-auto max-w-full rounded-[22px] shadow-2xl"
                 />
+                <p v-if="canShareFiles" class="text-xs text-white/70">
+                    {{ t('Or press and hold the picture to save it') }}
+                </p>
                 <div class="flex flex-wrap justify-center gap-2">
                     <Button
                         v-if="canCopyPicture"
@@ -441,7 +466,11 @@ watch(data, () => void render(), { deep: true });
                         :disabled="busy"
                         @click="download"
                     >
-                        <Download class="size-4" />{{ t('Save picture') }}
+                        <Download class="size-4" />{{
+                            canShareFiles
+                                ? t('Save to Photos')
+                                : t('Save picture')
+                        }}
                     </Button>
                     <Button
                         type="button"
