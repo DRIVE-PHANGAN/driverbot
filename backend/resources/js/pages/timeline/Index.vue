@@ -8,6 +8,8 @@ import {
     ChevronDown,
     Expand,
     FilterX,
+    Image as ImageIcon,
+    ImageOff,
     Minus,
     Minimize,
     Palette,
@@ -130,6 +132,10 @@ const viewportWidth = ref(1024);
 const longestNameWidth = ref(0);
 const longestStackedNameWidth = ref(0);
 const narrowVehicleColumn = ref(false);
+// Bike icon that pops up on row hover. Can be switched off (kept per device);
+// off by default on touch screens, where a tap would show it over the days.
+const rowIconsKey = 'timeline.rowIcons';
+const rowIcons = ref(true);
 const zoom = ref(1);
 const timelineHeaderRangeDays = timelineQuickRangeDays.filter(
     (days) => days !== 45,
@@ -892,6 +898,12 @@ function restoreTimelinePosition(): void {
 }
 
 onMounted(() => {
+    const savedRowIcons = localStorage.getItem(rowIconsKey);
+    rowIcons.value =
+        savedRowIcons === null
+            ? !window.matchMedia('(pointer: coarse)').matches
+            : savedRowIcons === '1';
+
     document.addEventListener('keydown', onTimelineKeydown);
     restoreTimelinePosition();
 
@@ -1178,6 +1190,11 @@ function previewTimelineDate(row: TimelineVehicle, index: number): void {
     if (selection?.vehicleId === row.id && index >= selection.startIndex) {
         hoveredCell.value = { vehicleId: row.id, index };
     }
+}
+
+function toggleRowIcons(): void {
+    rowIcons.value = !rowIcons.value;
+    localStorage.setItem(rowIconsKey, rowIcons.value ? '1' : '0');
 }
 
 function clearHoveredCell(vehicleId: number): void {
@@ -2493,6 +2510,52 @@ function formatRange(startsOn: string, endsOn: string): string {
                                 size="icon"
                                 :class="
                                     narrowVehicleColumn
+                                        ? 'timeline-compact-icons'
+                                        : ''
+                                "
+                                :style="{
+                                    width: `${(narrowVehicleColumn ? 24 : 28) * zoom}px`,
+                                    height: `${(narrowVehicleColumn ? 24 : 28) * zoom}px`,
+                                }"
+                                :aria-pressed="rowIcons"
+                                :aria-label="
+                                    t(
+                                        rowIcons
+                                            ? 'Hide bike icons'
+                                            : 'Show bike icons',
+                                    )
+                                "
+                                :title="
+                                    t(
+                                        rowIcons
+                                            ? 'Hide bike icons'
+                                            : 'Show bike icons',
+                                    )
+                                "
+                                data-timeline-icons-toggle
+                                @click="toggleRowIcons"
+                            >
+                                <ImageIcon
+                                    v-if="rowIcons"
+                                    :style="{
+                                        width: `${14 * zoom}px`,
+                                        height: `${14 * zoom}px`,
+                                    }"
+                                />
+                                <ImageOff
+                                    v-else
+                                    :style="{
+                                        width: `${14 * zoom}px`,
+                                        height: `${14 * zoom}px`,
+                                    }"
+                                />
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                :class="
+                                    narrowVehicleColumn
                                         ? 'timeline-compact-toggle'
                                         : ''
                                 "
@@ -2697,7 +2760,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                         >
                             <!-- Bike icon: hidden, rises from transparency beside the name while the row is hovered. -->
                             <span
-                                v-if="row.icon_url"
+                                v-if="row.icon_url && rowIcons"
                                 class="timeline-row-icon"
                                 aria-hidden="true"
                                 ><img :src="row.icon_url" loading="lazy" alt=""
@@ -3202,8 +3265,11 @@ main:has(> .timeline-page) {
 }
 .timeline-compact-tool-grid {
     display: grid !important;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: 'zoom toggle details';
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas: 'zoom icons toggle details';
+}
+.timeline-compact-icons {
+    grid-area: icons;
 }
 .timeline-compact-zoom {
     grid-area: zoom;
