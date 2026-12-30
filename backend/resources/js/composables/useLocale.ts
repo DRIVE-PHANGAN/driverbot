@@ -840,6 +840,11 @@ const russianMessages: Record<string, string> = {
     Taken: 'Занято',
     Request: 'Заявка',
     ':count days × :amount per day': ':count дн. × :amount в сутки',
+    'Hand over after that return: :moment':
+        'Выдать после того возврата: :moment',
+    'Take it back before that rental: :moment':
+        'Вернуть до той аренды: :moment',
+    'Change that booking': 'Изменить ту бронь',
     'Price preview failed.': 'Не удалось рассчитать цену.',
     'Price preview is unavailable.': 'Расчёт цены временно недоступен.',
     'Calculation rules': 'Правила расчёта',

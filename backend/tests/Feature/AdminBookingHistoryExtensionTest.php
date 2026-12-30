@@ -150,6 +150,35 @@ class AdminBookingHistoryExtensionTest extends TestCase
         $this->assertSame(BookingStatus::Completed, $next->bookingStatus());
     }
 
+    public function test_early_return_without_times_frees_the_bike_for_a_past_entry_and_conflicts_name_the_booking(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-02 10:00', 'Asia/Bangkok'));
+        $first = $this->create(['startsOn' => '2026-11-01', 'endsOn' => '2026-11-10', 'pickupTime' => null, 'returnTime' => null,
+            'entryMode' => 'historical', 'initialStatus' => BookingStatus::Active, 'historicalConfirmed' => true, 'historicalReason' => 'Issued']);
+        $this->travelTo(CarbonImmutable::parse('2026-11-03 11:00', 'Asia/Bangkok'));
+        app(BookingService::class)->complete($first, BookingActor::admin($this->admin->id));
+        $this->travelTo(CarbonImmutable::parse('2026-11-06 12:00', 'Asia/Bangkok'));
+
+        $history = fn (string $startsOn, string $endsOn): Booking => $this->create(['startsOn' => $startsOn, 'endsOn' => $endsOn,
+            'pickupTime' => null, 'returnTime' => null, 'entryMode' => 'historical', 'initialStatus' => BookingStatus::Completed,
+            'historicalConfirmed' => true, 'historicalReason' => 'Next rental after the early return']);
+        $this->assertSame(BookingStatus::Completed, $history('2026-11-04', '2026-11-05')->bookingStatus());
+
+        $quote = $this->actingAs($this->admin)->getJson('/bookings/quote?'.http_build_query(['vehicle_id' => $this->vehicle->id,
+            'starts_on' => '2026-11-03', 'ends_on' => '2026-11-04']))->assertOk();
+        $this->assertFalse($quote->json('available'));
+        $this->assertSame($first->public_id, $quote->json('conflicts.0.booking_public_id'));
+
+        try {
+            $history('2026-11-03', '2026-11-03');
+            $this->fail('The same-day entry without a time must name the booking in the way.');
+        } catch (BookingException $exception) {
+            $this->assertSame('historical_booking_conflict', $exception->errorCode);
+            $this->assertStringContainsString('#'.$first->public_id, $exception->getMessage());
+            $this->assertStringContainsString('2026-11-03 11:00', $exception->getMessage());
+        }
+    }
+
     public function test_real_late_completion_of_historical_active_prevents_rewriting_its_extra_physical_days(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-02 10:00', 'Asia/Bangkok'));
@@ -160,7 +189,7 @@ class AdminBookingHistoryExtensionTest extends TestCase
         $this->assertSame('2026-11-05T11:00:00+07:00', app(BookingAvailabilityService::class)->bookingInterval($completed)->endsAt->setTimezone('Asia/Bangkok')->toIso8601String());
         $this->travelTo(CarbonImmutable::parse('2026-11-06 12:00', 'Asia/Bangkok'));
         $this->expectException(BookingException::class);
-        $this->expectExceptionMessage('Another rental or maintenance interval conflicts');
+        $this->expectExceptionMessage('The vehicle is taken at that time');
         $this->create(['startsOn' => '2026-11-03', 'endsOn' => '2026-11-05', 'pickupTime' => '12:00', 'returnTime' => '10:00',
             'entryMode' => 'historical', 'initialStatus' => BookingStatus::Completed,
             'historicalConfirmed' => true, 'historicalReason' => 'Conflicting record during actual late return']);

@@ -134,27 +134,97 @@ class BookingAvailabilityService
     /** Actual historical entries do not reserve today, but cannot rewrite a collision. */
     public function assertHistoricalAvailable(Vehicle $vehicle, RentalInterval $interval): void
     {
-        $occupied = $this->overlapping(VehicleOccupancy::query()->where('vehicle_id', $vehicle->id)->where('blocks_availability', true), $interval)->exists();
-        $conflict = $occupied;
-        if (! $conflict) {
-            Booking::query()->where('vehicle_id', $vehicle->id)
-                ->whereIn('status', [BookingStatus::Approved->value, BookingStatus::Active->value, BookingStatus::Completed->value])
-                ->orderBy('id')->chunkById(200, function ($bookings) use ($interval, &$conflict): bool {
-                    foreach ($bookings as $booking) {
-                        $other = $this->bookingInterval($booking);
-                        if ($other->overlaps($interval)) {
-                            $conflict = true;
+        $conflicts = $this->historicalConflicts($vehicle, $interval);
+        if ($conflicts !== []) {
+            $list = implode('; ', array_map(fn (array $row): string => trim(preg_replace('/\s+/', ' ', sprintf(
+                '%s %s %s %s – %s',
+                $row['booking_public_id'] !== null ? '#'.$row['booking_public_id'] : (string) ($row['label'] ?? $row['type']),
+                (string) ($row['customer_name'] ?? ''),
+                $row['status'] !== null ? '('.$row['status'].')' : '',
+                (string) $row['starts_at'],
+                (string) $row['ends_at'],
+            )) ?? ''), $conflicts));
 
+            throw new BookingException('historical_booking_conflict', 'The vehicle is taken at that time: '.$list.'. Set the pickup time after that return, or change that booking first.', 409, ['vehicle_id' => $vehicle->id, 'conflicts' => $conflicts]);
+        }
+    }
+
+    /**
+     * What physically holds the vehicle during a past interval: blocking
+     * occupancies plus approved, active and completed rentals. A completed
+     * rental holds the vehicle only until it actually came back.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function historicalConflicts(Vehicle $vehicle, RentalInterval $interval, ?int $excludeBookingId = null): array
+    {
+        $timezone = (string) config('business.timezone');
+        $rows = [];
+        $seen = [];
+        $query = VehicleOccupancy::query()->with('booking.customer')->where('vehicle_id', $vehicle->id)->where('blocks_availability', true);
+        foreach ($this->overlapping($query, $interval)->orderBy('starts_at')->limit(5)->get() as $occupancy) {
+            $booking = $occupancy->booking;
+            if ($booking instanceof Booking) {
+                if ($booking->id === $excludeBookingId) {
+                    continue;
+                }
+                $seen[$booking->id] = true;
+            }
+            $rows[] = $this->conflictRow($occupancy->type->value, $booking, $occupancy->label, $occupancy->starts_at, $occupancy->ends_at, $timezone);
+        }
+        Booking::query()->with('customer')->where('vehicle_id', $vehicle->id)
+            ->whereIn('status', [BookingStatus::Approved->value, BookingStatus::Active->value, BookingStatus::Completed->value])
+            ->when($excludeBookingId !== null, fn ($query) => $query->whereKeyNot($excludeBookingId))
+            ->orderBy('id')->chunkById(200, function ($bookings) use ($interval, &$rows, $seen, $timezone): bool {
+                foreach ($bookings as $booking) {
+                    if (isset($seen[$booking->id])) {
+                        continue;
+                    }
+                    $other = $this->returnedInterval($booking);
+                    if ($other->overlaps($interval)) {
+                        $rows[] = $this->conflictRow('booking', $booking, null, $other->startsAt, $other->endsAt, $timezone);
+                        if (count($rows) >= 5) {
                             return false;
                         }
                     }
+                }
 
-                    return true;
-                });
+                return true;
+            });
+
+        return array_slice($rows, 0, 5);
+    }
+
+    /** A completed rental ends when the bike came back, even when that was before the planned end. */
+    private function returnedInterval(Booking $booking): RentalInterval
+    {
+        $interval = $this->bookingInterval($booking);
+        if ($booking->bookingStatus() === BookingStatus::Completed && $booking->completed_at !== null) {
+            $returned = CarbonImmutable::instance($booking->completed_at);
+            if ($returned->gt($interval->startsAt) && $returned->lt($interval->endsAt)) {
+                return new RentalInterval($interval->startsAt, $returned, 'exact');
+            }
         }
-        if ($conflict) {
-            throw new BookingException('historical_booking_conflict', 'Another rental or maintenance interval conflicts with this historical record.', 409, ['vehicle_id' => $vehicle->id]);
-        }
+
+        return $interval;
+    }
+
+    /** @return array<string, mixed> */
+    private function conflictRow(string $type, ?Booking $booking, ?string $label, ?DateTimeInterface $startsAt, ?DateTimeInterface $endsAt, string $timezone): array
+    {
+        $name = $booking instanceof Booking
+            ? (trim((string) $booking->contact_name) !== '' ? (string) $booking->contact_name : (string) $booking->customer?->name)
+            : null;
+
+        return [
+            'type' => $type,
+            'booking_public_id' => $booking?->public_id,
+            'customer_name' => $name,
+            'status' => $booking instanceof Booking ? (string) $booking->getRawOriginal('status') : null,
+            'label' => $label,
+            'starts_at' => $startsAt !== null ? CarbonImmutable::instance($startsAt)->setTimezone($timezone)->format('Y-m-d H:i') : null,
+            'ends_at' => $endsAt !== null ? CarbonImmutable::instance($endsAt)->setTimezone($timezone)->format('Y-m-d H:i') : null,
+        ];
     }
 
     public function bookingInterval(Booking $booking, bool $useActualCompletion = true): RentalInterval
