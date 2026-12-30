@@ -37,7 +37,7 @@ const booking = {
 test('dates, money and day counts read naturally in both languages', () => {
     assert.equal(shareDate('2026-12-20', '10:00:00', 'en'), '20 Dec, 10:00');
     assert.equal(shareDate('2026-05-03', null, 'ru'), '3 мая');
-    assert.equal(shareMoney(2450, 'THB'), '2 450 ฿');
+    assert.equal(shareMoney(2450, 'THB'), '2 450 ฿');
     assert.equal(shareMoney('120.40', 'usd'), '120 USD');
     assert.equal(shareMoney(null, 'THB'), null);
     assert.equal(plural(1, ['день', 'дня', 'дней'], 'ru'), 'день');
@@ -54,13 +54,13 @@ test('the card shows price, deposit and the noted details', () => {
     assert.equal(data.start, '20 Dec, 10:00');
     assert.equal(data.end, '27 Dec, 10:00');
     assert.equal(data.days, '7 days');
-    assert.equal(data.total, '2 450 ฿');
+    assert.equal(data.total, '2 450 ฿');
     assert.equal(data.perDay, '350 ฿/day');
     assert.deepEqual(
         data.rows.map((row) => row.label),
         ['Deposit', 'Prepaid', 'Helmets', 'Delivery', 'Note'],
     );
-    assert.equal(data.rows[0].value, '3 000 ฿');
+    assert.equal(data.rows[0].value, '3 000 ฿');
     assert.equal(data.rows[1].value, '500 ฿ · received');
     assert.equal(data.rows[3].value, 'Haad Rin, Sunrise resort');
 });
