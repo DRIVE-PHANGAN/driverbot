@@ -1707,6 +1707,68 @@ function formatRange(startsOn: string, endsOn: string): string {
 <template>
     <Head :title="t('Availability timeline')" />
 
+    <!--
+        Bike icon cut-out: the icons sit on a flat navy square (20,25,35).
+        Bright pixels and neutral (not navy) pixels stay, so black bikes stay
+        solid; the navy background goes. A thin white outline is drawn around
+        what is left.
+    -->
+    <svg
+        width="0"
+        height="0"
+        class="absolute"
+        aria-hidden="true"
+        focusable="false"
+    >
+        <filter
+            id="timeline-icon-cutout"
+            color-interpolation-filters="sRGB"
+            x="-10%"
+            y="-10%"
+            width="120%"
+            height="120%"
+        >
+            <feColorMatrix
+                in="SourceGraphic"
+                type="matrix"
+                values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 3 1 0 -0.85"
+                result="bright"
+            />
+            <feColorMatrix
+                in="SourceGraphic"
+                type="matrix"
+                values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 40 0 -40 0 1.8"
+                result="neutral"
+            />
+            <feComposite
+                in="bright"
+                in2="neutral"
+                operator="arithmetic"
+                k2="1"
+                k3="1"
+                result="keep"
+            />
+            <feComposite
+                in="SourceGraphic"
+                in2="keep"
+                operator="in"
+                result="bike"
+            />
+            <feMorphology
+                in="bike"
+                operator="dilate"
+                radius="1.3"
+                result="wide"
+            />
+            <feFlood flood-color="#ffffff" />
+            <feComposite in2="wide" operator="in" result="outline" />
+            <feMerge>
+                <feMergeNode in="outline" />
+                <feMergeNode in="bike" />
+            </feMerge>
+        </filter>
+    </svg>
+
     <div
         ref="timelineContainer"
         class="timeline-page flex min-w-0 flex-1 flex-col bg-background transition-colors duration-[350ms] motion-reduce:transition-none"
