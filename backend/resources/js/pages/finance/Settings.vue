@@ -2,6 +2,7 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
+import AdminDateInput from '@/components/AdminDateInput.vue';
 import FinanceLayout from '@/components/finance/FinanceLayout.vue';
 import { useLocale } from '@/composables/useLocale';
 import {
@@ -609,9 +610,8 @@ const sections = computed(() =>
                             </label>
                             <label>
                                 {{ t('Sold on') }}
-                                <input
+                                <AdminDateInput
                                     v-model="rowForms[row.id].sold_on"
-                                    type="date"
                                 />
                             </label>
                             <label>
@@ -771,17 +771,15 @@ const sections = computed(() =>
                         </label>
                         <label>
                             {{ t('From') }}
-                            <input
+                            <AdminDateInput
                                 v-model="planForms[plan.id].starts_on"
-                                type="date"
                                 required
                             />
                         </label>
                         <label>
                             {{ t('Until (optional)') }}
-                            <input
+                            <AdminDateInput
                                 v-model="planForms[plan.id].ends_on"
-                                type="date"
                             />
                         </label>
                         <label class="fin-grow">
@@ -869,15 +867,11 @@ const sections = computed(() =>
                     </label>
                     <label>
                         {{ t('From') }}
-                        <input
-                            v-model="newPlan.starts_on"
-                            type="date"
-                            required
-                        />
+                        <AdminDateInput v-model="newPlan.starts_on" required />
                     </label>
                     <label>
                         {{ t('Until (optional)') }}
-                        <input v-model="newPlan.ends_on" type="date" />
+                        <AdminDateInput v-model="newPlan.ends_on" />
                     </label>
                     <label class="fin-grow">
                         {{ t('Note') }}

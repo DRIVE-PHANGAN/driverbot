@@ -992,6 +992,8 @@ const russianMessages: Record<string, string> = {
     'Select pickup date': 'Выберите дату выдачи',
     'Previous month': 'Предыдущий месяц',
     'Next month': 'Следующий месяц',
+    'Select a date': 'Выберите дату',
+    Clear: 'Очистить',
     'The return day is excluded.': 'День возврата не учитывается.',
     'Clear dates': 'Очистить даты',
     'Saved calculator rules apply to this preview. Vehicles in legacy mode keep final rounding to 100 THB.':

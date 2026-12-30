@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { Pencil, Plus, Save, Trash2, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import AdminDateInput from '@/components/AdminDateInput.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import InputError from '@/components/InputError.vue';
 import VehicleCoverageBadge from '@/components/vehicles/VehicleCoverageBadge.vue';
@@ -385,7 +386,7 @@ function oneYear(): void {
                             <span class="text-muted-foreground">{{
                                 t('Valid from')
                             }}</span>
-                            <Input v-model="coverage.starts_on" type="date" />
+                            <AdminDateInput v-model="coverage.starts_on" />
                             <InputError :message="coverage.errors.starts_on" />
                         </label>
                         <label class="grid gap-1 text-xs">
@@ -400,9 +401,8 @@ function oneYear(): void {
                                     {{ t('+1 year') }}
                                 </button></span
                             >
-                            <Input
+                            <AdminDateInput
                                 v-model="coverage.valid_until"
-                                type="date"
                                 required
                             />
                             <InputError
@@ -574,9 +574,8 @@ function oneYear(): void {
                             <span class="text-muted-foreground">{{
                                 t('Date')
                             }}</span>
-                            <Input
+                            <AdminDateInput
                                 v-model="record.entry_on"
-                                type="date"
                                 required
                             />
                             <InputError :message="record.errors.entry_on" />
