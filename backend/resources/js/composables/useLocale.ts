@@ -1270,6 +1270,8 @@ const russianMessages: Record<string, string> = {
     'Automatic total': 'Автоматический итог',
     'Available for these dates': 'Свободна на эти даты',
     'Dates are already occupied': 'Даты уже заняты',
+    'Hide bike icons': 'Скрыть иконки байков',
+    'Show bike icons': 'Показывать иконки байков',
     'Change log': 'Журнал изменений',
     'Details changed': 'Изменены данные',
     'Dates changed': 'Изменены даты',
