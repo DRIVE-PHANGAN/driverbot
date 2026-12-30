@@ -278,7 +278,7 @@ export function shareMoney(
 
     const digits = Math.round(amount)
         .toString()
-        .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     const code = (currency || 'THB').toUpperCase();
 
     return code === 'THB' ? `${digits} ฿` : `${digits} ${code}`;
@@ -691,6 +691,49 @@ function wrap(
     return lines;
 }
 
+/**
+ * Draws text whose right edge sits at `right`. iPhone Safari misplaces
+ * right-aligned canvas text and mis-measures the baht sign (no glyph in the
+ * card font, so it falls back to another font). So text is drawn
+ * left-aligned from a measured start, and a trailing "฿" is drawn on its
+ * own with a fixed width, so only plain digits are ever measured.
+ */
+function fillRight(
+    ctx: Ctx,
+    text: string,
+    right: number,
+    y: number,
+    maxWidth = INNER,
+): number {
+    const plain = text.replace(/[\u00a0\u2009\u202f]/g, ' ');
+    const baht = /\s*\u0e3f$/.test(plain);
+    const body = baht
+        ? plain.replace(/\s*\u0e3f$/, '')
+        : plain.replace(/\u0e3f/g, 'THB');
+    const px = Number(/(\d+(?:\.\d+)?)px/.exec(ctx.font)?.[1] ?? 14);
+    const symbol = baht ? px * 0.62 : 0;
+    const gap = baht ? px * 0.28 : 0;
+    const natural = ctx.measureText(body).width;
+    const bodyWidth = Math.min(natural, Math.max(0, maxWidth - symbol - gap));
+    const align = ctx.textAlign;
+    ctx.textAlign = 'left';
+    const start = right - symbol - gap - bodyWidth;
+
+    if (natural > bodyWidth) {
+        ctx.fillText(body, start, y, bodyWidth);
+    } else {
+        ctx.fillText(body, start, y);
+    }
+
+    if (baht) {
+        ctx.fillText('\u0e3f', right - symbol, y, symbol);
+    }
+
+    ctx.textAlign = align;
+
+    return symbol + gap + bodyWidth;
+}
+
 function fitText(ctx: Ctx, text: string, width: number): string {
     if (ctx.measureText(text).width <= width) {
         return text;
@@ -984,12 +1027,10 @@ export function drawShareCard(
     ctx.font = `600 10px ${FONT}`;
     ctx.fillStyle = TEXT_DIM;
     ctx.fillText(data.labels.start.toUpperCase(), PAD + 14, y + 21);
-    ctx.textAlign = 'right';
-    ctx.fillText(data.labels.end.toUpperCase(), WIDTH - PAD - 14, y + 21);
+    fillRight(ctx, data.labels.end.toUpperCase(), WIDTH - PAD - 14, y + 21);
     ctx.font = `700 14px ${FONT}`;
     ctx.fillStyle = TEXT_MAIN;
-    ctx.fillText(data.end, WIDTH - PAD - 14, y + 41);
-    ctx.textAlign = 'left';
+    fillRight(ctx, data.end, WIDTH - PAD - 14, y + 41);
     ctx.fillText(data.start, PAD + 14, y + 41);
     ctx.textAlign = 'center';
     ctx.font = `800 12.5px ${FONT}`;
@@ -1057,11 +1098,15 @@ export function drawShareCard(
             ctx.fillText(item.row.label, PAD + 14, ry + 13);
             ctx.font = `600 13px ${FONT}`;
             ctx.fillStyle = TEXT_MAIN;
-            ctx.textAlign = 'right';
             item.lines.forEach((line, i) =>
-                ctx.fillText(line, WIDTH - PAD - 14, ry + 13 + i * 17),
+                fillRight(
+                    ctx,
+                    line,
+                    WIDTH - PAD - 14,
+                    ry + 13 + i * 17,
+                    valueW,
+                ),
             );
-            ctx.textAlign = 'left';
             ry += 12 + item.lines.length * 17;
         });
         y += rowsH + 12;
@@ -1095,9 +1140,7 @@ export function drawShareCard(
                 INNER - tagW - 14,
             );
             // Anchored at the right edge, so it can never leave the card.
-            ctx.textAlign = 'right';
-            ctx.fillText(data.originalTotal, WIDTH - PAD, y + 19, oldW);
-            ctx.textAlign = 'left';
+            fillRight(ctx, data.originalTotal, WIDTH - PAD, y + 19, oldW);
             ctx.fillStyle = 'rgba(255, 120, 100, 0.9)';
             ctx.fillRect(WIDTH - PAD - oldW - 2, y + 13, oldW + 4, 1.6);
             y += 30;
@@ -1132,9 +1175,7 @@ export function drawShareCard(
         // edge so a different measured width on iPhone can't push it off the card.
         ctx.font = `800 ${priceSize}px ${FONT}`;
         ctx.fillStyle = ORANGE_HI;
-        ctx.textAlign = 'right';
-        ctx.fillText(data.total, WIDTH - PAD, y + 28, priceW);
-        ctx.textAlign = 'left';
+        fillRight(ctx, data.total, WIDTH - PAD, y + 28, priceW);
         y += 40;
     }
 
@@ -1159,13 +1200,12 @@ export function drawShareCard(
             ctx.fillText(contact.label, PAD + 42, cy);
             ctx.font = `700 13px ${FONT}`;
             ctx.fillStyle = contact.kind === 'maps' ? TEXT_MAIN : ORANGE_HI;
-            ctx.textAlign = 'right';
-            ctx.fillText(
+            fillRight(
+                ctx,
                 fitText(ctx, contact.value, INNER - 140),
                 WIDTH - PAD - 14,
                 cy,
             );
-            ctx.textAlign = 'left';
             ctx.textBaseline = 'alphabetic';
         });
         y += boxH + 10;
