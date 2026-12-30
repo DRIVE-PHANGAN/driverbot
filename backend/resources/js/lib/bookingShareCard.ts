@@ -494,6 +494,8 @@ export function sameOriginPath(
 export type ShareCardImages = {
     photo: CanvasImageSource | null;
     logo: CanvasImageSource | null;
+    /** The owner's own Google Maps QR for the new office; drawn instead of a generated one. */
+    qr?: CanvasImageSource | null;
 };
 
 export type QrMatrix = boolean[][];
@@ -1113,8 +1115,8 @@ export function drawShareCard(
     }
 
     // QR that opens the new office in Google Maps.
-    if (qr && data.qrUrl) {
-        const qrSize = 84;
+    if ((qr || images.qr) && data.qrUrl) {
+        const qrSize = images.qr ? 100 : 84;
         const tx = PAD + 10 + qrSize + 14;
         const tw = WIDTH - PAD - 14 - tx;
         ctx.font = `600 13px ${FONT}`;
@@ -1127,7 +1129,19 @@ export function drawShareCard(
             caption.length * 17 + 6 + place.length * 17 + 6 + old.length * 15;
         const boxH = Math.max(qrSize + 20, blockH + 22);
         glass(ctx, PAD, y, INNER, boxH, 18);
-        drawQr(ctx, qr, PAD + 10, y + (boxH - qrSize) / 2, qrSize);
+
+        if (images.qr) {
+            ctx.drawImage(
+                images.qr,
+                PAD + 10,
+                y + (boxH - qrSize) / 2,
+                qrSize,
+                qrSize,
+            );
+        } else if (qr) {
+            drawQr(ctx, qr, PAD + 10, y + (boxH - qrSize) / 2, qrSize);
+        }
+
         let ty = y + (boxH - blockH) / 2 + 12;
         ctx.font = `600 13px ${FONT}`;
         ctx.fillStyle = TEXT_MAIN;
