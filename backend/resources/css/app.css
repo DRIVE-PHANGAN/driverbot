@@ -506,6 +506,9 @@
 @media (prefers-reduced-motion: reduce) {
     .admin-calendar {
         animation: none;
+    }
+}
+
 /* Timeline: the bike icon is invisible until its row is hovered, then rises from
    full transparency just right of the vehicle column (never over the name) and
    grows to the right to about three rows tall: the same black tile with the warm
