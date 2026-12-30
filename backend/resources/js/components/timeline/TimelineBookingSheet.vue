@@ -89,6 +89,53 @@ type QuoteConflict = {
     ends_at: string | null;
 };
 const quoteConflicts = ref<QuoteConflict[]>([]);
+type ConflictFix = { key: string; label: string; apply: () => void };
+// Never just refuse: offer the change that makes the booking fit.
+function conflictFixes(conflict: QuoteConflict): ConflictFix[] {
+    const fixes: ConflictFix[] = [];
+    const end = conflict.ends_at;
+    const start = conflict.starts_at;
+
+    if (
+        end &&
+        end.slice(0, 10) >= form.starts_on &&
+        end.slice(0, 10) <= form.ends_on
+    ) {
+        const [date, time] = [end.slice(0, 10), end.slice(11, 16)];
+        fixes.push({
+            key: 'after',
+            label: t('Hand over after that return: :moment', {
+                moment: `${date} ${time}`,
+            }),
+            apply: () => {
+                form.starts_on = date;
+                form.pickup_time = time;
+                form.return_time ||= time;
+            },
+        });
+    }
+
+    if (
+        start &&
+        start.slice(0, 10) >= form.starts_on &&
+        start.slice(0, 10) <= form.ends_on
+    ) {
+        const [date, time] = [start.slice(0, 10), start.slice(11, 16)];
+        fixes.push({
+            key: 'before',
+            label: t('Take it back before that rental: :moment', {
+                moment: `${date} ${time}`,
+            }),
+            apply: () => {
+                form.ends_on = date;
+                form.return_time = time;
+                form.pickup_time ||= time;
+            },
+        });
+    }
+
+    return fixes;
+}
 const quoteError = ref('');
 const quoteLoading = ref(false);
 const manualPrice = ref(false);
@@ -826,6 +873,30 @@ function domainError(key: string): string | undefined {
                                         >{{ conflict.starts_at }} —
                                         {{ conflict.ends_at }}</span
                                     >
+                                    <span
+                                        class="flex w-full flex-wrap gap-2 pt-1"
+                                    >
+                                        <Button
+                                            v-for="fix in conflictFixes(
+                                                conflict,
+                                            )"
+                                            :key="fix.key"
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            class="min-h-9"
+                                            data-conflict-fix
+                                            @click="fix.apply()"
+                                            >{{ fix.label }}</Button
+                                        >
+                                        <a
+                                            v-if="conflict.booking_public_id"
+                                            :href="`/bookings/${conflict.booking_public_id}`"
+                                            target="_blank"
+                                            class="inline-flex min-h-9 items-center rounded-md border px-3 text-xs font-medium"
+                                            >{{ t('Change that booking') }}</a
+                                        >
+                                    </span>
                                 </li>
                             </ul>
                             <BookingDailyAverage
