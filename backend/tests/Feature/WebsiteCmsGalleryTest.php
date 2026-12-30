@@ -118,7 +118,7 @@ class WebsiteCmsGalleryTest extends TestCase
         // The page shows the server-made copies: 1600 px for the main photo, 640 px for thumbnails.
         $disk = Storage::disk('public');
 
-        return [$disk->url('web/real-fleet-primary-1600.webp'), $disk->url('web/real-fleet-primary-640.webp'), $disk->url('web/real-fleet-side-640.webp')];
+        return [$disk->url('real-fleet-primary-1600.webp'), $disk->url('real-fleet-primary-640.webp'), $disk->url('real-fleet-side-640.webp')];
     }
 
     /** @return list<string> */
