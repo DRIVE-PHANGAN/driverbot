@@ -10,6 +10,7 @@ use App\Domain\Shared\Services\AdminAuditService;
 use App\Domain\Vehicles\Enums\VehicleType;
 use App\Domain\Vehicles\Exceptions\VehicleCatalogException;
 use App\Domain\Vehicles\Presenters\AdminVehiclePresenter;
+use App\Domain\Vehicles\Presenters\VehicleBookingsPresenter;
 use App\Domain\Vehicles\Services\VehicleCatalogService;
 use App\Domain\Vehicles\Services\VehicleMaintenanceService;
 use App\Http\Controllers\Concerns\HandlesAdminContext;
@@ -154,6 +155,7 @@ class VehicleController extends Controller
             'return_to' => $this->fleetReturnTo($request),
             'vehicle' => $presenter->detail($vehicle),
             'maintenance' => $maintenance->detail($vehicle),
+            'bookings' => app(VehicleBookingsPresenter::class)->present($vehicle),
             'types' => array_column(VehicleType::cases(), 'value'),
             'categories' => $this->categoryOptions(),
             'pricing_templates' => $pricingTemplates->options($vehicle->type),

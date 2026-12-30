@@ -31,6 +31,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
 use Tests\Support\PricingCalendarSetup;
 use Tests\TestCase;
 
@@ -213,6 +214,30 @@ class AdminBookingHistoryExtensionTest extends TestCase
         // Only a completed rental can be corrected.
         $this->actingAs($this->admin)->patchJson("/bookings/{$next->public_id}/returned-at", ['returned_on' => '2026-11-28', 'returned_time' => '10:00'])
             ->assertStatus(422)->assertJsonPath('error.code', 'booking_not_completed');
+    }
+
+    public function test_vehicle_page_bookings_tab_shows_now_upcoming_and_history(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-24 10:00', 'Asia/Bangkok'));
+        $past = $this->create(['startsOn' => '2026-11-18', 'endsOn' => '2026-11-22',
+            'entryMode' => 'historical', 'initialStatus' => BookingStatus::Completed, 'historicalConfirmed' => true, 'historicalReason' => 'Issued']);
+        $current = $this->create(['startsOn' => '2026-11-23', 'endsOn' => '2026-11-26',
+            'entryMode' => 'historical', 'initialStatus' => BookingStatus::Active, 'historicalConfirmed' => true, 'historicalReason' => 'Issued']);
+        $next = $this->create(['startsOn' => '2026-12-01', 'endsOn' => '2026-12-05']);
+
+        $this->actingAs($this->admin)->get(route('vehicles.edit', $this->vehicle))->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('vehicles/Edit')
+                ->where('bookings.now.state', 'rented')
+                ->where('bookings.now.booking_public_id', $current->public_id)
+                ->where('bookings.now.next_starts_at', fn ($value) => str_starts_with((string) $value, '2026-12-01'))
+                ->has('bookings.upcoming', 2)
+                ->where('bookings.upcoming.0.public_id', $current->public_id)
+                ->where('bookings.upcoming.1.public_id', $next->public_id)
+                ->has('bookings.history', 1)
+                ->where('bookings.history.0.public_id', $past->public_id)
+                ->where('bookings.history.0.status', 'completed')
+                ->where('bookings.counts.completed', 1));
     }
 
     public function test_quote_for_a_handed_over_rental_starting_today_checks_real_returns_like_saving(): void
