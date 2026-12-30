@@ -558,7 +558,7 @@ function reloadFleet(): void {
                         <tbody class="divide-y">
                             <template v-for="vehicle in rows" :key="vehicle.id"
                                 ><tr
-                                    class="hover:bg-muted/25"
+                                    class="vehicle-icon-row hover:bg-muted/25"
                                     :class="{
                                         'bg-primary/5 opacity-60':
                                             draggingId === vehicle.id,
@@ -825,7 +825,7 @@ function reloadFleet(): void {
                     <article
                         v-for="vehicle in rows"
                         :key="vehicle.id"
-                        class="flex flex-wrap gap-3 px-4 py-4 hover:bg-muted/30"
+                        class="vehicle-icon-row flex flex-wrap gap-3 px-4 py-4 hover:bg-muted/30"
                     >
                         <FleetRowEditor
                             v-if="editMode"
