@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Bookings;
 
 use App\Domain\Availability\Services\BookingAvailabilityService;
+use App\Domain\Availability\ValueObjects\RentalInterval;
 use App\Domain\Bookings\Exceptions\BookingException;
 use App\Domain\Pricing\Exceptions\PricingException;
 use App\Domain\Pricing\Services\PricingService;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Bookings\BookingQuoteRequest;
 use App\Models\Booking;
 use App\Models\Vehicle;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 
 class BookingQuoteController extends Controller
@@ -53,6 +55,18 @@ class BookingQuoteController extends Controller
 
             $pickupTime = $request->validated('pickup_time');
             $returnTime = $request->validated('return_time');
+            // A start in the past is saved as an already issued rental, which is
+            // checked against real returns too; show the same answer here.
+            $timezone = (string) config('business.timezone');
+            if ($startsOn < CarbonImmutable::now($timezone)->toDateString()) {
+                $conflicts = $availability->historicalConflicts(
+                    $vehicle,
+                    RentalInterval::fromDates($startsOn, $endsOn, $pickupTime, $returnTime),
+                    $excludeBookingId,
+                );
+
+                return response()->json(['quote' => $quote->toArray(), 'available' => $conflicts === [], 'conflicts' => $conflicts]);
+            }
             $available = $availability->isAvailable($vehicle, $startsOn, $endsOn, $excludeBookingId, $pickupTime, $returnTime);
 
             return response()->json([

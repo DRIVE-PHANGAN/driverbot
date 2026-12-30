@@ -80,6 +80,15 @@ const form = useForm({
 });
 const quote = ref<PriceQuote | null>(null);
 const quoteAvailable = ref<boolean | null>(null);
+type QuoteConflict = {
+    booking_public_id: string | null;
+    customer_name: string | null;
+    status: string | null;
+    label: string | null;
+    starts_at: string | null;
+    ends_at: string | null;
+};
+const quoteConflicts = ref<QuoteConflict[]>([]);
 const quoteError = ref('');
 const quoteLoading = ref(false);
 const manualPrice = ref(false);
@@ -129,6 +138,7 @@ watch(
         quoteRequest?.abort();
         quote.value = null;
         quoteAvailable.value = null;
+        quoteConflicts.value = [];
         quoteError.value = '';
 
         if (
@@ -195,6 +205,7 @@ function resetForm(selection: TimelineBookingSelection): void {
     customerSearchError.value = '';
     quote.value = null;
     quoteAvailable.value = null;
+    quoteConflicts.value = [];
     quoteError.value = '';
 }
 
@@ -233,6 +244,7 @@ async function loadQuote(): Promise<void> {
 
         quote.value = payload.quote;
         quoteAvailable.value = payload.available;
+        quoteConflicts.value = payload.conflicts ?? [];
 
         if (manualPrice.value && form.manual_total === '') {
             form.manual_total = String(payload.quote.final_total);
@@ -783,6 +795,39 @@ function domainError(key: string): string | undefined {
                                         : t('Dates are already occupied')
                                 }}
                             </div>
+                            <ul
+                                v-if="!quoteAvailable && quoteConflicts.length"
+                                class="space-y-1 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm"
+                                data-quote-conflicts
+                            >
+                                <li class="font-medium">
+                                    {{ t('In the way on this bike') }}:
+                                </li>
+                                <li
+                                    v-for="(conflict, index) in quoteConflicts"
+                                    :key="conflict.booking_public_id ?? index"
+                                    class="flex flex-wrap gap-x-2"
+                                >
+                                    <a
+                                        v-if="conflict.booking_public_id"
+                                        :href="`/bookings/${conflict.booking_public_id}`"
+                                        target="_blank"
+                                        class="font-medium underline underline-offset-2"
+                                        >{{
+                                            conflict.customer_name ||
+                                            `#${conflict.booking_public_id.slice(0, 8)}`
+                                        }}</a
+                                    >
+                                    <span v-else class="font-medium">{{
+                                        conflict.label || t('Maintenance')
+                                    }}</span>
+                                    <span
+                                        class="text-muted-foreground tabular-nums"
+                                        >{{ conflict.starts_at }} —
+                                        {{ conflict.ends_at }}</span
+                                    >
+                                </li>
+                            </ul>
                             <BookingDailyAverage
                                 :total="previewTotal"
                                 :days="quote.total_days"
