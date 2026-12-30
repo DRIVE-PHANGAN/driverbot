@@ -692,9 +692,11 @@ function wrap(
 }
 
 /**
- * Draws text whose right edge sits at `right`. iPhone Safari puts
- * right-aligned canvas text in the wrong place for some strings, so it is
- * drawn left-aligned from a measured start, squeezed to `maxWidth`.
+ * Draws text whose right edge sits at `right`. iPhone Safari misplaces
+ * right-aligned canvas text and mis-measures the baht sign (no glyph in the
+ * card font, so it falls back to another font). So text is drawn
+ * left-aligned from a measured start, and a trailing "฿" is drawn on its
+ * own with a fixed width, so only plain digits are ever measured.
  */
 function fillRight(
     ctx: Ctx,
@@ -703,15 +705,33 @@ function fillRight(
     y: number,
     maxWidth = INNER,
 ): number {
-    // Narrow and no-break spaces are what Safari measures wrongly.
     const plain = text.replace(/[\u00a0\u2009\u202f]/g, ' ');
-    const width = Math.min(ctx.measureText(plain).width, maxWidth);
+    const baht = /\s*\u0e3f$/.test(plain);
+    const body = baht
+        ? plain.replace(/\s*\u0e3f$/, '')
+        : plain.replace(/\u0e3f/g, 'THB');
+    const px = Number(/(\d+(?:\.\d+)?)px/.exec(ctx.font)?.[1] ?? 14);
+    const symbol = baht ? px * 0.62 : 0;
+    const gap = baht ? px * 0.28 : 0;
+    const natural = ctx.measureText(body).width;
+    const bodyWidth = Math.min(natural, Math.max(0, maxWidth - symbol - gap));
     const align = ctx.textAlign;
     ctx.textAlign = 'left';
-    ctx.fillText(plain, right - width, y, width);
+    const start = right - symbol - gap - bodyWidth;
+
+    if (natural > bodyWidth) {
+        ctx.fillText(body, start, y, bodyWidth);
+    } else {
+        ctx.fillText(body, start, y);
+    }
+
+    if (baht) {
+        ctx.fillText('\u0e3f', right - symbol, y, symbol);
+    }
+
     ctx.textAlign = align;
 
-    return width;
+    return symbol + gap + bodyWidth;
 }
 
 function fitText(ctx: Ctx, text: string, width: number): string {
