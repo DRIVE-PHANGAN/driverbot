@@ -341,3 +341,167 @@
 .vehicle-icon-glow.vehicle-icon-glow--grow-right {
     transform-origin: left center;
 }
+
+/* Admin calendar (AdminDateInput): a small glass panel like the website's date
+   picker, in the admin's language and font, orange for the chosen day. */
+.admin-calendar {
+    --cal-accent: var(--admin-accent, #f97316);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 60;
+    width: 296px;
+    padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--popover) 88%, transparent);
+    color: var(--popover-foreground);
+    box-shadow:
+        0 18px 40px rgb(0 0 0 / 0.45),
+        inset 0 1px 0 rgb(255 255 255 / 0.06);
+    backdrop-filter: blur(18px) saturate(1.3);
+    font: inherit;
+    animation: admin-calendar-in 160ms ease-out;
+}
+
+.admin-calendar.is-up {
+    top: auto;
+    bottom: calc(100% + 6px);
+}
+
+.admin-calendar.is-right {
+    left: auto;
+    right: 0;
+}
+
+@keyframes admin-calendar-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.98);
+    }
+}
+
+.admin-calendar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.admin-calendar-title {
+    font-weight: 600;
+    font-size: 0.875rem;
+    text-transform: capitalize;
+}
+
+.admin-calendar-nav {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    color: var(--muted-foreground);
+    transition:
+        background-color 150ms,
+        color 150ms;
+}
+
+.admin-calendar-nav:hover {
+    background: var(--accent);
+    color: var(--foreground);
+}
+
+.admin-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+}
+
+.admin-calendar-weekday {
+    padding: 4px 0 6px;
+    text-align: center;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--muted-foreground);
+    text-transform: capitalize;
+}
+
+.admin-calendar-day {
+    height: 36px;
+    border-radius: 9px;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    transition:
+        background-color 150ms,
+        color 150ms,
+        box-shadow 150ms;
+}
+
+.admin-calendar-day:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--cal-accent) 16%, transparent);
+}
+
+.admin-calendar-day.is-weekend {
+    color: color-mix(in srgb, var(--cal-accent) 70%, var(--foreground));
+}
+
+.admin-calendar-day.is-outside {
+    opacity: 0.35;
+}
+
+.admin-calendar-day:disabled {
+    opacity: 0.2;
+    cursor: not-allowed;
+}
+
+.admin-calendar-day[data-today='true'] {
+    box-shadow: inset 0 0 0 1px
+        color-mix(in srgb, var(--cal-accent) 70%, transparent);
+}
+
+.admin-calendar-day[data-selected='true'] {
+    background: var(--cal-accent);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 4px 14px
+        color-mix(in srgb, var(--cal-accent) 45%, transparent);
+}
+
+.admin-calendar-day:focus-visible,
+.admin-calendar-nav:focus-visible,
+.admin-calendar-link:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--cal-accent) 70%, transparent);
+    outline-offset: 1px;
+}
+
+.admin-calendar-foot {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.admin-calendar-link {
+    padding: 4px 8px;
+    border-radius: 7px;
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+}
+
+.admin-calendar-link:hover {
+    background: var(--accent);
+    color: var(--foreground);
+}
+
+.admin-calendar-link.is-accent {
+    color: var(--cal-accent);
+    font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-calendar {
+        animation: none;
+    }
+}

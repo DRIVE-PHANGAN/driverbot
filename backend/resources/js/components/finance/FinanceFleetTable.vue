@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { ChevronDown, Plus, Trash2 } from '@lucide/vue';
 import { reactive, ref } from 'vue';
+import AdminDateInput from '@/components/AdminDateInput.vue';
 import { useAdminCapabilities } from '@/composables/useAdminCapabilities';
 import { useLocale } from '@/composables/useLocale';
 import { formatDate } from '@/lib/bookings';
@@ -277,7 +278,7 @@ function removeService(record: ServiceRecord): void {
                         </label>
                         <label>
                             {{ t('Purchase date') }}
-                            <input v-model="purchase.date" type="date" />
+                            <AdminDateInput v-model="purchase.date" />
                         </label>
                         <button
                             type="submit"
@@ -331,11 +332,7 @@ function removeService(record: ServiceRecord): void {
                     >
                         <label>
                             {{ t('Date') }}
-                            <input
-                                v-model="service.date"
-                                type="date"
-                                required
-                            />
+                            <AdminDateInput v-model="service.date" required />
                         </label>
                         <label class="fin-grow">
                             {{ t('What was done') }}

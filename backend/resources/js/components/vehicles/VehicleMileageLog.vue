@@ -2,6 +2,7 @@
 import { router, useForm } from '@inertiajs/vue3';
 import { Gauge, Pencil, Plus, Save, Trash2, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import AdminDateInput from '@/components/AdminDateInput.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -126,12 +127,7 @@ function remove(reading: VehicleMileageReading): void {
         >
             <label class="grid gap-1 text-xs">
                 <span class="text-muted-foreground">{{ t('Date') }}</span>
-                <Input
-                    v-model="form.read_on"
-                    type="date"
-                    required
-                    class="w-40"
-                />
+                <AdminDateInput v-model="form.read_on" required class="w-40" />
                 <InputError :message="form.errors.read_on" />
             </label>
             <label class="grid gap-1 text-xs">

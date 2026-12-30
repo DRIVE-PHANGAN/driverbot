@@ -2,6 +2,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from '@lucide/vue';
 import { computed, nextTick, reactive, ref } from 'vue';
+import AdminDateInput from '@/components/AdminDateInput.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
 import FinanceGrid from '@/components/finance/FinanceGrid.vue';
 import type {
@@ -666,9 +667,8 @@ function removeEntry(entry: CellRecord): void {
                             </label>
                             <label>
                                 {{ t('Date') }}
-                                <input
+                                <AdminDateInput
                                     v-model="form.entry_on"
-                                    type="date"
                                     required
                                 />
                             </label>
