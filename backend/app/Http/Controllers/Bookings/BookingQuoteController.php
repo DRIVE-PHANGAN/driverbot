@@ -55,10 +55,12 @@ class BookingQuoteController extends Controller
 
             $pickupTime = $request->validated('pickup_time');
             $returnTime = $request->validated('return_time');
-            // A start in the past is saved as an already issued rental, which is
-            // checked against real returns too; show the same answer here.
+            // A start in the past, or a rental marked as already handed over, is
+            // saved as an issued rental and checked against real returns too;
+            // show the same answer here.
             $timezone = (string) config('business.timezone');
-            if ($startsOn < CarbonImmutable::now($timezone)->toDateString()) {
+            if ($request->validated('entry_mode') === 'historical'
+                || $startsOn < CarbonImmutable::now($timezone)->toDateString()) {
                 $conflicts = $availability->historicalConflicts(
                     $vehicle,
                     RentalInterval::fromDates($startsOn, $endsOn, $pickupTime, $returnTime),

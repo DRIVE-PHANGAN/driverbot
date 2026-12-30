@@ -43,6 +43,7 @@ import BookingExtensionHistory from '@/components/bookings/BookingExtensionHisto
 import BookingStatusBadge from '@/components/bookings/BookingStatusBadge.vue';
 import BookingDeliveryFees from '@/components/bookings/BookingDeliveryFees.vue';
 import BookingReturnTime from '@/components/bookings/BookingReturnTime.vue';
+import BookingChangeLog from '@/components/bookings/BookingChangeLog.vue';
 import BookingDetailsEditor from '@/components/bookings/BookingDetailsEditor.vue';
 import BookingIncidentEditor from '@/components/bookings/BookingIncidentEditor.vue';
 import PriceBreakdown from '@/components/bookings/PriceBreakdown.vue';
@@ -104,6 +105,13 @@ const backHref = computed(() => props.return_to ?? '/bookings');
 const { t } = useLocale();
 const { canOverrideRentalPolicy, canDeleteRecords } = useAdminCapabilities();
 
+const createdByKinds: Record<string, string> = {
+    admin: 'Administrator',
+    customer: 'Client',
+    service: 'Connected service',
+    system: 'System',
+    unknown: 'Unknown',
+};
 const actionForm = useForm({});
 // Panel order on the booking page is a personal layout preference saved in the
 // administrator's account (like the pricing sections). Each column has its own order.
@@ -1124,6 +1132,30 @@ function deleteDocument(id: number): void {
                                 {{ t('by') }}
                                 {{ booking.created_by_admin.name }}
                             </dd>
+                            <dd
+                                v-else-if="booking.created_by"
+                                class="text-sm text-muted-foreground"
+                                data-booking-created-by
+                            >
+                                {{ t('by') }}
+                                {{
+                                    booking.created_by.name ||
+                                    t(
+                                        createdByKinds[
+                                            booking.created_by.kind
+                                        ] ?? 'unknown',
+                                    )
+                                }}<template v-if="booking.created_by.name">
+                                    ·
+                                    {{
+                                        t(
+                                            createdByKinds[
+                                                booking.created_by.kind
+                                            ] ?? booking.created_by.kind,
+                                        )
+                                    }}</template
+                                >
+                            </dd>
                         </div>
                         <div v-if="booking.pending_expires_at">
                             <dt class="text-xs text-muted-foreground">
@@ -1374,6 +1406,7 @@ function deleteDocument(id: number): void {
                             </div>
                         </li>
                     </ol>
+                    <BookingChangeLog :entries="booking.change_log ?? []" />
                     <div
                         v-if="booking.vehicle_changes?.length"
                         class="mt-6"

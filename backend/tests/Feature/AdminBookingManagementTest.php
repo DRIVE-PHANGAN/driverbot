@@ -125,6 +125,26 @@ class AdminBookingManagementTest extends TestCase
                 ->where('summary.available_vehicles', 1));
     }
 
+    public function test_show_says_who_created_the_booking_and_lists_its_changes(): void
+    {
+        $byClient = $this->createBooking();
+        $this->bookings->updateAdminNote($byClient, 'Called the client', BookingActor::admin($this->admin->id));
+
+        $this->actingAs($this->admin)
+            ->get(route('bookings.show', $byClient))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('bookings/Show')
+                ->where('booking.created_by.kind', 'admin')
+                ->where('booking.created_by.name', $this->admin->name)
+                ->where('booking.change_log.0.action', 'booking.admin_note_changed')
+                ->where('booking.change_log.0.actor_type', 'admin')
+                ->where('booking.change_log.0.actor_name', $this->admin->name)
+                ->where('booking.change_log.0.fields', ['admin_note'])
+                // The note itself is not repeated in the log.
+                ->where('booking.change_log.0.new', []));
+    }
+
     public function test_index_filters_on_the_server_and_show_exposes_operational_detail(): void
     {
         $booking = $this->createBooking();
