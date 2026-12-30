@@ -108,6 +108,35 @@ const OLD_OFFICE_NAME = 'Mobikes and cars rental (DRIVE PHANGAN)';
 /** The new office (60/1 Moo 2, Ban Tai) in Google Maps: the card QR always opens it. */
 export const NEW_OFFICE_MAPS_URL =
     'https://www.google.com/maps/place/DRIVE+PHANGAN+-+Baan+Tai/@9.7010844,100.0317664,17z/data=!4m6!3m5!1s0x3054fd1b329acb59:0xd3cf6fc296b532bf!8m2!3d9.7010844!4d100.0317664!16s%2Fg%2F11nb703k2c';
+/**
+ * The same place by its short Google Maps id (cid of 0xd3cf6fc296b532bf; checked
+ * to open "DRIVE PHANGAN - Baan Tai"). A short link makes a QR of 41×41 squares
+ * instead of 61×61, big enough to scan from a phone screen.
+ */
+export const OFFICE_QR_URL =
+    'https://maps.google.com/?cid=15262540543724696255';
+/** Error correction for the card QR: high, so the dinosaur in the middle is safe. */
+export const OFFICE_QR_ECC = 'H';
+
+/** A little pixel dinosaur drawn in the middle of the QR, as on the office sign. */
+const DINO = [
+    '.........######.',
+    '........##.#####',
+    '........########',
+    '........########',
+    '........#####...',
+    '........#######.',
+    '#......#####....',
+    '#.....#######...',
+    '##...#########..',
+    '###.#######.#...',
+    '##########......',
+    '.#########......',
+    '..#######.......',
+    '...######.......',
+    '....##.##.......',
+    '....#...#.......',
+];
 
 const TEXT = {
     en: {
@@ -436,7 +465,7 @@ export function shareCardData(
         rows,
         segments,
         // The QR always opens the new Ban Tai office in Google Maps.
-        qrUrl: NEW_OFFICE_MAPS_URL,
+        qrUrl: OFFICE_QR_URL,
         qrCaption: text.qr,
         qrPlace: text.qrPlace,
         qrOld: text.qrOld,
@@ -494,8 +523,6 @@ export function sameOriginPath(
 export type ShareCardImages = {
     photo: CanvasImageSource | null;
     logo: CanvasImageSource | null;
-    /** The owner's own Google Maps QR for the new office; drawn instead of a generated one. */
-    qr?: CanvasImageSource | null;
 };
 
 export type QrMatrix = boolean[][];
@@ -736,21 +763,53 @@ function drawQr(
     ctx.fillStyle = '#ffffff';
     ctx.fill();
     const quiet = 8;
-    const cell = (size - quiet * 2) / matrix.length;
+    const n = matrix.length;
+    const cell = (size - quiet * 2) / n;
+    // Squares overlap by a hair so no seams show between them when scaled.
+    const pad = 0.04;
     ctx.fillStyle = '#0a0e18';
+    // The middle 9×9 squares stay white for the dinosaur (high error
+    // correction restores them when scanning).
+    const hole = n >= 25 ? 9 : 0;
+    const from = Math.floor((n - hole) / 2);
+    const inHole = (r: number, c: number) =>
+        hole > 0 &&
+        r >= from &&
+        r < from + hole &&
+        c >= from &&
+        c < from + hole;
 
     matrix.forEach((row, r) =>
         row.forEach((on, c) => {
-            if (on) {
+            if (on && !inHole(r, c)) {
                 ctx.fillRect(
-                    x + quiet + c * cell,
-                    y + quiet + r * cell,
-                    Math.ceil(cell),
-                    Math.ceil(cell),
+                    x + quiet + c * cell - pad,
+                    y + quiet + r * cell - pad,
+                    cell + pad * 2,
+                    cell + pad * 2,
                 );
             }
         }),
     );
+
+    if (hole > 0) {
+        const box = hole * cell;
+        const px = (box * 0.78) / DINO.length;
+        const ox = x + quiet + from * cell + (box - px * DINO[0].length) / 2;
+        const oy = y + quiet + from * cell + (box - px * DINO.length) / 2;
+        DINO.forEach((line, r) =>
+            [...line].forEach((ch, c) => {
+                if (ch === '#') {
+                    ctx.fillRect(
+                        ox + c * px - pad,
+                        oy + r * px - pad,
+                        px + pad * 2,
+                        px + pad * 2,
+                    );
+                }
+            }),
+        );
+    }
 }
 
 /** Small round badge per contact: WhatsApp green, Telegram blue, map pin red. */
@@ -1115,8 +1174,8 @@ export function drawShareCard(
     }
 
     // QR that opens the new office in Google Maps.
-    if ((qr || images.qr) && data.qrUrl) {
-        const qrSize = images.qr ? 100 : 84;
+    if (qr && data.qrUrl) {
+        const qrSize = 124;
         const tx = PAD + 10 + qrSize + 14;
         const tw = WIDTH - PAD - 14 - tx;
         ctx.font = `600 13px ${FONT}`;
@@ -1130,17 +1189,7 @@ export function drawShareCard(
         const boxH = Math.max(qrSize + 20, blockH + 22);
         glass(ctx, PAD, y, INNER, boxH, 18);
 
-        if (images.qr) {
-            ctx.drawImage(
-                images.qr,
-                PAD + 10,
-                y + (boxH - qrSize) / 2,
-                qrSize,
-                qrSize,
-            );
-        } else if (qr) {
-            drawQr(ctx, qr, PAD + 10, y + (boxH - qrSize) / 2, qrSize);
-        }
+        drawQr(ctx, qr, PAD + 10, y + (boxH - qrSize) / 2, qrSize);
 
         let ty = y + (boxH - blockH) / 2 + 12;
         ctx.font = `600 13px ${FONT}`;
