@@ -1270,6 +1270,19 @@ const russianMessages: Record<string, string> = {
     'Automatic total': 'Автоматический итог',
     'Available for these dates': 'Свободна на эти даты',
     'Dates are already occupied': 'Даты уже заняты',
+    'It came back earlier: return at :moment':
+        'Вернули раньше: возврат в :moment',
+    'The return time could not be saved.':
+        'Не удалось сохранить время возврата.',
+    'Actually returned': 'Фактический возврат',
+    'Return date': 'Дата возврата',
+    'Pressed "Complete" later than the bike came back? Set the real return: the bike is free for the next rental from that moment.':
+        'Нажали «Завершить» позже, чем вернули байк? Укажите настоящее время возврата: с этого момента байк свободен для следующей аренды.',
+    'Return time updated.': 'Время возврата обновлено.',
+    'Only a completed rental has a return time to correct.':
+        'Время возврата можно поправить только у завершённой аренды.',
+    'The return time cannot be in the future.':
+        'Время возврата не может быть в будущем.',
     'Select a vehicle and rental dates.': 'Выберите технику и даты аренды.',
     'Set final price manually': 'Установить итоговую цену вручную',
     'Final total, THB': 'Итоговая сумма, THB',

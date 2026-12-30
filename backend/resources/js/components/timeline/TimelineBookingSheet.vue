@@ -12,6 +12,7 @@ import {
     X,
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { csrfHeaders } from '@/lib/adminRequest';
 import { rentalDayCount } from '@/lib/rentalPeriod';
 import AdminDateInput from '@/components/AdminDateInput.vue';
 import AdminSelect from '@/components/AdminSelect.vue';
@@ -134,7 +135,65 @@ function conflictFixes(conflict: QuoteConflict): ConflictFix[] {
         });
     }
 
+    // A finished rental often came back before "Complete" was pressed (e.g.
+    // after midnight): let the admin record the real return in one click.
+    const pickup =
+        form.starts_on && form.pickup_time
+            ? `${form.starts_on} ${form.pickup_time}`
+            : null;
+
+    if (
+        conflict.status === 'completed' &&
+        conflict.booking_public_id &&
+        pickup &&
+        (!start || pickup > start.slice(0, 16).replace('T', ' '))
+    ) {
+        const id = conflict.booking_public_id;
+        fixes.push({
+            key: 'returned',
+            label: t('It came back earlier: return at :moment', {
+                moment: pickup,
+            }),
+            apply: () => void correctReturn(id),
+        });
+    }
+
     return fixes;
+}
+const returnSaving = ref(false);
+async function correctReturn(publicId: string): Promise<void> {
+    returnSaving.value = true;
+    quoteError.value = '';
+
+    try {
+        const response = await fetch(`/bookings/${publicId}/returned-at`, {
+            method: 'PATCH',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                ...csrfHeaders(),
+            },
+            body: JSON.stringify({
+                returned_on: form.starts_on,
+                returned_time: form.pickup_time,
+            }),
+        });
+
+        if (!response.ok) {
+            const payload = await response.json().catch(() => ({}));
+            quoteError.value = t(
+                payload.error?.message ||
+                    payload.message ||
+                    'The return time could not be saved.',
+            );
+
+            return;
+        }
+
+        await loadQuote();
+    } finally {
+        returnSaving.value = false;
+    }
 }
 const quoteError = ref('');
 const quoteLoading = ref(false);
@@ -886,6 +945,7 @@ function domainError(key: string): string | undefined {
                                             variant="outline"
                                             class="min-h-9"
                                             data-conflict-fix
+                                            :disabled="returnSaving"
                                             @click="fix.apply()"
                                             >{{ fix.label }}</Button
                                         >
