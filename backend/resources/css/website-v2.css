@@ -380,6 +380,8 @@ body.design-v2::before {
     visibility: visible;
 }
 .v2-hdr .v2-btn {
+    flex: none;
+    white-space: nowrap;
     min-height: 42px;
     padding: 0 18px;
     font-size: 14px;
