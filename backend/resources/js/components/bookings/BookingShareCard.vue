@@ -18,6 +18,7 @@ import {
     sameOriginPath,
     shareCardData,
     shareText,
+    OFFICE_QR_ECC,
 } from '@/lib/bookingShareCard';
 import type { ShareCardBooking, ShareCardLocale } from '@/lib/bookingShareCard';
 
@@ -30,8 +31,6 @@ const props = defineProps<{
 
 const { t } = useLocale();
 const LOGO = '/website/images/v2/brand-logo-2x.webp';
-// The owner's Google Maps QR of the new Ban Tai office (with the dinosaur).
-const OFFICE_QR = '/website/images/v2/office-maps-qr.png';
 // The saved picture is 3× (1080 px wide); the preview matches the screen so it stays sharp.
 const EXPORT_SCALE = 3;
 const cardLocale = ref<ShareCardLocale>('en');
@@ -73,7 +72,6 @@ function loadImage(src: string | null): Promise<HTMLImageElement | null> {
 
 let photo: HTMLImageElement | null = null;
 let logo: HTMLImageElement | null = null;
-let officeQr: HTMLImageElement | null = null;
 let loaded = false;
 let observer: ResizeObserver | null = null;
 
@@ -82,7 +80,7 @@ async function loadImages(): Promise<void> {
         return;
     }
 
-    [photo, logo, officeQr] = await Promise.all([
+    [photo, logo] = await Promise.all([
         loadImage(
             sameOriginPath(
                 props.booking.vehicle_photo_url,
@@ -90,15 +88,14 @@ async function loadImages(): Promise<void> {
             ),
         ),
         loadImage(LOGO),
-        loadImage(OFFICE_QR),
     ]);
     loaded = true;
 }
 
 function paint(target: HTMLCanvasElement, scale: number): void {
-    const images = { photo, logo, qr: officeQr };
+    const images = { photo, logo };
     const qr = data.value.qrUrl
-        ? encode(data.value.qrUrl, { ecc: 'M', border: 0 }).data
+        ? encode(data.value.qrUrl, { ecc: OFFICE_QR_ECC, border: 0 }).data
         : null;
     // First pass measures the height; second pass draws at the wanted resolution.
     const measure = document.createElement('canvas').getContext('2d');

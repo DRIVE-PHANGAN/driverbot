@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    NEW_OFFICE_MAPS_URL,
+    OFFICE_QR_URL,
     plural,
     sameOriginPath,
     shareCardData,
@@ -86,7 +86,7 @@ test('a passport deposit and missing extras stay tidy', () => {
         { label: 'Депозит', value: 'Паспорт' },
         { label: 'Предоплата', value: '—' },
     ]);
-    assert.equal(data.qrUrl, NEW_OFFICE_MAPS_URL);
+    assert.equal(data.qrUrl, OFFICE_QR_URL);
     assert.equal(data.qrPlace, 'DRIVE PHANGAN - Baan Tai');
     assert.match(
         data.qrOld,
@@ -315,6 +315,10 @@ test('the 1-day price for the same days is the price before discount; delivery s
             value: `Thong Sala Pier · ${shareMoney(300, 'THB')}`,
         },
     );
-    assert.equal(data.qrUrl, NEW_OFFICE_MAPS_URL);
-    assert.match(data.qrUrl, /0xd3cf6fc296b532bf/);
+    assert.equal(data.qrUrl, OFFICE_QR_URL);
+    // cid 15262540543724696255 = 0xd3cf6fc296b532bf, the Baan Tai office.
+    assert.equal(
+        BigInt(new URL(data.qrUrl).searchParams.get('cid')),
+        0xd3cf6fc296b532bfn,
+    );
 });

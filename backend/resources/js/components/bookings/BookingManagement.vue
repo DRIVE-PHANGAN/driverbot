@@ -42,6 +42,7 @@ import BookingExtension from '@/components/bookings/BookingExtension.vue';
 import BookingExtensionHistory from '@/components/bookings/BookingExtensionHistory.vue';
 import BookingStatusBadge from '@/components/bookings/BookingStatusBadge.vue';
 import BookingDeliveryFees from '@/components/bookings/BookingDeliveryFees.vue';
+import BookingReturnTime from '@/components/bookings/BookingReturnTime.vue';
 import BookingDetailsEditor from '@/components/bookings/BookingDetailsEditor.vue';
 import BookingIncidentEditor from '@/components/bookings/BookingIncidentEditor.vue';
 import PriceBreakdown from '@/components/bookings/PriceBreakdown.vue';
@@ -881,6 +882,16 @@ function deleteDocument(id: number): void {
                     {{ t('Completed at') }}:
                     {{ formatDateTime(booking.completed_at) }}
                 </p>
+                <BookingReturnTime
+                    v-if="booking.completed_at"
+                    :key="booking.completed_at"
+                    :completed-at="booking.completed_at"
+                    :url="
+                        withReturnTo(
+                            `/bookings/${booking.public_id}/returned-at`,
+                        )
+                    "
+                />
                 <p v-if="booking.actions.restore_completion" class="mt-2">
                     {{
                         t(

@@ -42,8 +42,9 @@ watch(
         }
     },
 );
-function toFee(value: string): number | null {
-    const text = value.trim();
+// A number input's v-model hands back a number once typed in, so accept both.
+function toFee(value: string | number | null | undefined): number | null {
+    const text = String(value ?? '').trim();
 
     return text === '' ? null : Number(text);
 }

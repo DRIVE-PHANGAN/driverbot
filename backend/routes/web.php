@@ -12,6 +12,7 @@ use App\Http\Controllers\Bookings\BookingOfferLinkController;
 use App\Http\Controllers\Bookings\BookingPriceOverrideController;
 use App\Http\Controllers\Bookings\BookingPriceRecalculationController;
 use App\Http\Controllers\Bookings\BookingQuoteController;
+use App\Http\Controllers\Bookings\BookingReturnTimeController;
 use App\Http\Controllers\Bookings\BookingStatusController;
 use App\Http\Controllers\Bookings\BookingVehicleController;
 use App\Http\Controllers\Bookings\CustomerLookupController;
@@ -166,6 +167,7 @@ Route::middleware(['auth', 'admin.active', 'verified', RequireAdminCapability::c
     Route::post('bookings/{booking}/reoffer', [BookingVehicleController::class, 'reoffer'])->name('bookings.reoffer');
     Route::get('bookings/{booking}/swap-options', [BookingVehicleController::class, 'swapOptions'])->name('bookings.swap-options');
     Route::post('bookings/{booking}/swap', [BookingVehicleController::class, 'swap'])->name('bookings.swap');
+    Route::patch('bookings/{booking}/returned-at', [BookingReturnTimeController::class, 'update'])->name('bookings.returned-at.update');
     Route::patch('bookings/{booking}/admin-note', [BookingAdminNoteController::class, 'update'])->name('bookings.admin-note.update');
     Route::post('bookings/{booking}/price-recalculations', [BookingPriceRecalculationController::class, 'store'])->name('bookings.price-recalculations.store');
     Route::post('bookings/{booking}/price-overrides', [BookingPriceOverrideController::class, 'store'])->name('bookings.price-overrides.store');

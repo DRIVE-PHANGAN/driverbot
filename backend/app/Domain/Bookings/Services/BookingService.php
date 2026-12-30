@@ -919,6 +919,55 @@ class BookingService
         return strtoupper(substr(str_replace('-', '', $publicId), -12));
     }
 
+    /**
+     * Sets when a completed rental actually came back. The completion button is
+     * often pressed later than the bike returned (say after midnight), and that
+     * moment is what frees the bike, so the admin can move it to the real return.
+     */
+    public function correctReturnTime(
+        Booking $booking,
+        CarbonImmutable $returnedAt,
+        BookingActor $actor,
+        ?string $requestId = null,
+    ): Booking {
+        $this->assertActor($actor, ActorType::Admin, 'complete_rentals');
+
+        return DB::transaction(function () use ($booking, $returnedAt, $actor, $requestId): Booking {
+            $locked = $this->lockBooking($booking);
+            $this->assertActor($actor, ActorType::Admin, 'complete_rentals');
+            if ($locked->bookingStatus() !== BookingStatus::Completed || $locked->completed_at === null) {
+                throw new BookingException('booking_not_completed', 'Only a completed rental has a return time to correct.', 422);
+            }
+            $timezone = (string) config('business.timezone');
+            $startsAt = CarbonImmutable::instance($this->availability->bookingInterval($locked, false)->startsAt);
+            if ($returnedAt->lte($startsAt)) {
+                throw new BookingException('return_before_pickup', 'The return must be after the pickup ('.$startsAt->setTimezone($timezone)->format('Y-m-d H:i').').', 422);
+            }
+            if ($returnedAt->gt(CarbonImmutable::now()->addMinutes(5))) {
+                throw new BookingException('return_in_future', 'The return time cannot be in the future.', 422);
+            }
+            $old = CarbonImmutable::instance($locked->completed_at);
+            if ($old->equalTo($returnedAt)) {
+                return $locked;
+            }
+            $locked->forceFill(['completed_at' => $returnedAt])->save();
+            AuditLog::query()->create([
+                'actor_type' => $actor->type,
+                'actor_admin_id' => $actor->adminId,
+                'actor_customer_id' => $actor->customerId,
+                'actor_service_client_id' => $actor->serviceClientId,
+                'subject_type' => Booking::class,
+                'subject_id' => (string) $locked->public_id,
+                'action' => 'booking.return_time_corrected',
+                'old_values' => ['completed_at' => $old->toIso8601String()],
+                'new_values' => ['completed_at' => $returnedAt->toIso8601String()],
+                'request_id' => $requestId,
+            ]);
+
+            return $locked->refresh();
+        }, 3);
+    }
+
     public function updateAdminNote(
         Booking $booking,
         ?string $note,

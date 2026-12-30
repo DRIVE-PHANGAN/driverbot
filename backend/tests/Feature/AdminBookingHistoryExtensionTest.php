@@ -179,6 +179,42 @@ class AdminBookingHistoryExtensionTest extends TestCase
         }
     }
 
+    public function test_admin_corrects_a_late_completion_to_the_real_return_and_the_next_rental_fits(): void
+    {
+        // Rental 23 Dec 12:00 - 28 Dec 12:00; the bike came back on the 27th, but
+        // "Complete" was pressed at 00:41 on the 28th.
+        $this->travelTo(CarbonImmutable::parse('2026-11-24 10:00', 'Asia/Bangkok'));
+        $first = $this->create(['startsOn' => '2026-11-23', 'endsOn' => '2026-11-28', 'pickupTime' => '12:00', 'returnTime' => '12:00',
+            'entryMode' => 'historical', 'initialStatus' => BookingStatus::Active, 'historicalConfirmed' => true, 'historicalReason' => 'Issued']);
+        $this->travelTo(CarbonImmutable::parse('2026-11-28 00:41', 'Asia/Bangkok'));
+        app(BookingService::class)->complete($first, BookingActor::admin($this->admin->id));
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 12:00', 'Asia/Bangkok'));
+
+        $quote = fn () => $this->actingAs($this->admin)->getJson('/bookings/quote?'.http_build_query(['vehicle_id' => $this->vehicle->id,
+            'starts_on' => '2026-11-27', 'ends_on' => '2026-12-02', 'pickup_time' => '18:00', 'return_time' => '18:00']))->assertOk();
+        $this->assertFalse($quote()->json('available'));
+        $this->assertSame('completed', $quote()->json('conflicts.0.status'));
+
+        // Not before the pickup, not in the future.
+        $this->actingAs($this->admin)->patchJson("/bookings/{$first->public_id}/returned-at", ['returned_on' => '2026-11-23', 'returned_time' => '11:00'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'return_before_pickup');
+        $this->actingAs($this->admin)->patchJson("/bookings/{$first->public_id}/returned-at", ['returned_on' => '2026-12-01', 'returned_time' => '10:00'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'return_in_future');
+
+        $this->actingAs($this->admin)->patchJson("/bookings/{$first->public_id}/returned-at", ['returned_on' => '2026-11-27', 'returned_time' => '18:00'])
+            ->assertOk()->assertJsonPath('completed_at', '2026-11-27T18:00:00+07:00');
+        $this->assertTrue(AuditLog::query()->where('action', 'booking.return_time_corrected')->where('subject_id', $first->public_id)->exists());
+
+        $this->assertTrue($quote()->json('available'));
+        $next = $this->create(['startsOn' => '2026-11-27', 'endsOn' => '2026-12-02', 'pickupTime' => '18:00', 'returnTime' => '18:00',
+            'entryMode' => 'historical', 'initialStatus' => BookingStatus::Active, 'historicalConfirmed' => true, 'historicalReason' => 'Next rental']);
+        $this->assertSame(BookingStatus::Active, $next->bookingStatus());
+
+        // Only a completed rental can be corrected.
+        $this->actingAs($this->admin)->patchJson("/bookings/{$next->public_id}/returned-at", ['returned_on' => '2026-11-28', 'returned_time' => '10:00'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'booking_not_completed');
+    }
+
     public function test_real_late_completion_of_historical_active_prevents_rewriting_its_extra_physical_days(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-02 10:00', 'Asia/Bangkok'));
