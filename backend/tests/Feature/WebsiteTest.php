@@ -428,8 +428,8 @@ class WebsiteTest extends TestCase
         $disk->put($second, $jpeg);
         $this->vehicle->photos()->create(['disk' => 'public', 'file_path' => $second, 'sort_order' => 1]);
 
-        $large = 'vehicles/'.$this->vehicle->id.'/web/phone-photo-1600.webp';
-        $small = 'vehicles/'.$this->vehicle->id.'/web/phone-photo-640.webp';
+        $large = 'vehicles/'.$this->vehicle->id.'/phone-photo-1600.webp';
+        $small = 'vehicles/'.$this->vehicle->id.'/phone-photo-640.webp';
         $this->get('/en/vehicles/'.app(PublicCatalog::class)->slug($this->vehicle))->assertOk()
             ->assertSee($large, false)->assertSee($small, false);
 
