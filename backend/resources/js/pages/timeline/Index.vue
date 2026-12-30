@@ -31,6 +31,7 @@ import TimelineBookingMenu from '@/components/timeline/TimelineBookingMenu.vue';
 import TimelineBookingPeek from '@/components/timeline/TimelineBookingPeek.vue';
 import TimelineMaintenanceDialog from '@/components/timeline/TimelineMaintenanceDialog.vue';
 import TimelineVehicleName from '@/components/timeline/TimelineVehicleName.vue';
+import { iconCutout } from '@/lib/iconCutout';
 import TimelineVehicleInfo from '@/components/timeline/TimelineVehicleInfo.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -317,6 +318,17 @@ const hoveredCell = ref<{
 } | null>(null);
 const filterState = reactive<TimelineFilters>({ ...props.filters });
 const { t } = useLocale();
+// Bike icons without their background, made on first hover of a row.
+const rowIcons = reactive<Record<string, string>>({});
+function loadRowIcon(url: string | null | undefined): void {
+    if (!url || rowIcons[url]) {
+        return;
+    }
+
+    void iconCutout(url).then((src) => {
+        rowIcons[url] = src;
+    });
+}
 const vehicleNameSearch = ref('');
 const vehicleModelFilter = ref('');
 const vehicleModelOptions = computed(() => {
@@ -2689,6 +2701,7 @@ function formatRange(startsOn: string, endsOn: string): string {
                         :data-timeline-vehicle="row.id"
                         class="timeline-vehicle-row group relative flex border-b"
                         :style="rowStyle(row)"
+                        @mouseenter="loadRowIcon(row.icon_url)"
                         @mouseleave="clearHoveredCell(row.id)"
                     >
                         <div
@@ -2700,7 +2713,10 @@ function formatRange(startsOn: string, endsOn: string): string {
                                 v-if="row.icon_url"
                                 class="timeline-row-icon"
                                 aria-hidden="true"
-                                ><img :src="row.icon_url" alt="" loading="lazy"
+                                ><img
+                                    v-if="rowIcons[row.icon_url]"
+                                    :src="rowIcons[row.icon_url]"
+                                    alt=""
                             /></span>
                             <span
                                 class="shrink-0 rounded-full"
