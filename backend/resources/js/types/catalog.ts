@@ -1,5 +1,5 @@
 import type { VehicleSpecifications } from '@/lib/vehicleSpecifications';
-import type { PaginationLink } from './bookings';
+import type { BookingStatus, PaginationLink } from './bookings';
 
 export type VehiclePhoto = {
     id: number;
@@ -287,4 +287,33 @@ export type FleetMaintenanceVehicle = {
     engine_number: string | null;
     is_active: boolean;
     icon_url: string | null;
+};
+
+export type VehicleBookingRow = {
+    public_id: string;
+    customer_name: string | null;
+    status: BookingStatus;
+    source: string;
+    starts_on: string;
+    ends_on: string;
+    pickup_time: string | null;
+    return_time: string | null;
+    completed_at: string | null;
+    total_days: number | null;
+    final_total: number | null;
+    currency: string | null;
+};
+
+export type VehicleBookings = {
+    now: {
+        state: 'free' | 'rented' | 'maintenance';
+        label: string | null;
+        booking_public_id: string | null;
+        until: string | null;
+        next_starts_at: string | null;
+    };
+    upcoming: VehicleBookingRow[];
+    history: VehicleBookingRow[];
+    history_total: number;
+    counts: { completed: number; cancelled: number; total_days: number };
 };

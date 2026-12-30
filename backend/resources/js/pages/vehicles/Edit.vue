@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft, CalendarPlus, CircleOff, Eye } from '@lucide/vue';
 import VehicleForm from '@/components/vehicles/VehicleForm.vue';
+import VehicleBookingsPanel from '@/components/vehicles/VehicleBookingsPanel.vue';
 import VehicleIconManager from '@/components/vehicles/VehicleIconManager.vue';
 import VehicleMaintenancePanel from '@/components/vehicles/VehicleMaintenancePanel.vue';
 import VehiclePhotoManager from '@/components/vehicles/VehiclePhotoManager.vue';
@@ -12,6 +13,7 @@ import type {
     CategoryOption,
     PricingPreset,
     PricingTemplateOption,
+    VehicleBookings,
     VehicleDetail,
     VehicleMaintenance,
 } from '@/types';
@@ -19,6 +21,7 @@ import type {
 defineProps<{
     vehicle: VehicleDetail;
     maintenance: VehicleMaintenance;
+    bookings: VehicleBookings;
     return_to?: string | null;
     types: string[];
     categories: CategoryOption[];
@@ -123,6 +126,10 @@ const { t } = useLocale();
                 href="#maintenance"
                 class="rounded-md px-3 py-1.5 text-sm font-medium hover:bg-muted"
                 >{{ t('Maintenance') }}</a
+            ><a
+                href="#bookings"
+                class="rounded-md px-3 py-1.5 text-sm font-medium hover:bg-muted"
+                >{{ t('Bookings') }}</a
             >
         </nav>
 
@@ -159,5 +166,6 @@ const { t } = useLocale();
             :vehicle-id="vehicle.id"
             :maintenance="maintenance"
         />
+        <VehicleBookingsPanel :bookings="bookings" />
     </div>
 </template>
