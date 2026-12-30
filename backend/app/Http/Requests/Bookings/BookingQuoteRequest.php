@@ -20,6 +20,9 @@ class BookingQuoteRequest extends FormRequest
             'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
             'pickup_time' => ['nullable', 'date_format:H:i'],
             'return_time' => ['nullable', 'date_format:H:i'],
+            // An already issued rental (historical entry) is saved against real
+            // returns too, so the quote must check the same way.
+            'entry_mode' => ['nullable', Rule::in(['standard', 'historical'])],
         ];
     }
 

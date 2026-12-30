@@ -256,6 +256,8 @@ class AdminBookingPresenter
                 'id' => (int) $booking->createdByAdmin->id,
                 'name' => (string) $booking->createdByAdmin->name,
             ],
+            'created_by' => $this->createdBy($booking),
+            'change_log' => $this->changeLog($booking),
             'price_snapshots' => $booking->priceSnapshots
                 ->map(fn (BookingPriceSnapshot $snapshot): array => [
                     ...$this->priceSummary($snapshot),
@@ -569,6 +571,86 @@ class AdminBookingPresenter
         $end = CarbonImmutable::parse($this->date($booking, 'ends_on'), $this->timezone());
 
         return max(1, (int) $start->diffInDays($end));
+    }
+
+    /**
+     * Who put the booking into the system: the admin who entered it, else the
+     * actor of its first status (the client in the bot, a connected service).
+     *
+     * @return array{kind: string, name: string|null}
+     */
+    private function createdBy(Booking $booking): array
+    {
+        if ($booking->createdByAdmin instanceof User) {
+            return ['kind' => 'admin', 'name' => (string) $booking->createdByAdmin->name];
+        }
+        $first = $booking->statusHistory->sortBy('id')->first();
+        if (! $first instanceof BookingStatusHistory) {
+            return ['kind' => 'unknown', 'name' => null];
+        }
+
+        return ['kind' => (string) $first->getRawOriginal('actor_type'), 'name' => $this->actorName($first)];
+    }
+
+    /**
+     * Every recorded change of the booking besides status changes (those have
+     * their own list): who, when and which fields.
+     *
+     * @return list<array{id: int, action: string, actor_type: string, actor_name: string|null, fields: list<string>, old: array<string, mixed>, new: array<string, mixed>, created_at: string|null}>
+     */
+    private function changeLog(Booking $booking): array
+    {
+        $logs = AuditLog::query()
+            ->where('subject_type', Booking::class)
+            ->where('subject_id', (string) $booking->public_id)
+            ->where('action', '!=', 'booking.status_changed')
+            ->orderByDesc('id')
+            ->limit(60)
+            ->get();
+        $admins = User::query()->whereIn('id', $logs->pluck('actor_admin_id')->filter()->unique())->pluck('name', 'id');
+        $customers = Customer::query()->whereIn('id', $logs->pluck('actor_customer_id')->filter()->unique())->pluck('name', 'id');
+        $services = ServiceApiClient::query()->whereIn('id', $logs->pluck('actor_service_client_id')->filter()->unique())->pluck('name', 'id');
+        // Only short, non-personal values are shown as "before → after".
+        $shown = ['starts_on', 'ends_on', 'pickup_time', 'return_time', 'completed_at', 'helmets_quantity',
+            'delivery_required', 'delivery_start_fee_thb', 'delivery_finish_fee_thb', 'final_total'];
+
+        return array_values($logs->map(function (AuditLog $log) use ($admins, $customers, $services, $shown): array {
+            $old = is_array($log->old_values) ? $log->old_values : [];
+            $new = is_array($log->new_values) ? $log->new_values : [];
+            $fields = [];
+            foreach (array_unique([...array_keys($old), ...array_keys($new)]) as $key) {
+                if (($old[$key] ?? null) != ($new[$key] ?? null)) {
+                    $fields[] = (string) $key;
+                }
+            }
+            $name = match (true) {
+                $log->actor_admin_id !== null => $admins->get($log->actor_admin_id),
+                $log->actor_customer_id !== null => $customers->get($log->actor_customer_id),
+                $log->actor_service_client_id !== null => $services->get($log->actor_service_client_id),
+                default => null,
+            };
+            $pick = function (array $values) use ($shown): array {
+                $picked = [];
+                foreach ($shown as $key) {
+                    if (array_key_exists($key, $values) && (is_scalar($values[$key]) || $values[$key] === null)) {
+                        $picked[$key] = $values[$key];
+                    }
+                }
+
+                return $picked;
+            };
+
+            return [
+                'id' => (int) $log->id,
+                'action' => (string) $log->action,
+                'actor_type' => (string) $log->getRawOriginal('actor_type'),
+                'actor_name' => $name === null ? null : (string) $name,
+                'fields' => $fields,
+                'old' => $pick($old),
+                'new' => $pick($new),
+                'created_at' => $this->dateTime($log->created_at),
+            ];
+        })->all());
     }
 
     private function actorName(BookingStatusHistory $history): ?string

@@ -215,6 +215,22 @@ class AdminBookingHistoryExtensionTest extends TestCase
             ->assertStatus(422)->assertJsonPath('error.code', 'booking_not_completed');
     }
 
+    public function test_quote_for_a_handed_over_rental_starting_today_checks_real_returns_like_saving(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-24 10:00', 'Asia/Bangkok'));
+        $first = $this->create(['startsOn' => '2026-11-23', 'endsOn' => '2026-11-28', 'pickupTime' => '12:00', 'returnTime' => '12:00',
+            'entryMode' => 'historical', 'initialStatus' => BookingStatus::Active, 'historicalConfirmed' => true, 'historicalReason' => 'Issued']);
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 09:04', 'Asia/Bangkok'));
+        app(BookingService::class)->complete($first, BookingActor::admin($this->admin->id));
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 12:00', 'Asia/Bangkok'));
+
+        $query = ['vehicle_id' => $this->vehicle->id, 'starts_on' => '2026-11-30', 'ends_on' => '2026-12-02', 'pickup_time' => '08:00', 'return_time' => '08:00'];
+        $handedOver = $this->actingAs($this->admin)->getJson('/bookings/quote?'.http_build_query([...$query, 'entry_mode' => 'historical']))->assertOk();
+        $this->assertFalse($handedOver->json('available'));
+        $this->assertSame($first->public_id, $handedOver->json('conflicts.0.booking_public_id'));
+        $this->assertSame('completed', $handedOver->json('conflicts.0.status'));
+    }
+
     public function test_real_late_completion_of_historical_active_prevents_rewriting_its_extra_physical_days(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-02 10:00', 'Asia/Bangkok'));

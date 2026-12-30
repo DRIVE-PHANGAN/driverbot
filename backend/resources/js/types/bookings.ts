@@ -262,6 +262,17 @@ export type BookingDetail = BookingListItem & {
     } | null;
     pending_expires_at: string | null;
     created_by_admin: { id: number; name: string } | null;
+    created_by?: { kind: string; name: string | null };
+    change_log: Array<{
+        id: number;
+        action: string;
+        actor_type: string;
+        actor_name: string | null;
+        fields: string[];
+        old: Record<string, string | number | boolean | null>;
+        new: Record<string, string | number | boolean | null>;
+        created_at: string | null;
+    }>;
     price_snapshots: BookingPriceSnapshot[];
     status_history: Array<{
         id: number;

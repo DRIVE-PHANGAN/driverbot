@@ -238,6 +238,7 @@ watch(
         form.ends_on,
         form.pickup_time,
         form.return_time,
+        form.entry_mode,
     ],
     () => {
         clearTimeout(quoteTimer);
@@ -329,6 +330,7 @@ async function loadQuote(): Promise<void> {
             ends_on: form.ends_on,
             pickup_time: form.pickup_time,
             return_time: form.return_time,
+            entry_mode: form.entry_mode,
         });
         const response = await fetch(`/bookings/quote?${params}`, {
             headers: { Accept: 'application/json' },
