@@ -4,6 +4,7 @@ namespace App\Domain\Availability\Presenters;
 
 use App\Domain\Availability\Enums\OccupancyType;
 use App\Domain\Availability\ValueObjects\CompletedBookingRange;
+use App\Domain\Vehicles\Services\VehicleIconService;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Customer;
@@ -58,6 +59,7 @@ class AdminTimelinePresenter
                 'inventory_code' => $this->nullableString($vehicle->inventory_code),
                 'is_active' => (bool) $vehicle->is_active,
                 'is_visible' => (bool) $vehicle->is_visible_for_booking,
+                'icon_url' => app(VehicleIconService::class)->url($vehicle),
                 'category' => $category instanceof Category ? [
                     'id' => (int) $category->id,
                     'name' => (string) $category->name,

@@ -310,7 +310,8 @@
     transition: filter 450ms ease-out;
 }
 
-.vehicle-icon-glow:hover {
+.vehicle-icon-glow:hover,
+.vehicle-icon-row:hover .vehicle-icon-glow {
     z-index: 20;
     scale: 1.2;
     border-color: rgb(255 176 96 / 0.85);
@@ -320,11 +321,13 @@
         0 10px 24px rgb(0 0 0 / 0.6);
 }
 
-.vehicle-icon-glow:hover::before {
+.vehicle-icon-glow:hover::before,
+.vehicle-icon-row:hover .vehicle-icon-glow::before {
     opacity: 1;
 }
 
-.vehicle-icon-glow:hover img {
+.vehicle-icon-glow:hover img,
+.vehicle-icon-row:hover .vehicle-icon-glow img {
     filter: brightness(1.25) contrast(1.08) saturate(1.1)
         drop-shadow(0 0 8px rgb(255 170 80 / 0.4));
 }
@@ -340,4 +343,60 @@
 /* Where the tile sits at the left edge of a table, grow to the right instead. */
 .vehicle-icon-glow.vehicle-icon-glow--grow-right {
     transform-origin: left center;
+}
+
+/* Timeline: the bike icon is invisible until its row is hovered, then rises from
+   full transparency just right of the vehicle column (never over the name) and
+   grows to the right to about three rows tall: the same black tile with the warm
+   glow as the icons on Fleet. */
+.timeline-row-icon {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 8px);
+    z-index: 40;
+    display: grid;
+    place-items: center;
+    width: 11.75rem;
+    height: 8.25rem;
+    overflow: hidden;
+    border: 1px solid rgb(255 176 96 / 0.85);
+    border-radius: 0.6rem;
+    background:
+        radial-gradient(
+            ellipse 70% 65% at 50% 55%,
+            rgb(255 168 76 / 0.34),
+            rgb(255 140 50 / 0.12) 55%,
+            transparent 80%
+        ),
+        #000;
+    box-shadow:
+        0 0 0 1px rgb(255 176 96 / 0.55),
+        0 0 18px 3px rgb(255 150 60 / 0.3),
+        0 14px 30px rgb(0 0 0 / 0.65);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-50%) scale(0.35);
+    transform-origin: left center;
+    transition:
+        opacity 350ms ease-out,
+        transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.timeline-row-icon img {
+    max-width: 94%;
+    max-height: 94%;
+    object-fit: contain;
+    filter: brightness(1.25) contrast(1.08) saturate(1.1)
+        drop-shadow(0 0 8px rgb(255 170 80 / 0.4));
+}
+
+.timeline-vehicle-row:hover .timeline-row-icon {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .timeline-row-icon {
+        transition: none;
+    }
 }
