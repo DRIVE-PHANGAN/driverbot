@@ -45,6 +45,7 @@ export type TimelineVehicle = {
     inventory_code: string | null;
     is_active: boolean;
     is_visible: boolean;
+    icon_url?: string | null;
     category: { id: number; name: string } | null;
     occupancies: TimelineOccupancy[];
     partial_day_indices?: number[];

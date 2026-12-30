@@ -2695,6 +2695,13 @@ function formatRange(startsOn: string, endsOn: string): string {
                             class="timeline-vehicle-label sticky left-0 z-20 flex min-w-0 shrink-0 items-center gap-1.5 border-r px-2 py-2"
                             :style="{ width: `${vehicleColumnWidth}px` }"
                         >
+                            <!-- Bike icon: hidden, rises from transparency beside the name while the row is hovered. -->
+                            <span
+                                v-if="row.icon_url"
+                                class="timeline-row-icon"
+                                aria-hidden="true"
+                                ><img :src="row.icon_url" alt="" loading="lazy"
+                            /></span>
                             <span
                                 class="shrink-0 rounded-full"
                                 :style="{
