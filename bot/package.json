@@ -39,7 +39,7 @@
     "redis": "^5.12.1"
   },
   "devDependencies": {
-    "nodemon": "^3.0.2"
+    "nodemon": "^3.1.15"
   },
   "overrides": {
     "googleapis-common": {
